@@ -18,6 +18,7 @@
 #include "imgui.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 using namespace DirectX::SimpleMath;
 
@@ -45,7 +46,6 @@ namespace {
 } // namespace
 
 CPlayer::CPlayer() {
-    m_body = nullptr;
     m_isGrounded = false;
     m_velocity = {0, 0, 0};
 }
@@ -55,7 +55,7 @@ CPlayer::~CPlayer() {
 }
 
 void CPlayer::Init() {
-    m_body = new PlayerRobotModel;
+    m_body = std::make_unique<PlayerRobotModel>();
     m_body->Init();
 
     // 開始時だけ上下の正面を揃える。以後、上半身はカーソルの照準へ向ける。
@@ -173,11 +173,14 @@ void CPlayer::CreateOrbs(int count) {
     }
 }
 
+std::unique_ptr<PlayerRobotModel> CPlayer::TakeWreckage() {
+    return std::move(m_body);
+}
+
 void CPlayer::Uninit() {
     if (m_body) {
         m_body->Uninit();
-        delete m_body;
-        m_body = nullptr;
+        m_body.reset();
     }
 }
 

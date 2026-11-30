@@ -7,6 +7,7 @@
 #include "MushroomModel.h"
 #include "GhostModel.h"
 #include "BossAttackRules.h"
+#include "BossRushPath.h"
 #include <array>
 #include <memory>
 
@@ -44,6 +45,11 @@ public:
         return m_attack.Phase();
     }
 
+    /// 残り秒数や連続突進の段数を、実際の攻撃と同じ時計で表示する。
+    const BossAttackCycle& GetAttackCycle() const {
+        return m_attack;
+    }
+
     const char8_t* GetAttackNotice() const;
 
     Collision::Sphere GetCollisionSphere() override {
@@ -52,12 +58,14 @@ public:
 
 private:
     struct SpiritShot {
+        /// 霊弾の寿命（秒）。予告する最大射程の算出にも使う。
+        static constexpr float Lifetime = 4.0f;
         /// 霊弾の中心のワールド座標。
         DirectX::SimpleMath::Vector3 position;
         /// 霊弾の速度（ワールド単位/秒）。
         DirectX::SimpleMath::Vector3 velocity;
         /// 霊弾が消えるまでの秒数。
-        float remaining = 4.0f;
+        float remaining = Lifetime;
     };
 
     /// 描画・攻撃に使用するボスの種類。
@@ -80,12 +88,16 @@ private:
     DirectX::SimpleMath::Vector3 m_chargeDirection{0, 0, 1};
     /// 予告開始時のボスのワールド位置。
     DirectX::SimpleMath::Vector3 m_attackStart{};
-    /// 急降下の終点、または霊弾の照準位置。
+    /// 突進・急降下の終点、または霊弾の照準位置。
     DirectX::SimpleMath::Vector3 m_attackTarget{};
+    /// 予告開始時に確定する突進の進路。ボス中心の座標を描画と当たり判定でも共有する。
+    BossRushPath m_rushPath;
     /// 次の退避で移動する左右方向。攻撃ごとに反転する。
     float m_orbitSign = 1.0f;
     /// 予告開始時に固定する3か所の胞子領域中心。
     std::array<DirectX::SimpleMath::Vector3, 3> m_spores{};
+    /// 予告開始時に、地面とバリアで切り詰めた5本の霊弾の終点。
+    std::array<DirectX::SimpleMath::Vector3, 5> m_spiritEnds{};
     /// 生存中の霊弾。このボスの寿命に追従する。
     std::vector<SpiritShot> m_shots;
     /// スライムとフライの静的モデル。
@@ -96,16 +108,19 @@ private:
     std::unique_ptr<MushroomModel> m_mushroom;
     /// ゴーストのモデルと霊弾描画資源。
     std::shared_ptr<GhostModel> m_ghost;
-    /// フライの着地点とキノコの胞子領域を表示する白画像。
-    Texture m_white;
-    /// 予告円用の動的頂点バッファ。
+    /// 地形に沿う攻撃予告と胞子の頂点をフレーム間で再利用する。
+    std::vector<VERTEX_3D> m_effectVertices;
+    /// 攻撃範囲と発動エフェクト用の動的頂点バッファ。
     VertexBuffer<VERTEX_3D> m_effectBuffer;
-    /// 予告円を両面から描く描画状態。
+    /// 攻撃エフェクトを両面から描く描画状態。
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_effectRasterizer;
-    /// 予告円のGPU資源が使用できるか。
+    /// 攻撃エフェクトのGPU資源が使用できるか。
     bool m_effectsReady = false;
     void EnterPhase(CPlayer* player);
-    void UpdateMovement(CPlayer* player, float seconds);
+    void AimSpiritVolley();
+    void EmitRushWake(float previousProgress);
+    bool SpiritOutsideArena(const DirectX::SimpleMath::Vector3& position) const;
+    void UpdateMovement(CPlayer* player, float seconds, float previousProgress);
     void UpdateShots(CPlayer* player, float seconds);
     void UpdateModel(float seconds);
     DirectX::SimpleMath::Vector3 Constrain(const DirectX::SimpleMath::Vector3& position, float radius) const;

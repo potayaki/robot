@@ -64,8 +64,12 @@ class PlayerRobotModel : public Object {
 
     static SkinnedVertex MakeVertex(const RobotAnimationRig::Vertex& source);
     DirectX::SimpleMath::Matrix GetWorldMatrix() const;
-    /// 通常描画と影に共通の骨姿勢・ワールド変換で、本体または破片を描く。
-    void DrawGeometry();
+    /// ステージの機体とその影に使う、現在の本体または破片の姿勢。
+    const std::vector<aiMatrix4x4>& CurrentPose() const;
+    /// 指定した骨・破片の行列をGPUへ送り、本体または破片を描く。
+    void DrawGeometry(const std::vector<aiMatrix4x4>& pose);
+    /// 機体の材質とテクスチャを適用して指定した姿勢を描く。
+    void DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose);
 
 public:
     /// 使用前の状態と必要な資源を初期化する。
@@ -83,6 +87,15 @@ public:
     void OnGunFired();
     void BeginBreakApart(float groundY);
     void AdvanceBreakApart(float deltaSeconds);
+    /// 記録した破片を台座ローカル座標へ移し、各部品を指定高さの天板に置く。
+    bool PlaceWreckageOnPlinth(float topY, float usableRadius);
+    /// 結果の構図に使う全破片の範囲。台座への配置後は台座ローカル座標。
+    bool GetWreckageBounds(DirectX::SimpleMath::Vector3& minimum,
+                           DirectX::SimpleMath::Vector3& maximum) const;
+    /// 結果画面が設定したビュー・射影行列で、撃破時の破片を描く。
+    void DrawWreckage();
+    /// 結果に映るのと同じ破片姿勢を、照明視点の深度マップへ描く。
+    void DrawWreckageShadow();
     void RestoreBody(); // DebugでHPを戻した場合も、素材を再読込せず元の機体へ戻す。
 #ifdef _DEBUG
     void DrawIKDebugUI(); // Skill Debugから呼び、一時停止中も足の配置を調整する。

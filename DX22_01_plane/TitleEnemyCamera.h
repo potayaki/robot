@@ -1,4 +1,4 @@
-﻿/// @brief 展示台の通常カメラと、実際の敵フィギュアを左に収める観察カメラ。
+﻿/// @brief 展示領域に台座または選択中の敵フィギュアを収めるカメラ。
 #pragma once
 #include <SimpleMath.h>
 #include <algorithm>
@@ -48,7 +48,7 @@ public:
         return m_view.inspection;
     }
 
-    // 移動元がまだ画面中央にある間は残し、カメラがそこを離れるにつれて他の敵を隠す。
+    // 移動元がまだ展示領域の中央にある間は残し、カメラがそこを離れるにつれて他の敵を隠す。
     float OtherFigureFade(const Vector3& center) const {
         const float width = (std::max)(m_view.size.x, m_view.size.y);
         const float distance = Vector3::Distance(m_view.center, center) / (std::max)(width, 0.1f);
@@ -77,14 +77,11 @@ public:
 
     void Matrices(float aspect, Matrix& view, Matrix& projection) const {
         aspect = (std::max)(aspect, 0.1f);
-        const float subjectHeight = (std::max)(m_view.size.y / 0.56f, m_view.size.x / (0.29f * aspect));
+        // 幅のある敵も背の高い敵も、展示領域の中央で全体を見渡せる大きさに寄せる。
+        const float subjectHeight = (std::max)(m_view.size.y / 0.70f, m_view.size.x / (0.66f * aspect));
         const float height = std::lerp(HomeViewHeight(aspect), subjectHeight, m_view.inspection);
         const Vector3 toEye = EyeDirection();
-        Vector3 right = Vector3::Up.Cross(-toEye);
-        right.Normalize();
-        // 視線を右へ平行移動し、敵の投影中心を画面幅の27%の位置に置く。
-        const auto target = m_view.center + right * (0.23f * height * aspect * m_view.inspection);
-        view = DirectX::XMMatrixLookAtLH(target + toEye * 45.25f, target, Vector3::Up);
+        view = DirectX::XMMatrixLookAtLH(m_view.center + toEye * 45.25f, m_view.center, Vector3::Up);
         projection = DirectX::XMMatrixOrthographicLH(height * aspect, height, 0.1f, 150.0f);
     }
 

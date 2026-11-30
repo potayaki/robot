@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 float MatrixDifference(const std::vector<aiMatrix4x4>& a, const std::vector<aiMatrix4x4>& b) {
     assert(a.size() == b.size());
@@ -87,6 +88,7 @@ int main() {
     debris.Update(0.25f);
     assert(MatrixDifference(initial, debris.GetMatrices()) > 10.0f);
     const auto moved = debris.GetMatrices();
+    assert(MatrixDifference(moved, debris.GetRecordedMatrices()) == 0); // 記録前は現在の姿勢。
     debris.Update(0);
     debris.Start(rig, world, groundY);
     assert(MatrixDifference(moved, debris.GetMatrices()) == 0); // 停止中やHP0の再通知では再発生しない。
@@ -100,15 +102,44 @@ int main() {
                0.001f);
     }
 
+    // ちょうど分解0.30秒で停止した実際のメッシュを、記録用の行列・範囲の基準にする。
+    debris.Update(0.05f);
+    const auto recorded = debris.GetMatrices();
+    aiVector3D expectedMin = recorded[vertices.front().node] * vertices.front().position;
+    aiVector3D expectedMax = expectedMin;
+    for (const auto& vertex : vertices) {
+        const auto point = recorded[vertex.node] * vertex.position;
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            expectedMin[axis] = (std::min)(point[axis], expectedMin[axis]);
+            expectedMax[axis] = (std::max)(point[axis], expectedMax[axis]);
+        }
+    }
+    auto checkRecording = [&](const RobotDebris& subject) {
+        assert(MatrixDifference(recorded, subject.GetRecordedMatrices()) == 0);
+        aiVector3D minimum, maximum;
+        assert(subject.GetRecordedBounds(minimum, maximum));
+        assert(minimum == expectedMin && maximum == expectedMax);
+    };
+    checkRecording(debris);
+
     RobotDebris slow, fast;
     slow.Start(rig, world, groundY);
     fast.Start(rig, world, groundY);
-    for (int i = 0; i < 30 * 8; ++i) {
-        slow.Update(1.0f / 30);
-    }
-    for (int i = 0; i < 120 * 8; ++i) {
-        fast.Update(1.0f / 120);
-    }
+    auto advance = [](RobotDebris& subject, int fps, int seconds) {
+        for (int i = 0; i < fps * seconds; ++i) {
+            subject.Update(1.0f / fps);
+        }
+    };
+    // 24fpsでは1フレームが0.30秒をまたぐ。結果の描画は両FPSとも同じ瞬間を使う。
+    advance(slow, 24, 2);
+    advance(fast, 120, 2);
+    checkRecording(slow);
+    checkRecording(fast);
+    assert(MatrixDifference(recorded, slow.GetMatrices()) > 10.0f);
+    assert(MatrixDifference(slow.GetMatrices(), fast.GetMatrices()) < 0.01f);
+    advance(slow, 24, 6);
+    advance(fast, 120, 6);
+    checkRecording(slow);
     assert(MatrixDifference(slow.GetMatrices(), fast.GetMatrices()) < 0.01f);
     for (const auto& vertex : slow.GetVertices()) {
         const auto point = slow.GetMatrices()[vertex.node] * vertex.position;
@@ -118,6 +149,39 @@ int main() {
     const auto settled = slow.GetMatrices();
     slow.Update(1.0f);
     assert(MatrixDifference(settled, slow.GetMatrices()) == 0); // 着地した残骸は落ち着いて停止する。
+
+    // 空中で記録した実FBXの全部品を、同じ縮尺とXZ配置のまま丸い天板に載せる。
+    constexpr float topY = -1.14f, plinthRadius = 8.8f;
+    const auto center = (expectedMin + expectedMax) * 0.5f;
+    float originalRadius = 0.0f;
+    std::vector<float> originalBottom(recorded.size(), (std::numeric_limits<float>::max)());
+    for (const auto& vertex : vertices) {
+        const auto point = recorded[vertex.node] * vertex.position;
+        originalBottom[vertex.node] = (std::min)(originalBottom[vertex.node], point.y);
+        originalRadius = (std::max)(originalRadius, std::hypot(point.x - center.x, point.z - center.z));
+    }
+    assert(!slow.PlaceOnPlinth(topY, 0.0f));
+    checkRecording(slow);
+    assert(slow.PlaceOnPlinth(topY, plinthRadius));
+    const float displayScale = plinthRadius / originalRadius;
+    std::vector<float> displayedBottom(recorded.size(), (std::numeric_limits<float>::max)());
+    for (const auto& vertex : vertices) {
+        const auto original = recorded[vertex.node] * vertex.position;
+        const auto displayed = slow.GetRecordedMatrices()[vertex.node] * vertex.position;
+        const aiVector3D expected((original.x - center.x) * displayScale,
+                                  topY + (original.y - originalBottom[vertex.node]) * displayScale,
+                                  (original.z - center.z) * displayScale);
+        assert((displayed - expected).Length() < 0.001f);
+        assert(std::hypot(displayed.x, displayed.z) <= plinthRadius + 0.001f);
+        displayedBottom[vertex.node] = (std::min)(displayedBottom[vertex.node], displayed.y);
+    }
+    for (float bottom : displayedBottom) {
+        assert(std::abs(bottom - topY) < 0.001f);
+    }
+    aiVector3D displayMin, displayMax;
+    assert(slow.GetRecordedBounds(displayMin, displayMax));
+    assert(std::abs(displayMin.y - topY) < 0.001f && displayMax.y > topY);
+    assert(MatrixDifference(settled, slow.GetMatrices()) == 0); // ステージの破片と影の姿勢を保つ。
 
     const auto slope = [](float x, float z) { return -5 + (x - 120) * 0.14f + (z + 400) * 0.08f; };
     RobotDebris hillside;
@@ -134,8 +198,13 @@ int main() {
 
     debris.Reset();
     assert(!debris.IsActive() && debris.GetVertices().empty() && debris.GetMatrices().empty());
+    assert(debris.GetRecordedMatrices().empty());
+    aiVector3D minimum, maximum;
+    assert(!debris.GetRecordedBounds(minimum, maximum));
+    assert(!debris.PlaceOnPlinth(topY, plinthRadius));
     debris.Start(rig, world, groundY);
     assert(MatrixDifference(initial, debris.GetMatrices()) == 0); // Debugで復帰した後の再テスト。
     std::cout << "Robot debris: " << initial.size() << " fragments, " << after.vertices / 3
-              << " triangles; pose, rigid faces, one-shot, pause, ground, FPS and reset checks passed.\n";
+              << " triangles; pose, rigid faces, one-shot, pause, ground, recorded pose and bounds, FPS and "
+                 "reset checks passed.\n";
 }

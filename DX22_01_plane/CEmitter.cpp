@@ -1,7 +1,8 @@
 ﻿/// @file CEmitter.cpp
-/// @brief 銃口の噴炎、衝撃環と破片、撃破の光の生成。
+/// @brief 銃口の噴炎、着弾・撃破の光、ボスの飛沫・土煙・翼端の残光の生成。
 
 #include "CEmitter.h"
+#include "BossRushPath.h"
 #include <algorithm>
 #include <cmath>
 
@@ -19,6 +20,15 @@ namespace {
         particle->SetLife(life);
         particle->SetScale(size);
         particle->SetColor(color);
+    }
+
+    Vector3 RushSide(const Vector3& direction) {
+        Vector3 side(direction.z, 0, -direction.x);
+        if (side.LengthSquared() < 0.0001f) {
+            return Vector3::UnitX;
+        }
+        side.Normalize();
+        return side;
     }
 } // namespace
 
@@ -84,5 +94,50 @@ void CEmitter::EmitDefeat(ParticleManager& particles, const Collision::Sphere& s
         const Vector3 velocity = outward * (95.0f + radius) + Vector3::UnitY * (35.0f + 35.0f * (i % 2));
         EmitParticle(particles, MuzzleSpark, origin, velocity, 0.33f, Vector3(radius * 0.9f),
                      Color(0.18f, 0.95f, 1.0f, 1.0f));
+    }
+}
+
+void CEmitter::EmitRushWake(ParticleManager& particles, BossKind kind, const BossRushPath& path, int sample,
+                            int count) {
+    const float distance = static_cast<float>(sample) / count;
+    const Vector3 center = path.Position(distance);
+    const Vector3 tangent = path.Tangent(distance);
+    const Vector3 side = RushSide(tangent);
+    const float radius = BossRadius(kind);
+    if (kind == BossKind::Fly) {
+        // 左右の翼端が直前に通った区間をつなぐ。加速するほど同時に残る線が長くなる。
+        const float previous = static_cast<float>(sample - 1) / count;
+        const Vector3 start = path.Position(previous);
+        const Vector3 previousSide = RushSide(path.Tangent(previous));
+        for (float wing : {-1.0f, 1.0f}) {
+            const float offset = wing * radius * 0.78f;
+            const Vector3 a = start + previousSide * offset;
+            const Vector3 b = center + side * offset;
+            const Vector3 axis = b - a;
+            EmitParticle(particles, BulletRibbon, (a + b) * 0.5f, axis, 0.14f + 0.12f * distance,
+                         Vector3(axis.Length(), 1.5f + 1.3f * distance, 1), Color(0.42f, 0.84f, 1, 0.7f));
+        }
+        return;
+    }
+
+    // 同じ軌道では同じ飛沫を出す。ゲームプレイの抽選や描画FPSに依存しない。
+    const float scatter = std::fmod(sample * 0.618034f, 1.0f);
+    const Vector3 foot = center - Vector3::UnitY * BossHeight(kind);
+    if (kind == BossKind::Boar) {
+        for (float hoof : {-1.0f, 1.0f}) {
+            const Vector3 outward = hoof * side;
+            const Vector3 origin = foot + outward * (radius * 0.53f) - tangent * 9.0f + Vector3::UnitY * 6;
+            const Vector3 velocity = outward * (17 + 14 * scatter) - tangent * 21 + Vector3::UnitY * 24;
+            const float size = 17 + 10 * distance + 6 * scatter;
+            EmitParticle(particles, RushDust, origin, velocity, 0.38f + 0.15f * scatter,
+                         Vector3(size * 1.22f, size, 1), Color(0.79f, 0.63f, 0.46f, 0.76f));
+        }
+    } else if (kind == BossKind::Slime) {
+        const Vector3 outward = sample % 2 ? side : -side;
+        const Vector3 origin = foot + outward * (radius * 0.67f) + Vector3::UnitY * (radius * 0.32f);
+        const Vector3 velocity = outward * (26 + 25 * scatter) - tangent * 17 + Vector3::UnitY * 45;
+        const float size = 5 + 4 * scatter + 2 * distance;
+        EmitParticle(particles, RushDroplet, origin, velocity, 0.34f + 0.08f * scatter,
+                     Vector3(size, size * 1.22f, 1), Color(1.0f, 0.32f, 0.12f, 0.95f));
     }
 }

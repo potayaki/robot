@@ -287,6 +287,20 @@ void PlayerRobotModel::AdvanceBreakApart(float deltaSeconds) {
     m_debris.Update(deltaSeconds, CurrentGroundHeight());
 }
 
+bool PlayerRobotModel::PlaceWreckageOnPlinth(float topY, float usableRadius) {
+    return m_debris.PlaceOnPlinth(topY, usableRadius);
+}
+
+bool PlayerRobotModel::GetWreckageBounds(Vector3& minimum, Vector3& maximum) const {
+    aiVector3D low, high;
+    if (!m_debris.GetRecordedBounds(low, high)) {
+        return false;
+    }
+    minimum = Vector3(low.x, low.y, low.z);
+    maximum = Vector3(high.x, high.y, high.z);
+    return true;
+}
+
 void PlayerRobotModel::RestoreBody() {
     if (!m_debris.IsActive()) {
         return;
@@ -307,12 +321,33 @@ Matrix PlayerRobotModel::GetWorldMatrix() const {
     return scale * rotation * translation;
 }
 
+const std::vector<aiMatrix4x4>& PlayerRobotModel::CurrentPose() const {
+    return m_debris.IsActive() ? m_debris.GetMatrices() : m_rig.GetMatrices();
+}
+
 void PlayerRobotModel::Draw(Camera* cam) {
     if (!m_ready || !cam) {
         return;
     }
 
     cam->SetCamera();
+    DrawTexturedGeometry(CurrentPose());
+}
+
+void PlayerRobotModel::DrawWreckage() {
+    if (m_debris.IsActive()) {
+        DrawTexturedGeometry(m_debris.GetRecordedMatrices());
+    }
+}
+
+void PlayerRobotModel::DrawWreckageShadow() {
+    if (m_debris.IsActive()) {
+        Renderer::GetDeviceContext()->PSSetShader(nullptr, nullptr, 0);
+        DrawGeometry(m_debris.GetRecordedMatrices());
+    }
+}
+
+void PlayerRobotModel::DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose) {
     Renderer::SetUV(0, 0, 1, 1); // テクスチャ全体を使用する。
 
     MATERIAL material{};
@@ -321,7 +356,7 @@ void PlayerRobotModel::Draw(Camera* cam) {
     Renderer::SetMaterial(material);
     Renderer::GetDeviceContext()->PSSetShader(m_pixelShader.Get(), nullptr, 0);
     m_albedo.SetGPU();
-    DrawGeometry();
+    DrawGeometry(pose);
 }
 
 void PlayerRobotModel::DrawSunShadow() {
@@ -330,10 +365,10 @@ void PlayerRobotModel::DrawSunShadow() {
     }
 
     Renderer::GetDeviceContext()->PSSetShader(nullptr, nullptr, 0);
-    DrawGeometry();
+    DrawGeometry(CurrentPose());
 }
 
-void PlayerRobotModel::DrawGeometry() {
+void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose) {
     // 破片の骨行列はワールド座標を含むので、本体だけにワールド変換を適用する。
     const bool broken = m_debris.IsActive();
     Matrix world = broken ? Matrix::Identity : GetWorldMatrix();
@@ -341,7 +376,6 @@ void PlayerRobotModel::DrawGeometry() {
 
     // 使用しない骨は単位行列にしてから、現在の本体または破片の姿勢をGPUへ送る。
     PoseBuffer buffer;
-    const auto& pose = broken ? m_debris.GetMatrices() : m_rig.GetMatrices();
     for (size_t index = 0; index < pose.size(); ++index) {
         buffer.bones[index] = ToDirectX(pose[index]).Transpose();
     }

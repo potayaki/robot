@@ -5,6 +5,7 @@
 #include "GameRules.h"
 #include "GameSettings.h"
 #include "GameTime.h"
+#include "DisplayPlinthMesh.h"
 #include "FbxImportSettings.h"
 #include "MeshRenderer.h"
 #include "Shader.h"
@@ -39,9 +40,34 @@ namespace {
         return reinterpret_cast<const char*>(value);
     }
 
-    // 展示台が収まる正射影の高さ（ワールド単位）。ドラッグの感度も同じ縮尺に合わせる。
-    float ViewHeight(float aspect) {
-        return TitleEnemyCamera::HomeViewHeight(aspect);
+    // UIと回転台を別々の領域に収め、描画・敵の観察・ドラッグで同じ画面座標を使う。
+    struct TitleLayout {
+        ImVec2 panelPos, panelSize;
+        D3D11_VIEWPORT display;
+        float scale;
+    };
+
+    TitleLayout GetTitleLayout(ImVec2 size) {
+        const bool stacked = size.x < size.y * 1.12f;
+        const float scale =
+            std::clamp((std::min)(size.x / (stacked ? 460.0f : 1050.0f), size.y / 660.0f), 0.70f, 1.40f);
+        const float gap = (std::min)({40.0f * scale, 0.045f * size.x, 0.06f * size.y});
+        const float width = (std::max)(1.0f, (std::min)(size.x - 2 * gap, 1400.0f * scale));
+        const float height = (std::max)(1.0f, size.y - 2 * gap);
+        const float left = (size.x - width) * 0.5f;
+        if (stacked) {
+            const float panelHeight = (std::min)(height * 0.50f, 390.0f * scale);
+            const float artHeight = (std::max)(1.0f, height - panelHeight - gap);
+            const float panelWidth = (std::min)(width, 510.0f * scale);
+            return {{(size.x - panelWidth) * 0.5f, size.y - gap - panelHeight},
+                    {panelWidth, panelHeight},
+                    {left, gap, width, artHeight, 0, 1},
+                    scale};
+        }
+        const float panelWidth = (std::min)(width * 0.33f, 440.0f * scale);
+        const float artWidth = (std::max)(1.0f, width - panelWidth - gap);
+        return {
+            {left, gap}, {panelWidth, height}, {left + panelWidth + gap, gap, artWidth, height, 0, 1}, scale};
     }
 
     // 既存のゲーム用ローダーを変更せず、ノード変換と画像の割り当てを展示側で処理する。
@@ -163,45 +189,6 @@ namespace {
 
     class ColorMesh : public Mesh {
     public:
-        // 旋盤で削った展示台の断面。上から順に天板、細い真鍮の縁、黒い側面、脚。
-        void Plinth() {
-            struct Ring {
-                float radius, y;
-                Color finish;
-            };
-
-            const Color charcoal(0.095f, 0.13f, 0.15f, 1);
-            const Color brushed(0.25f, 0.32f, 0.33f, 1);
-            const Color brass(0.64f, 0.43f, 0.21f, 1);
-            const Ring profile[] = {{0, -1.14f, charcoal},      {10.10f, -1.14f, brushed},
-                                    {10.23f, -1.23f, charcoal}, {10.23f, -1.32f, brass},
-                                    {10.23f, -1.36f, charcoal}, {10.15f, -1.42f, charcoal},
-                                    {10.15f, -2.06f, brushed},  {10.03f, -2.16f, charcoal},
-                                    {9.82f, -2.16f, charcoal},  {9.82f, -2.26f, charcoal}};
-            constexpr unsigned Sides = 128;
-            for (unsigned row = 0; row + 1 < std::size(profile); ++row) {
-                const auto& top = profile[row];
-                const auto& bottom = profile[row + 1];
-                const unsigned base = static_cast<unsigned>(m_vertices.size());
-                for (unsigned i = 0; i <= Sides; ++i) {
-                    const float angle = i * DirectX::XM_2PI / Sides;
-                    const float x = std::cos(angle), z = std::sin(angle);
-                    Vector3 normal(x * (top.y - bottom.y), bottom.radius - top.radius,
-                                   z * (top.y - bottom.y));
-                    normal.Normalize();
-                    for (auto ring : {top, bottom}) {
-                        m_vertices.push_back(
-                            {{x * ring.radius, ring.y, z * ring.radius}, normal, top.finish, {}});
-                    }
-                    if (i == 0) {
-                        continue;
-                    }
-                    const unsigned a = base + (i - 1) * 2;
-                    m_indices.insert(m_indices.end(), {a, a + 2, a + 1, a + 1, a + 2, a + 3});
-                }
-            }
-        }
-
         void Backdrop() {
             m_vertices = {{{-1, -1, 0.999f}, {}, {1, 1, 1, 1}, {0, 1}},
                           {{-1, 1, 0.999f}, {}, {1, 1, 1, 1}, {0, 0}},
@@ -345,8 +332,7 @@ struct TitleScene::Diorama {
         ColorMesh background;
         background.Backdrop();
         backdrop.Init(background);
-        ColorMesh displayStand;
-        displayStand.Plinth();
+        DisplayPlinthMesh displayStand;
         plinth.Init(displayStand);
         auto texture = [](const std::string& path) {
             auto result = std::make_shared<Texture>();
@@ -429,7 +415,17 @@ struct TitleScene::Diorama {
     }
 
     void Draw() {
+        const auto size = ImGui::GetIO().DisplaySize;
+        if (size.x <= 0 || size.y <= 0) {
+            return;
+        }
+        const auto display = GetTitleLayout(size).display;
         auto context = Renderer::GetDeviceContext();
+        D3D11_VIEWPORT previousViewport{};
+        UINT viewportCount = 1;
+        context->RSGetViewports(&viewportCount, &previousViewport);
+        const D3D11_VIEWPORT screen{0, 0, size.x, size.y, 0, 1};
+        context->RSSetViewports(1, &screen);
         ComPtr<ID3D11RasterizerState> oldRaster;
         ComPtr<ID3D11DepthStencilState> oldDepth;
         ComPtr<ID3D11BlendState> oldBlend;
@@ -449,8 +445,8 @@ struct TitleScene::Diorama {
         backdropShader.SetGPU();
         white.SetGPU();
         backdrop.Draw();
-        const auto size = ImGui::GetIO().DisplaySize;
-        const float aspect = size.x / (std::max)(size.y, 1.0f);
+        context->RSSetViewports(1, &display);
+        const float aspect = display.Width / display.Height;
         Matrix view, projection;
         enemyCamera.Matrices(aspect, view, projection);
         TitleRobotFigure::FirePose pose;
@@ -545,6 +541,7 @@ struct TitleScene::Diorama {
         context->RSSetState(oldRaster.Get());
         context->OMSetDepthStencilState(oldDepth.Get(), stencil);
         context->OMSetBlendState(oldBlend.Get(), blend, mask);
+        context->RSSetViewports(viewportCount, &previousViewport);
     }
 };
 
@@ -579,6 +576,9 @@ void TitleScene::Draw(Camera*) {
 
 void TitleScene::DrawUI() {
     const auto size = ImGui::GetIO().DisplaySize;
+    if (size.x <= 0 || size.y <= 0) {
+        return;
+    }
     if (m_diorama->m_startElapsed) {
         const float fade =
             SmoothProgress(*m_diorama->m_startElapsed - StartFadeSeconds, StartDuration - StartFadeSeconds);
@@ -586,115 +586,111 @@ void TitleScene::DrawUI() {
         ImGui::GetForegroundDrawList()->AddRectFilled({0, 0}, size, IM_COL32(0, 0, 0, alpha));
         return;
     }
-    const float width = std::clamp(size.x - 16.0f, 1.0f, 388.0f);
-    const float gap = 6.0f;
-    const float startWidth = (std::min)(236.0f, width);
-    const float startHeight = std::clamp(size.y * 0.05f, 31.0f, 46.0f);
-    const float secondaryHeight = std::clamp(size.y * 0.04f, 28.0f, 36.0f);
-    const float bottomMargin = std::clamp(size.y * 0.018f, 4.0f, 16.0f);
-    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y - bottomMargin), 0, ImVec2(0.5f, 1.0f));
-    ImGui::SetNextWindowSize(ImVec2(width, startHeight + gap + secondaryHeight));
-    constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.16f, 0.17f, 0.97f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.33f, 0.33f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.30f, 0.40f, 0.39f, 1));
-    ImGui::Begin("TitleScreen", nullptr, flags);
-    if (m_inspectedEnemy) {
-        ImGui::PopStyleVar(3);
-        DrawEnemyInspector();
-        ImGui::End();
-        ImGui::PopStyleColor(3);
-        return;
-    }
-    ImGui::SetCursorPosX((width - startWidth) * 0.5f);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.22f, 0.32f, 0.32f, 1));
-    if (ImGui::Button(Text(u8"ゲーム開始"), ImVec2(startWidth, startHeight))) {
-        m_diorama->m_startElapsed = 0.0f;
-        m_diorama->m_dragging = false;
-        GameSettings::PlayStartSound();
-    }
-    ImGui::PopStyleColor();
 
-    const ImVec2 smallButton((width - 2 * gap) / 3, secondaryHeight);
-    auto pageButton = [&](const char8_t* label, Diorama::MenuPage page) {
-        if (ImGui::Button(Text(label), smallButton)) {
-            m_diorama->m_page = page;
-            GameSettings::PlayMenuSound();
-            ImGui::OpenPopup("##TitlePanel");
+    const auto layout = GetTitleLayout(size);
+    const float scale = layout.scale;
+    const float gap = 8.0f * scale;
+    ImGui::SetNextWindowPos(layout.panelPos);
+    ImGui::SetNextWindowSize(layout.panelSize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3 * scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.18f, 0.20f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.19f, 0.28f, 0.30f, 1));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.15f, 0.23f, 0.25f, 1));
+    constexpr auto flags =
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
+    ImGui::Begin("TitleScreen", nullptr, flags | ImGuiWindowFlags_NoBackground);
+    ImGui::SetWindowFontScale(scale);
+
+    if (!ImGui::IsPopupOpen("##TitlePanel")) {
+        const float row = (std::min)(40 * scale, (std::max)(1.0f, layout.panelSize.y - 3 * gap) / 4.3f);
+        const float startHeight = row * 1.3f;
+        const float menuHeight = startHeight + 3 * (row + gap);
+        ImGui::SetCursorPosY((std::max)(0.0f, (layout.panelSize.y - menuHeight) * 0.5f));
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.83f, 0.82f, 1));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.83f, 0.92f, 0.90f, 1));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.56f, 0.72f, 0.71f, 1));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.05f, 0.11f, 0.12f, 1));
+        if (ImGui::Button(Text(u8"ゲーム開始"), {-1, startHeight})) {
+            m_diorama->m_startElapsed = 0.0f;
+            m_diorama->m_dragging = false;
+            GameSettings::PlayStartSound();
         }
-    };
-    pageButton(u8"設定", Diorama::MenuPage::Settings);
-    ImGui::SameLine();
-    pageButton(u8"ゲームルール", Diorama::MenuPage::Rules);
-    ImGui::SameLine();
-    if (ImGui::Button(Text(u8"ゲーム終了"), smallButton)) {
-        GameSettings::PlayMenuSound();
-        PostMessageW(Application::GetWindow(), WM_CLOSE, 0, 0);
+        ImGui::PopStyleColor(4);
+
+        const auto pageButton = [&](const char8_t* label, Diorama::MenuPage page) {
+            if (ImGui::Button(Text(label), {-1, row})) {
+                m_diorama->m_page = page;
+                GameSettings::PlayMenuSound();
+                ImGui::OpenPopup("##TitlePanel");
+            }
+        };
+        pageButton(u8"設定", Diorama::MenuPage::Settings);
+        pageButton(u8"ゲームルール", Diorama::MenuPage::Rules);
+        if (ImGui::Button(Text(u8"ゲーム終了"), {-1, row})) {
+            GameSettings::PlayMenuSound();
+            PostMessageW(Application::GetWindow(), WM_CLOSE, 0, 0);
+        }
     }
-    ImGui::PopStyleVar(3);
 
     if (ImGui::IsPopupOpen("##TitlePanel")) {
         m_diorama->m_dragging = false;
-        DrawMenuPanel();
-    } else if (!m_diorama->IsInspectingEnemy()) {
+        ImGui::SetNextWindowPos(layout.panelPos);
+        ImGui::SetNextWindowSize(layout.panelSize);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(15 * scale, 13 * scale));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 5 * scale);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.05f, 0.078f, 0.09f, 0.97f));
+        ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0, 0, 0, 0));
+        if (ImGui::BeginPopupModal("##TitlePanel", nullptr, flags)) {
+            ImGui::SetWindowFontScale(scale);
+            if (m_inspectedEnemy) {
+                DrawEnemyInspector();
+            } else {
+                DrawMenuPanel();
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(2);
+    } else if (!m_diorama->IsInspectingEnemy() && !m_diorama->m_startElapsed) {
         UpdateTurntableDrag();
     }
     ImGui::End();
     ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar(3);
 }
 
 void TitleScene::DrawMenuPanel() {
-    const auto display = ImGui::GetIO().DisplaySize;
     const bool settings = m_diorama->m_page == Diorama::MenuPage::Settings;
-    const float width = std::clamp(display.x - 24.0f, 1.0f, settings ? 540.0f : 1000.0f);
-    const float height = std::clamp(display.y - 24.0f, 1.0f, settings ? 408.0f : 530.0f);
-    ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), 0, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(width, height));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18, 16));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.075f, 0.10f, 0.11f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.015f, 0.023f, 0.025f, 0.70f));
-    constexpr auto flags =
-        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
-    if (ImGui::BeginPopupModal("##TitlePanel", nullptr, flags)) {
-        ImGui::SetWindowFontScale(settings ? 1.08f : 1.18f);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.47f, 1), "%s", Text(settings ? u8"設定" : u8"ゲームルール"));
-        const float backWidth = 80.0f;
-        ImGui::SameLine((std::max)(ImGui::GetCursorPosX(), width - 18 - backWidth));
-        const bool back = ImGui::Button(Text(u8"戻る"), ImVec2(backWidth, 0)) ||
-                          ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-        if (back) {
-            GameSettings::PlayMenuSound();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::Separator();
-        ImGui::Spacing();
-        if (settings) {
-            if (ImGui::BeginChild("SettingsBody")) {
-                GameSettings::DrawControls();
-            }
-            ImGui::EndChild();
-        } else if (const auto enemy = m_diorama->m_rules.Draw(); enemy && !back) {
-            m_inspectedEnemy = enemy;
-            m_diorama->FocusEnemy(*enemy);
-            GameSettings::PlayMenuSound();
-        }
-        ImGui::EndPopup();
+    const float backWidth = ImGui::GetFontSize() * 3.8f;
+    const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.47f, 1), "%s", Text(settings ? u8"設定" : u8"ゲームルール"));
+    ImGui::SameLine((std::max)(ImGui::GetCursorPosX(), right - backWidth));
+    const bool back =
+        ImGui::Button(Text(u8"戻る"), {backWidth, 0}) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    if (back) {
+        GameSettings::PlayMenuSound();
+        ImGui::CloseCurrentPopup();
+        return;
     }
-    ImGui::PopStyleColor(2);
-    ImGui::PopStyleVar(3);
+    ImGui::Separator();
+    if (settings) {
+        if (ImGui::BeginChild("SettingsBody")) {
+            GameSettings::DrawControls();
+        }
+        ImGui::EndChild();
+    } else if (const auto enemy = m_diorama->m_rules.Draw()) {
+        m_inspectedEnemy = enemy;
+        m_diorama->FocusEnemy(*enemy);
+        GameSettings::PlayMenuSound();
+    }
 }
 
 namespace {
     // ボタンの全体をクリックできるようにし、矢印はフォントに依存せず描く。
-    bool EnemyArrow(const char* id, ImGuiDir direction, const ImVec2& position, const ImVec2& size) {
-        ImGui::SetCursorPos(position);
+    bool EnemyArrow(const char* id, ImGuiDir direction, const ImVec2& size) {
         const bool pressed = ImGui::Button(id, size);
         const auto start = ImGui::GetItemRectMin();
         const float cx = start.x + size.x * 0.5f;
@@ -713,105 +709,75 @@ namespace {
 } // namespace
 
 void TitleScene::DrawEnemyInspector() {
-    const auto size = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(0, 0));
-    ImGui::SetNextWindowSize(size);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6);
-    ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0, 0, 0, 0));
-    constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground;
-    if (ImGui::BeginPopupModal("##TitlePanel", nullptr, flags)) {
-        ImGui::SetWindowFontScale(1.0f);
-        const float margin = std::clamp(size.x * 0.016f, 4.0f, 24.0f);
-        const float arrowWidth = std::clamp(size.x * 0.055f, 28.0f, 52.0f);
-        const ImVec2 arrowSize(arrowWidth, arrowWidth * 1.18f);
-        const float arrowY = (size.y - arrowSize.y) * 0.5f;
-        const bool previous = EnemyArrow("##PreviousEnemy", ImGuiDir_Left, {margin, arrowY}, arrowSize);
-        const bool next =
-            EnemyArrow("##NextEnemy", ImGuiDir_Right, {size.x - margin - arrowWidth, arrowY}, arrowSize);
-        const int direction = static_cast<int>(next || ImGui::IsKeyPressed(ImGuiKey_RightArrow, false)) -
-                              static_cast<int>(previous || ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false));
-        if (direction) {
-            constexpr int count = static_cast<int>(TitleEnemyKind::Count);
-            const int index = (static_cast<int>(*m_inspectedEnemy) + direction + count) % count;
-            m_inspectedEnemy = static_cast<TitleEnemyKind>(index);
-            m_diorama->FocusEnemy(*m_inspectedEnemy);
-            GameSettings::PlayMenuSound();
-        }
+    const auto& enemy = GetTitleEnemyInfo(*m_inspectedEnemy);
+    const float scale = GetTitleLayout(ImGui::GetIO().DisplaySize).scale;
+    ImGui::SetWindowFontScale(1.4f * scale);
+    ImGui::TextWrapped("%s", Text(enemy.name));
+    ImGui::SetWindowFontScale(scale);
+    ImGui::Separator();
 
-        const auto& enemy = GetTitleEnemyInfo(*m_inspectedEnemy);
-        const float left = size.x * 0.52f;
-        const float right = size.x - margin * 2 - arrowWidth;
-        const float width = std::clamp(right - left, 1.0f, 450.0f);
-        const float height = std::clamp(size.y - margin * 2, 1.0f, 332.0f);
-        const float inset = std::clamp(width * 0.06f, 7.0f, 24.0f);
-        ImGui::SetCursorPos(ImVec2((left + right - width) * 0.5f, (size.y - height) * 0.5f));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inset, inset));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8);
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.05f, 0.078f, 0.09f, 0.97f));
-        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.26f, 0.34f, 0.35f, 1));
-        bool back = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-        if (ImGui::BeginChild("EnemyDescription", {width, height}, ImGuiChildFlags_Border,
-                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-            ImGui::SetWindowFontScale(1.70f);
-            ImGui::TextUnformatted(Text(enemy.name));
-            ImGui::SetWindowFontScale(1.15f);
-            ImGui::Separator();
-            ImGui::Spacing();
-            const float buttonHeight = ImGui::GetFrameHeight() * 1.26f;
-            ImGui::PushID(static_cast<int>(*m_inspectedEnemy));
-            if (ImGui::BeginChild("EnemyText", {0, -buttonHeight - ImGui::GetStyle().ItemSpacing.y})) {
-                ImGui::SetWindowFontScale(1.08f);
-                const ImVec4 gold(0.96f, 0.78f, 0.48f, 1);
-                ImGui::TextColored(gold, "%s", Text(u8"行動の特徴"));
-                const float bodyWidth = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
-                const float behaviorY = ImGui::GetCursorPosY();
-                ImGui::TextWrapped("%s", Text(enemy.behavior));
-                // 敵を切り替えても「対処のコツ」の見出しが上下しないよう、同じ高さを確保する。
-                float behaviorHeight = 0;
-                for (int i = 0; i < static_cast<int>(TitleEnemyKind::Count); ++i) {
-                    const auto& info = GetTitleEnemyInfo(static_cast<TitleEnemyKind>(i));
-                    behaviorHeight =
-                        (std::max)(behaviorHeight,
-                                   ImGui::CalcTextSize(Text(info.behavior), nullptr, false, bodyWidth).y);
-                }
-                ImGui::SetCursorPosY(behaviorY + behaviorHeight + ImGui::GetTextLineHeight() * 0.5f);
-                ImGui::TextColored(gold, "%s", Text(u8"対処のコツ"));
-                ImGui::TextWrapped("%s", Text(enemy.tip));
-            }
-            ImGui::EndChild();
-            ImGui::PopID();
-            if (ImGui::Button(Text(u8"一覧に戻る"), ImVec2(ImGui::GetContentRegionAvail().x, buttonHeight))) {
-                back = true;
-            }
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float buttonHeight = ImGui::GetFrameHeight() * 1.25f;
+    ImGui::PushID(static_cast<int>(*m_inspectedEnemy));
+    if (ImGui::BeginChild("EnemyText", {0, -buttonHeight - ImGui::GetStyle().ItemSpacing.y})) {
+        const ImVec4 gold(0.96f, 0.78f, 0.48f, 1);
+        ImGui::TextColored(gold, "%s", Text(u8"行動の特徴"));
+        const float bodyWidth = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
+        const float behaviorY = ImGui::GetCursorPosY();
+        ImGui::TextWrapped("%s", Text(enemy.behavior));
+        // 敵を切り替えても「対処のコツ」の見出しが上下しないよう、同じ高さを確保する。
+        float behaviorHeight = 0;
+        for (int i = 0; i < static_cast<int>(TitleEnemyKind::Count); ++i) {
+            const auto& info = GetTitleEnemyInfo(static_cast<TitleEnemyKind>(i));
+            behaviorHeight = (std::max)(
+                behaviorHeight, ImGui::CalcTextSize(Text(info.behavior), nullptr, false, bodyWidth).y);
         }
-        ImGui::EndChild();
-        ImGui::PopStyleColor(2);
-        ImGui::PopStyleVar(2);
-        if (back) {
-            m_inspectedEnemy.reset();
-            m_diorama->LeaveEnemyView();
-            GameSettings::PlayMenuSound();
-        }
-        ImGui::EndPopup();
+        ImGui::SetCursorPosY(behaviorY + behaviorHeight + ImGui::GetTextLineHeight() * 0.5f);
+        ImGui::TextColored(gold, "%s", Text(u8"対処のコツ"));
+        ImGui::TextWrapped("%s", Text(enemy.tip));
     }
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(3);
+    ImGui::EndChild();
+    ImGui::PopID();
+
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float arrowWidth = (std::min)(buttonHeight * 1.2f, width * 0.18f);
+    const ImVec2 arrowSize(arrowWidth, buttonHeight);
+    const bool previous = EnemyArrow("##PreviousEnemy", ImGuiDir_Left, arrowSize);
+    ImGui::SameLine();
+    const bool back =
+        ImGui::Button(Text(u8"一覧に戻る"), {(std::max)(1.0f, width - 2 * (arrowWidth + gap)), buttonHeight});
+    ImGui::SameLine();
+    const bool next = EnemyArrow("##NextEnemy", ImGuiDir_Right, arrowSize);
+    if (back || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        m_inspectedEnemy.reset();
+        m_diorama->LeaveEnemyView();
+        GameSettings::PlayMenuSound();
+        return;
+    }
+    const int direction = static_cast<int>(next || ImGui::IsKeyPressed(ImGuiKey_RightArrow, false)) -
+                          static_cast<int>(previous || ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false));
+    if (direction) {
+        constexpr int count = static_cast<int>(TitleEnemyKind::Count);
+        const int index = (static_cast<int>(*m_inspectedEnemy) + direction + count) % count;
+        m_inspectedEnemy = static_cast<TitleEnemyKind>(index);
+        m_diorama->FocusEnemy(*m_inspectedEnemy);
+        GameSettings::PlayMenuSound();
+    }
 }
 
 void TitleScene::UpdateTurntableDrag() {
     const auto& io = ImGui::GetIO();
-    const auto size = io.DisplaySize;
+    const auto display = GetTitleLayout(io.DisplaySize).display;
     // ImGuiの入力が確定した描画フレームで、横の移動量を一度だけ角度に変換する。
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        const ImVec2 topLeft(display.TopLeftX, display.TopLeftY);
+        const ImVec2 bottomRight(display.TopLeftX + display.Width, display.TopLeftY + display.Height);
         m_diorama->m_dragging = !io.WantCaptureMouse && !ImGui::IsItemActive() &&
-                                ImGui::IsMouseHoveringRect(ImVec2(0, 0), size, false);
-    } else if (m_diorama->m_dragging && size.x > 0 && size.y > 0) {
+                                ImGui::IsMouseHoveringRect(topLeft, bottomRight, false);
+    } else if (m_diorama->m_dragging && display.Width > 0 && display.Height > 0) {
         // 手前の縁がカーソルに追従する。左ドラッグは上から見て時計回り。
-        constexpr float rimRadius = 10.0f;
-        const float radiusPixels = rimRadius * size.y / ViewHeight(size.x / size.y);
+        const float viewHeight = TitleEnemyCamera::HomeViewHeight(display.Width / display.Height);
+        const float radiusPixels = DisplayPlinthMesh::OuterRadius * display.Height / viewHeight;
         m_diorama->yaw = std::fmod(m_diorama->yaw - io.MouseDelta.x / radiusPixels, DirectX::XM_2PI);
     }
     if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {

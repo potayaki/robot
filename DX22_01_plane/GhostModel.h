@@ -18,10 +18,15 @@ public:
               float hitFlash = 0.0f);
     void DrawBeam(Camera* camera, DirectX::SimpleMath::Vector3 start, DirectX::SimpleMath::Vector3 end,
                   float width, DirectX::SimpleMath::Color color, bool spirit = false);
+    /// ボス霊弾の判定球を縁取る発光と、速度（ワールド単位/秒）に沿う尾を描く。
+    void DrawBossSpirit(Camera* camera, DirectX::SimpleMath::Vector3 center,
+                        DirectX::SimpleMath::Vector3 velocity, float radius);
     /// 支援中の敵の判定球を囲む紫の光を描く。secondsは一時停止で進まないゲーム時刻。
     void DrawSupportAura(Camera* camera, DirectX::SimpleMath::Vector3 center, float radius, double seconds);
 
 private:
+    /// カメラ設定後、共有頂点を転送して深度・ブレンドなどの描画状態を復元する。
+    void DrawEffectVertices(Shader& shader, EBlendState blend);
     /// モデルを共有しても個体色を次のGhostへ残さないための描画資源。
     std::shared_ptr<EnemyTint> m_tint;
     /// 全Ghostで共有するFBX頂点とインデックス。

@@ -1,9 +1,14 @@
-﻿/// @brief ボスの予告時間と攻撃回数がFPSやフレーム境界で変わらないことを検証。
+﻿/// @brief ボスの攻撃時計と、直線突進の加速・接触・境界を検証。
 #include "../DX22_01_plane/BossAttackRules.h"
+#include "../DX22_01_plane/BossBattleRules.h"
+#include "../DX22_01_plane/BossRushPath.h"
+#include "../DX22_01_plane/Collision.h"
 #include <array>
 #include <cassert>
 #include <cmath>
 #include <iostream>
+
+using DirectX::SimpleMath::Vector3;
 
 struct Timeline {
     BossAttackPhase phase;
@@ -36,7 +41,115 @@ Timeline Simulate(BossKind kind, float frameSeconds) {
     return result;
 }
 
+void CheckRush(BossKind kind) {
+    const auto ground = [](float, float z) { return 0.5f * (90.0f - std::abs(z - 90.0f)); };
+    const Vector3 start(15, BossHeight(kind), 0);
+    const Vector3 end(-120, ground(-120, 180) + BossRadius(kind), 180);
+    Vector3 heading(end.x - start.x, 0.0f, end.z - start.z);
+    heading.Normalize();
+    const Vector3 side(heading.z, 0.0f, -heading.x);
+    BossRushPath path;
+    path.Build(kind, start, end, ground);
+    assert(Vector3::Distance(path.Position(0), start) < 0.001f);
+    assert(Vector3::Distance(path.Position(1), end) < 0.001f);
+    // 地面の起伏やフライの降下に沿っても、水平方向は最初に狙った一直線を向く。
+    for (int i = 0; i <= BossRushPath::Segments; ++i) {
+        const float distance = static_cast<float>(i) / BossRushPath::Segments;
+        assert(std::abs((path.Position(distance) - start).Dot(side)) < 0.001f);
+        const Vector3 tangent = path.Tangent(distance);
+        assert(std::abs(tangent.Dot(side)) < 0.001f);
+        assert(tangent.Dot(heading) > 0);
+    }
+
+    // 等しい時間ごとに、実際に掃引した折れ線の長さを測る。地形・降下も含めて加速する。
+    Vector3 last = start;
+    float total = 0;
+    std::array<float, 4> quarters{};
+    for (int i = 0; i < 4; ++i) {
+        const float from = BossRushPath::Travel(i / 4.0f);
+        const float to = BossRushPath::Travel((i + 1) / 4.0f);
+        float distance = 0;
+        path.AnySegment(from, to, [&](const Vector3& a, const Vector3& b) {
+            assert(Vector3::Distance(a, last) < 0.001f);
+            const float clearance = b.y - ground(b.x, b.z);
+            assert(clearance >= BossRadius(kind) - 0.01f);
+            if (kind != BossKind::Fly) {
+                assert(std::abs(clearance - BossHeight(kind)) < 0.01f);
+            }
+            distance += Vector3::Distance(a, b);
+            last = b;
+            return false;
+        });
+        assert(Vector3::Distance(last, path.Position(to)) < 0.001f);
+        quarters[i] = distance;
+        total += distance;
+    }
+    assert(quarters[0] > 0 && quarters[0] < quarters[1] && quarters[1] < quarters[2] &&
+           quarters[2] < quarters[3]);
+    // 速度の伸びは中盤が最も大きく、発進時と最高速付近ではなだらかになる。
+    const float middleGain = quarters[2] - quarters[1];
+    assert(middleGain > quarters[1] - quarters[0] && middleGain > quarters[3] - quarters[2]);
+    assert(std::abs((quarters[0] + quarters[1]) / total - 0.3f) < 0.001f);
+    assert(std::abs(total - path.Length()) < 0.01f);
+    assert(Vector3::Distance(last, end) < 0.001f);
+
+    // 更新間隔が長くても、予告線上の標的に命中し、幅の外へ横に避けた標的には当たらない。
+    constexpr float targetRadius = 3.0f;
+    const auto hits = [kind](Vector3 center) {
+        return [kind, center](const Vector3& a, const Vector3& b) {
+            float hit = 0;
+            return Collision::SegmentSphereHitFraction({a, b}, {center, targetRadius}, BossRadius(kind), hit);
+        };
+    };
+    const Vector3 middle = path.Position(0.5f);
+    const auto onLane = hits(middle);
+    const auto outsideLane = hits(middle + side * (BossRadius(kind) + targetRadius + 1.0f));
+    for (int fps : {1, 30, 144}) {
+        BossAttackCycle cycle;
+        cycle.Reset(kind);
+        while (cycle.Phase() != BossAttackPhase::Charge) {
+            cycle.Consume(cycle.Remaining());
+            cycle.Advance();
+        }
+        bool hit = false;
+        while (cycle.Remaining() > 0) {
+            const float from = BossRushPath::Travel(cycle.Progress());
+            cycle.Consume(1.0f / fps);
+            const float to = BossRushPath::Travel(cycle.Progress());
+            hit |= path.AnySegment(from, to, onLane);
+            assert(!path.AnySegment(from, to, outsideLane));
+        }
+        assert(hit);
+        assert(Vector3::Distance(path.Position(BossRushPath::Travel(cycle.Progress())), end) < 0.001f);
+    }
+}
+
+void CheckRushAtBoundary() {
+    constexpr float radius = 140.0f;
+    const auto ground = [](float, float) { return 0.0f; };
+    const auto constrain = [&](Vector3 p) {
+        return BossArena::ClampPosition(p, Vector3::Zero, radius, BossRadius(BossKind::Boar));
+    };
+    BossRushPath path;
+    const Vector3 start(85, 40, -50), end(85, 40, 50);
+    path.Build(BossKind::Boar, start, end, ground);
+    for (int i = 0; i <= 100; ++i) {
+        const auto point = path.Position(i / 100.0f);
+        assert(Vector3::Distance(constrain(point), point) < 0.001f);
+        assert(std::abs(point.x - start.x) < 0.001f);
+    }
+    assert(Vector3::Distance(path.Position(1), end) < 0.001f);
+    // 壁へ向いた2発目の突進などで開始点と終点が重なる場合も有限の位置を返す。
+    path.Build(BossKind::Boar, end, end, ground);
+    assert(path.Length() < 0.001f);
+    assert(Vector3::Distance(path.Position(0.5f), end) < 0.001f);
+}
+
 int main() {
+    for (const auto kind : {BossKind::Slime, BossKind::Fly, BossKind::Boar}) {
+        CheckRush(kind);
+    }
+    CheckRushAtBoundary();
     for (int i = 0; i < BossTypeCount; ++i) {
         const auto kind = static_cast<BossKind>(i);
         const auto reference = Simulate(kind, 1.0f / 60);
@@ -61,17 +174,25 @@ int main() {
         assert(cycle.Phase() == BossAttackPhase::Windup);
         cycle.Consume(cycle.Remaining() - 0.01f);
         assert(!cycle.Advance()); // 予告時間を使い切るまで攻撃を始めない。
+        const float predictedChargeSeconds = cycle.Duration(BossAttackPhase::Charge);
+        cycle.Consume(cycle.Remaining());
+        assert(cycle.Advance());
+        assert(cycle.Remaining() == predictedChargeSeconds); // 予告した進路と実際の移動に同じ秒数を使う。
     }
     BossAttackCycle boar;
     boar.Reset(BossKind::Boar);
     const BossAttackPhase sequence[] = {BossAttackPhase::Windup,  BossAttackPhase::Charge,
                                         BossAttackPhase::Windup,  BossAttackPhase::Charge,
                                         BossAttackPhase::Recover, BossAttackPhase::Approach};
-    for (const auto expected : sequence) {
+    constexpr std::array chargeCounts{0, 1, 1, 2, 2, 2};
+    for (size_t i = 0; i < chargeCounts.size(); ++i) {
         boar.Consume(boar.Remaining());
         assert(boar.Advance());
-        assert(boar.Phase() == expected);
+        assert(boar.Phase() == sequence[i]);
+        assert(boar.ChargeCount() == chargeCounts[i]);
         assert(boar.Progress() == 0);
     }
-    std::cout << "Five boss attack timelines and double-charge warnings passed.\n";
+    boar.Consume(boar.Remaining());
+    assert(boar.Advance() && boar.ChargeCount() == 0); // 次の連続突進は1段目の予告に戻る。
+    std::cout << "Boss attack timelines, accelerating straight rushes, boundaries and swept hits passed.\n";
 }

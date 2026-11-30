@@ -103,8 +103,11 @@ void Game::Init() {
 
 #ifdef _DEBUG
     m_instance->m_collisionDebug.Init();
-#endif
+    m_instance->m_scene = new Stage1Scene;
+#else
+
     m_instance->m_scene = new TitleScene;
+#endif
 }
 
 // 更新
@@ -122,8 +125,6 @@ void Game::Update(double elapsedSeconds) {
     if (discardElapsed) {
         elapsedSeconds = 0.0;
     }
-
-
 
     auto players = m_instance->GetObjects<CPlayer>();
     CPlayer* player = players.empty() ? nullptr : players[0];
@@ -458,10 +459,14 @@ void Game::FlushObjects() {
 // 描画
 void Game::Draw() {
     // 描画前処理
-    Renderer::DrawStart();
+    const bool showingResult = dynamic_cast<ResultScene*>(m_instance->m_scene) != nullptr;
+    Renderer::DrawStart(showingResult ? DirectX::SimpleMath::Color(0.043f, 0.071f, 0.082f, 1.0f)
+                                      : DirectX::SimpleMath::Color(0, 0, 0, 0));
 
     // 空を最背面に描いてから、その時間帯の光で地形・敵・プレイヤーを描く。
-    m_instance->m_sky.Draw(&m_instance->m_camera);
+    if (!showingResult) {
+        m_instance->m_sky.Draw(&m_instance->m_camera);
+    }
 
     // 透明な爆発と粒子は、生成された順番に関係なく本体の後で描く。
     const auto isEffect = [](Object* object) {
@@ -679,6 +684,13 @@ void Game::CaptureGameOver(CPlayer* player) {
 void Game::ApplySceneChange() {
     GameTime::ClearImpact();
     m_sceneChangePending = false;
+    std::unique_ptr<PlayerRobotModel> wreckage;
+    if (m_nextScene == RESULT) {
+        const auto players = GetObjects<CPlayer>();
+        if (!players.empty()) {
+            wreckage = players.front()->TakeWreckage();
+        }
+    }
     delete m_scene;
     m_scene = nullptr;
     DeleteAllObject();
@@ -694,9 +706,11 @@ void Game::ApplySceneChange() {
             m_deathElapsed = 0.0f;
             m_scene = new Stage1Scene;
             break;
-        case RESULT:
-            m_scene = new ResultScene(m_result);
+        case RESULT: {
+            const float glitchTime = static_cast<float>(m_result.survivalSeconds) + m_deathElapsed;
+            m_scene = new ResultScene(m_result, std::move(wreckage), m_lowHealthGlitch, glitchTime);
             break;
+        }
     }
 }
 

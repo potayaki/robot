@@ -18,6 +18,8 @@ enum ParticleType {
     BulletRibbon, // 位置は実際の移動区間の中心、速度は軸。Xが全長、Yが幅。
     ImpactChip, // 速度方向を向く金属片。Xが長さ、Yが幅。
     ImpactRing, // 接点を囲むリング。XとYが消える直前の直径。
+    RushDust, // 蹄から後方へ流れ、膨らみながら消える土煙。
+    RushDroplet, // スライムの後ろで弧を描いて落ちるしずく。
 };
 
 class CParticle : public Object {

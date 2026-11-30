@@ -7,11 +7,17 @@
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
+#include <array>
+#include <cmath>
 using namespace DirectX::SimpleMath;
 
 namespace {
     /// 支援線・霊弾は外側と芯の2枚の板で構成する。
     constexpr size_t BeamVertexCount = 12;
+    /// ボスの霊弾は中心の扇、3本のグラデーション帯と後方の尾で構成する。
+    constexpr size_t BossSpiritSegments = 20;
+    constexpr size_t BossSpiritVertexCount = BossSpiritSegments * (3 + 3 * 6) + 6;
+    constexpr float BossSpiritTrailSeconds = 0.19f;
 
     class GhostMesh : public Mesh {
     public:
@@ -90,7 +96,7 @@ bool GhostModel::Init() {
     m_shader.Create("shader/unlitTextureVS.hlsl", "shader/unlitTexturePS.hlsl");
     m_tint = EnemyTint::Acquire();
     m_spiritShader.Create("shader/unlitTextureVS.hlsl", "shader/ghostSpiritPS.hlsl");
-    m_vertices.resize((std::max)(BeamVertexCount, GhostSupportAura::VertexCount));
+    m_vertices.resize((std::max)({BeamVertexCount, GhostSupportAura::VertexCount, BossSpiritVertexCount}));
     m_buffer.Create(m_vertices);
     D3D11_RASTERIZER_DESC rasterizer{};
     rasterizer.FillMode = D3D11_FILL_SOLID;
@@ -167,11 +173,63 @@ void GhostModel::DrawBeam(Camera* cam, Vector3 start, Vector3 end, float width, 
 
     setStrip(0, width, Color(color.x, color.y, color.z, 0.3f));
     setStrip(6, spirit ? width : width * 0.3f, Color(color.x, color.y, color.z, 0.95f));
+    DrawEffectVertices(spirit ? m_spiritShader : m_shader, BS_ADDITIVE);
+}
+
+void GhostModel::DrawBossSpirit(Camera* camera, Vector3 center, Vector3 velocity, float radius) {
+    camera->SetCamera();
+    const Matrix inverseView = camera->GetViewMatrix().Invert();
+    const Vector3 right = inverseView.Right() * radius;
+    const Vector3 up = inverseView.Up() * radius;
+    m_vertices.clear();
+    const auto vertex = [](Vector3 position, Color color) {
+        VERTEX_3D result{};
+        result.position = position;
+        result.color = color;
+        result.uv = Vector2(0.5f, 0.5f);
+        return result;
+    };
+
+    // 進行方向の後ろにだけ、先細りの短い残光を置く。正面からは円い弾頭が見える。
+    Vector3 side = velocity.Cross(inverseView.Translation() - center);
+    if (side.LengthSquared() > 0.000001f) {
+        side.Normalize();
+        const auto tip = vertex(center - velocity * BossSpiritTrailSeconds, Color(0.58f, 0.24f, 1, 0));
+        const auto spine = vertex(center, Color(0.64f, 0.88f, 1, 0.92f));
+        const Color edge(0.36f, 0.18f, 0.95f, 0.18f);
+        const auto left = vertex(center - side * (radius * 0.85f), edge);
+        const auto rightEdge = vertex(center + side * (radius * 0.85f), edge);
+        m_vertices.insert(m_vertices.end(), {tip, left, spine, tip, spine, rightEdge});
+    }
+
+    // 判定半径に濃い紫の輪郭を合わせて、明るい地面でも弾頭と尾を区別できるようにする。
+    const auto rings = [&](Vector3 radial) {
+        return std::array{vertex(center + radial * 0.54f, Color(0.70f, 1, 1, 1)),
+                          vertex(center + radial * 0.79f, Color(0.13f, 0.66f, 1, 1)),
+                          vertex(center + radial, Color(0.24f, 0.12f, 0.51f, 0.94f)),
+                          vertex(center + radial * 1.38f, Color(0.70f, 0.38f, 1, 0))};
+    };
+    const auto core = vertex(center, Color(1, 1, 1, 1));
+    auto previous = rings(right);
+    for (size_t i = 1; i <= BossSpiritSegments; ++i) {
+        const float angle = DirectX::XM_2PI * static_cast<float>(i) / BossSpiritSegments;
+        const auto next = rings(right * std::cos(angle) + up * std::sin(angle));
+        m_vertices.insert(m_vertices.end(), {core, previous[0], next[0]});
+        for (size_t j = 1; j < next.size(); ++j) {
+            m_vertices.insert(m_vertices.end(),
+                              {previous[j - 1], previous[j], next[j - 1], next[j - 1], previous[j], next[j]});
+        }
+        previous = next;
+    }
+    DrawEffectVertices(m_shader, BS_ALPHABLEND);
+}
+
+void GhostModel::DrawEffectVertices(Shader& shader, EBlendState blend) {
     m_buffer.Modify(m_vertices);
 
     ID3D11DeviceContext* context = Renderer::GetDeviceContext();
 
-    // 描画状態を保存し、このレーザーの設定を後続のUIや他のオブジェクトに残さない。
+    // 描画状態を保存し、半透明エフェクトの設定を後続のUIや他のオブジェクトに残さない。
     Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlend;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> previousDepth;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
@@ -185,7 +243,7 @@ void GhostModel::DrawBeam(Camera* cam, Vector3 start, Vector3 end, float width, 
     context->RSGetState(previousRasterizer.GetAddressOf());
     context->IAGetPrimitiveTopology(&previousTopology);
 
-    Renderer::SetBlendState(BS_ADDITIVE);
+    Renderer::SetBlendState(blend);
     // このプロジェクトのfalse設定は、深度テストを残して深度の書き込みだけを止める。
     // 地形や敵に隠れる部分は隠しつつ、透明な光で他の描画を遮らないようにする。
     Renderer::SetDepthEnable(false);
@@ -194,11 +252,11 @@ void GhostModel::DrawBeam(Camera* cam, Vector3 start, Vector3 end, float width, 
     Matrix world = Matrix::Identity; // 頂点にワールド座標を直接設定している。
     Renderer::SetWorldMatrix(&world);
     Renderer::SetUV(0, 0, 1, 1);
-    (spirit ? m_spiritShader : m_shader).SetGPU();
+    shader.SetGPU();
     m_white.SetGPU();
     m_buffer.SetGPU();
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->Draw(static_cast<UINT>(BeamVertexCount), 0);
+    context->Draw(static_cast<UINT>(m_vertices.size()), 0);
 
     context->OMSetBlendState(previousBlend.Get(), previousBlendFactor, previousSampleMask);
     context->OMSetDepthStencilState(previousDepth.Get(), previousStencilReference);
@@ -219,35 +277,6 @@ void GhostModel::DrawSupportAura(Camera* camera, Vector3 center, float radius, d
     if (count == 0) {
         return;
     }
-    m_buffer.Modify(m_vertices);
-
-    auto context = Renderer::GetDeviceContext();
-    Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlend;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> previousDepth;
-    Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
-    float previousBlendFactor[4]{};
-    UINT previousSampleMask = 0, previousStencilReference = 0;
-    D3D11_PRIMITIVE_TOPOLOGY previousTopology;
-    context->OMGetBlendState(previousBlend.GetAddressOf(), previousBlendFactor, &previousSampleMask);
-    context->OMGetDepthStencilState(previousDepth.GetAddressOf(), &previousStencilReference);
-    context->RSGetState(previousRasterizer.GetAddressOf());
-    context->IAGetPrimitiveTopology(&previousTopology);
-
-    // 本体色を塗り替えず、周囲にだけ柔らかな紫の光を加える。透明な帯は深度を書かない。
-    Renderer::SetBlendState(BS_ADDITIVE);
-    Renderer::SetDepthEnable(false);
-    context->RSSetState(m_rasterizer.Get());
-    Matrix world = Matrix::Identity;
-    Renderer::SetWorldMatrix(&world);
-    Renderer::SetUV(0, 0, 1, 1);
-    m_shader.SetGPU();
-    m_white.SetGPU();
-    m_buffer.SetGPU();
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->Draw(static_cast<UINT>(count), 0);
-
-    context->OMSetBlendState(previousBlend.Get(), previousBlendFactor, previousSampleMask);
-    context->OMSetDepthStencilState(previousDepth.Get(), previousStencilReference);
-    context->RSSetState(previousRasterizer.Get());
-    context->IASetPrimitiveTopology(previousTopology);
+    m_vertices.resize(count);
+    DrawEffectVertices(m_shader, BS_ADDITIVE);
 }

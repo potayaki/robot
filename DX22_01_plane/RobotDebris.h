@@ -33,6 +33,10 @@ class RobotDebris {
     std::vector<Fragment> m_fragments;
     /// 描画に使用する各骨、または各破片の変換行列。
     std::vector<aiMatrix4x4> m_matrices;
+    /// 飛散途中に記録する結果用の姿勢。台座への配置後は台座ローカル座標。
+    std::vector<aiMatrix4x4> m_recordedMatrices;
+    /// 分解を開始してから物理を進めた固定ステップ数。
+    size_t m_elapsedSteps = 0;
     /// 足元や破片の着地に使用する地面の高さ。
     float m_groundY = 0.0f;
     /// 破片の固定時間更新へまだ渡していない経過秒数。
@@ -40,7 +44,7 @@ class RobotDebris {
 
     using HeightAt = std::function<float(float, float)>;
     void Step(float seconds, const HeightAt& heightAt);
-    void UpdateMatrices();
+    void WriteMatrices(std::vector<aiMatrix4x4>& pose) const;
 
 public:
     void Start(const RobotAnimationRig& rig, const aiMatrix4x4& modelToWorld, float groundY);
@@ -52,11 +56,21 @@ public:
         return !m_fragments.empty();
     }
 
+    /// 結果用の破片を均等に縮尺変換し、指定半径内で各部品を天板の高さに接地する。
+    bool PlaceOnPlinth(float topY, float usableRadius);
+    /// 結果に使う姿勢の全頂点を囲む範囲。台座への配置後は台座ローカル座標。
+    bool GetRecordedBounds(aiVector3D& minimum, aiVector3D& maximum) const;
+
     const std::vector<RobotAnimationRig::Vertex>& GetVertices() const {
         return m_vertices;
     }
 
     const std::vector<aiMatrix4x4>& GetMatrices() const {
         return m_matrices;
+    }
+
+    /// 結果に使う姿勢。飛散中の記録や台座への配置がまだなら現在の姿勢を返す。
+    const std::vector<aiMatrix4x4>& GetRecordedMatrices() const {
+        return m_recordedMatrices.empty() ? m_matrices : m_recordedMatrices;
     }
 };

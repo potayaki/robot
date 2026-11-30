@@ -25,6 +25,35 @@ namespace {
         constexpr const char8_t* names[] = {u8"森の入口", u8"野営地", u8"砦の中庭", u8"砦の最奥"};
         return names[static_cast<size_t>(area)];
     }
+
+    void DrawAttackStatus(const CBossEnemy& boss) {
+        const auto& attack = boss.GetAttackCycle();
+        const ImVec4 warningColor(1.0f, 0.77f, 0.28f, 1.0f);
+        switch (attack.Phase()) {
+            case BossAttackPhase::Windup: {
+                // 予告の末尾を切り上げ、まだ攻撃前のフレームに「0.0秒」と表示しない。
+                const float seconds = std::ceil(attack.Remaining() * 10.0f) / 10.0f;
+                ImGui::TextColored(warningColor, Text(u8"発動まで %.1f 秒"), seconds);
+                break;
+            }
+            case BossAttackPhase::Charge:
+                ImGui::TextColored(ImVec4(1.0f, 0.48f, 0.35f, 1.0f), "%s", Text(u8"攻撃中"));
+                break;
+            case BossAttackPhase::Recover:
+                ImGui::TextColored(ImVec4(0.45f, 0.95f, 0.82f, 1.0f), "%s", Text(u8"反撃の機会"));
+                break;
+            case BossAttackPhase::Approach:
+                ImGui::TextDisabled("%s", Text(u8"接近中"));
+                break;
+        }
+        ImGui::SameLine();
+        ImGui::TextWrapped("%s", Text(boss.GetAttackNotice()));
+        if (attack.Phase() == BossAttackPhase::Windup) {
+            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, warningColor);
+            ImGui::ProgressBar(attack.Progress(), ImVec2(-1, 6), "");
+            ImGui::PopStyleColor();
+        }
+    }
 } // namespace
 
 void CBossBattle::Init() {
@@ -236,24 +265,40 @@ void CBossBattle::DrawUI() {
     const auto forests = Game::GetInstance()->GetObjects<CForestStage>();
     CForestStage* forest = forests.empty() ? nullptr : forests[0];
     const auto display = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, 174), 0, ImVec2(0.5f, 0));
-    ImGui::SetNextWindowSize(ImVec2((std::min)(560.0f, display.x * 0.48f), 0));
+    float width = (std::min)(560.0f, display.x * 0.48f);
+    if (IsBattleActive()) {
+        // 中央の照準と飛行ボスを隠さないよう、時計の右と装備欄の上の空間を使う。
+        constexpr float margin = 16.0f;
+        constexpr float timerRightOfCenter = 145.0f;
+        const float room = display.x * 0.5f - timerRightOfCenter - 2 * margin;
+        if (room >= 240.0f) {
+            width = (std::min)(width, room);
+            ImGui::SetNextWindowPos(ImVec2(display.x - margin, margin), 0, ImVec2(1, 0));
+        } else {
+            ImGui::SetNextWindowPos(ImVec2(margin, display.y - margin), 0, ImVec2(0, 1));
+        }
+    } else {
+        ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, 174), 0, ImVec2(0.5f, 0));
+    }
+    ImGui::SetNextWindowSize(ImVec2(width, 0));
     ImGui::SetNextWindowBgAlpha(0.85f);
     constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
                            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
     ImGui::Begin("BossStatus", nullptr, flags);
-    if (forest) {
+    if (forest && !IsBattleActive()) {
         ImGui::TextUnformatted(Text(AreaName(forest->GetArea(players[0]->GetPosition()))));
     }
     if (IsBattleActive()) {
-        ImGui::TextColored(ImVec4(1, 0.72f, 0.3f, 1), "BOSS  %s", Text(BossName(m_activeKind)));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 0.72f, 0.3f, 1));
+        ImGui::TextWrapped("BOSS  %s", Text(BossName(m_activeKind)));
+        ImGui::PopStyleColor();
         if (auto boss = GetBoss()) {
             char hp[64];
             snprintf(hp, sizeof(hp), "%d / %d", boss->GetHp(), boss->GetMaxHp());
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.8f, 0.16f, 0.12f, 1));
             ImGui::ProgressBar(static_cast<float>(boss->GetHp()) / boss->GetMaxHp(), ImVec2(-1, 20), hp);
             ImGui::PopStyleColor();
-            ImGui::TextWrapped("%s", Text(boss->GetAttackNotice()));
+            DrawAttackStatus(*boss);
         }
     } else if (forest && forest->IsComplete()) {
         ImGui::TextColored(ImVec4(0.5f, 1, 0.7f, 1), "%s", Text(u8"砦を攻略した！ 全エリア制圧"));

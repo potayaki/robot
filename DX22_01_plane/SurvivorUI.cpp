@@ -2,13 +2,13 @@
 /// @brief CPlayerの成長表示、報酬選択、装備詳細、デバッグ操作。
 
 #include "CPlayer.h"
+#include "CBossBattle.h"
+#include "Game.h"
 #include "imgui.h"
 #include <algorithm>
 #ifdef _DEBUG
-#include "Game.h"
 #include "CEnemySpawn.h"
 #include "CAutoturret.h"
-#include "CBossBattle.h"
 #include "CBoarEnemy.h"
 #include "CGhostEnemy.h"
 #include "EnemyRarity.h"
@@ -367,14 +367,31 @@ void CPlayer::DrawSurvivorUI() {
     }
 
     // ----- 2. 画面上部のレベル・HP・経験値ゲージ -----
-    const float width = (std::min)(560.0f, display.x * 0.48f);
-    // オーブの回収で増えた経験値をゲージに反映する。
-    // 上部中央の既存タイマーと重ならないよう、その下に配置する。
-    ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, 110.0f), 0, ImVec2(0.5f, 0.0f));
+    const float centerX = display.x * 0.5f;
+    float width = (std::min)(560.0f, display.x * 0.48f);
+    ImVec2 position(centerX - width * 0.5f, 110.0f);
+    if (std::ranges::any_of(Game::GetInstance()->GetObjects<CBossBattle>(), &CBossBattle::IsBattleActive)) {
+        // 中央のボスを見渡せるよう、ミニマップ右端と時計左端の間に収める。
+        constexpr float margin = 16.0f;
+        constexpr float mapRightOfCenter = -480.0f;
+        constexpr float clockLeftOfCenter = -76.0f;
+        const float left = (std::max)(margin, centerX + mapRightOfCenter + margin);
+        const float room = centerX + clockLeftOfCenter - margin - left;
+        if (room >= 180.0f) {
+            width = (std::min)(320.0f, room);
+            position = ImVec2(left, margin);
+        } else {
+            // 時計の左に短い一行も置けない場合は、その下の左端を使う。
+            width = std::clamp(display.x - 2 * margin, 1.0f, 270.0f);
+            const float clockBottom = display.y * 0.5f - 320.0f + 30.0f;
+            position = ImVec2(margin, (std::max)(margin, clockBottom + margin));
+        }
+    }
+    ImGui::SetNextWindowPos(position);
     ImGui::SetNextWindowSize(ImVec2(width, 0));
     ImGui::SetNextWindowBgAlpha(0.85f);
     ImGui::Begin("SurvivorStatus", nullptr, HudFlags);
-    ImGui::Text("Lv.%d   HP %d / %d   KILLS %d", m_progression.Level(), m_hp, GetMaxHp(), m_kills);
+    ImGui::TextWrapped("Lv.%d   HP %d / %d   KILLS %d", m_progression.Level(), m_hp, GetMaxHp(), m_kills);
 
     // 経験値は内部で100倍されているので、表示するときだけ元の単位へ戻す。
     char xp[80];

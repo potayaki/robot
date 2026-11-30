@@ -149,7 +149,7 @@ public:
     static bool SupportsMsaa4x();
     /// 使用した資源を解放して終了する。
     static void Uninit();
-    static void DrawStart();
+    static void DrawStart(const DirectX::SimpleMath::Color& clearColor);
     static void DrawEnd();
 
     static HRESULT ResizeWindow(int width, int height);

@@ -403,9 +403,7 @@ void Renderer::Uninit() {
 //--------------------------------------------------------------------------------------
 //描画開始
 //--------------------------------------------------------------------------------------
-void Renderer::DrawStart() {
-    // 画面塗りつぶし色
-    float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f}; //red,green,blue,alpha
+void Renderer::DrawStart(const Color& clearColor) {
     // 対応GPUでは高精細な描画先へ、それ以外では従来の画面バッファへ描く。
     ID3D11RenderTargetView* renderTarget =
         g_msaaRenderTargetView ? g_msaaRenderTargetView : m_pRenderTargetView;
@@ -413,7 +411,7 @@ void Renderer::DrawStart() {
     // 描画先のキャンバスと使用する深度バッファを指定する
     m_pDeviceContext->OMSetRenderTargets(1, &renderTarget, m_pDepthStencilView);
     // 描画先キャンバスを塗りつぶす
-    m_pDeviceContext->ClearRenderTargetView(renderTarget, clearColor);
+    m_pDeviceContext->ClearRenderTargetView(renderTarget, &clearColor.x);
     // 深度バッファをリセットする
     m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView, D3D11_CLEAR_DEPTH, 1.0f, 0);
 }

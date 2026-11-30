@@ -10,6 +10,7 @@
 #include "GolfBall.h"
 #include "Bezier.h"
 #include <iostream>
+#include <memory>
 #include <vector>
 #include "COrbitalOrb.h"
 #include "SurvivorProgression.h"
@@ -58,7 +59,7 @@ private:
     /// 最大ミサイル数
     const int m_maxRocketCount = 20;
     /// 骨格アニメーション付きの6本脚ロボット。
-    PlayerRobotModel* m_body;
+    std::unique_ptr<PlayerRobotModel> m_body;
     /// 開始時の脚の向き。カメラ旋回では変えない。
     float m_lowerBodyYaw = 0.0f;
     /// カーソルの照準へ向ける仰角。上向きが正（ラジアン）。
@@ -156,6 +157,8 @@ public:
     void Draw(Camera* cam) override;
     /// 現在の機体を太陽から見た深度マップへ描く。
     void DrawSunShadow();
+    /// ステージを破棄する直前に、分解済みの機体を結果画面へ引き渡す。
+    std::unique_ptr<PlayerRobotModel> TakeWreckage();
     /// 使用した資源を解放して終了する。
     void Uninit() override;
 

@@ -3,6 +3,9 @@
 #include "Scene.h"
 #include "BossCatalog.h"
 
+class LowHealthGlitch;
+class PlayerRobotModel;
+
 struct RunResult {
     /// 生存時間（秒）。停止中と死亡演出の時間は含めない。
     double survivalSeconds = 0.0;
@@ -20,11 +23,21 @@ class ResultScene : public Scene {
 private:
     /// シーンを破棄しても変化しない死亡時の記録。
     RunResult m_result;
+    struct Display;
+    /// 台座に接地させた残骸と、その姿勢から焼いた影。
+    std::unique_ptr<Display> m_display;
+    /// 撃破前から使っているノイズ描画器。Gameが所有する。
+    LowHealthGlitch& m_glitch;
+    /// 撃破演出最終フレームのノイズ時計（秒）。
+    float m_glitchStartTime;
+    /// 結果画面に入ってからの秒数。
+    float m_elapsed = 0.0f;
 
 public:
-    explicit ResultScene(const RunResult& result) : m_result(result) {}
-
-    void Update() override {}
-
+    ResultScene(const RunResult& result, std::unique_ptr<PlayerRobotModel> wreckage, LowHealthGlitch& glitch,
+                float glitchStartTime);
+    ~ResultScene() override;
+    void Update() override;
+    void Draw(Camera* cam) override;
     void DrawUI() override;
 };

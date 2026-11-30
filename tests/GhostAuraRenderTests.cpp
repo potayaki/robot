@@ -357,6 +357,27 @@ float4 PS() : SV_Target { return color; }
         auraFrame(2.5);
         assert(beamFrame(true) == spirit);
 
+        // 弾頭は正面からも光り、横に飛ぶ時は進行方向の後ろにだけ尾を引く。
+        const auto bossSpiritFrame = [&](Vector3 velocity) {
+            begin();
+            solid(0.9f, Color(0, 0, 0, 1));
+            ghost->DrawBossSpirit(&camera, center, velocity, 0.16f);
+            return pixels();
+        };
+        const auto sideways = bossSpiritFrame(Vector3(2, 0, 0));
+        const auto headOn = bossSpiritFrame(Vector3(0, 0, -2));
+        const size_t head = (size * 64 + 64) * 4;
+        const size_t behind = (size * 64 + 45) * 4;
+        const size_t ahead = (size * 64 + 82) * 4;
+        assert(sideways[head + 1] > 200 && headOn[head + 1] > 200);
+        assert(sideways[behind + 2] > 10 && headOn[behind + 2] == 0);
+        assert(sideways[ahead + 2] == 0);
+        begin();
+        solid(0.1f, Color(1, 0, 0, 1));
+        const auto wall = pixels();
+        ghost->DrawBossSpirit(&camera, center, Vector3(2, 0, 0), 0.16f);
+        assert(pixels() == wall);
+
         // 不正な半径や座標では描画せず、NaNをGPUへ渡さない。
         begin();
         solid(0.9f, Color(0, 0, 0, 1));

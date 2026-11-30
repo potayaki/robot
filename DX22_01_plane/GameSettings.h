@@ -11,6 +11,8 @@ namespace GameSettings {
     void PlayDefeatSound();
     void PlayExperienceSound();
     void PlayExplosionSound();
+    void PlayBossWarningSound();
+    void PlayBossAttackSound();
     void PlayStartSound();
     void PlayStartShotSound();
     bool VSync();

@@ -18,6 +18,8 @@ namespace {
         /// 火花粒子で共有する画像とシェーダー。
         Texture m_sparkTexture;
         Shader m_sparkShader;
+        /// 土煙としずくの輪郭・光沢を板のUVから描く。
+        Shader m_rushShader;
         /// 火花を描画する板の頂点とインデックス。
         VertexBuffer<VERTEX_3D> m_sparkVB;
         IndexBuffer m_sparkIB;
@@ -66,9 +68,11 @@ void CParticle::Init() {
 void CParticle::Update() {
     const float deltaSeconds = (std::min)(GameTime::DeltaSeconds(), m_life);
 
-    if (m_type == Test || m_type == ImpactChip || m_type == MuzzleSpark) {
+    if (m_type == RushDust) {
+        m_position += m_velocity * deltaSeconds;
+    } else if (m_type == Test || m_type == ImpactChip || m_type == MuzzleSpark || m_type == RushDroplet) {
         constexpr float chipGravity = 260.0f;
-        const float gravity = m_type == ImpactChip ? chipGravity : m_gravity;
+        const float gravity = (m_type == ImpactChip || m_type == RushDroplet) ? chipGravity : m_gravity;
         m_position += m_velocity * deltaSeconds;
         m_position.y -= 0.5f * gravity * deltaSeconds * deltaSeconds;
         m_velocity.y -= gravity * deltaSeconds;
@@ -103,10 +107,11 @@ void CParticle::Draw(Camera* cam) {
         return;
     }
     const bool textured = m_type == Spark || m_type == MuzzleSpark || m_type == MuzzleFlash;
+    const bool rushPuff = m_type == RushDust || m_type == RushDroplet;
     const float life = m_initialLife > 0 ? std::clamp(m_life / m_initialLife, 0.0f, 1.0f) : 0;
     cam->SetCamera(0);
     Matrix rotation;
-    if (textured || m_type == ImpactRing) {
+    if (textured || rushPuff || m_type == ImpactRing) {
         rotation = cam->GetViewMatrix().Invert();
         rotation.Translation(Vector3::Zero);
     } else {
@@ -152,9 +157,18 @@ void CParticle::Draw(Camera* cam) {
         case MuzzleSpark:
             material.Diffuse.w *= life;
             break;
+        case RushDust:
+            scale *= std::lerp(1.55f, 0.45f, life);
+            material.Diffuse.w *= life;
+            break;
+        case RushDroplet:
+            material.Shiness = 1.0f;
+            scale *= 0.65f + 0.35f * life;
+            material.Diffuse.w *= (std::min)(1.0f, 3.0f * life);
+            break;
     }
     Matrix world = Matrix::CreateScale(scale) * rotation * Matrix::CreateTranslation(m_position);
-    resources->m_sparkShader.SetGPU();
+    (rushPuff ? resources->m_rushShader : resources->m_sparkShader).SetGPU();
 
     auto dc = Renderer::GetDeviceContext();
     Microsoft::WRL::ComPtr<ID3D11Buffer> previousMaterial;
@@ -169,12 +183,14 @@ void CParticle::Draw(Camera* cam) {
     dc->OMGetBlendState(previousBlend.GetAddressOf(), previousFactors, &previousSampleMask);
     dc->OMSetDepthStencilState(resources->m_sparkDepthState.Get(), 0);
     Renderer::SetBlendState(textured ? BS_ADDITIVE : BS_ALPHABLEND);
-    if (textured) {
+    if (textured || rushPuff) {
         Renderer::SetWorldMatrix(&world);
         Renderer::SetUV(0, 0, 1, 1);
         resources->m_sparkVB.SetGPU();
         resources->m_sparkIB.SetGPU();
-        resources->m_sparkTexture.SetGPU();
+        if (textured) {
+            resources->m_sparkTexture.SetGPU();
+        }
         dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
         dc->DrawIndexed(4, 0, 0);
     } else {
@@ -217,6 +233,7 @@ ParticleResources::ParticleResources() {
     m_body.SetScale(0.5f, 0.5f, 0.5f);
     m_sparkTexture.Load("assets/texture/spark.png");
     m_sparkShader.Create("shader/unlitTextureVS.hlsl", "shader/particlePS.hlsl");
+    m_rushShader.Create("shader/unlitTextureVS.hlsl", "shader/bossRushParticlePS.hlsl");
     Renderer::CreateConstantBuffer(sizeof(MATERIAL), m_material.GetAddressOf());
 
     D3D11_DEPTH_STENCIL_DESC depth{};

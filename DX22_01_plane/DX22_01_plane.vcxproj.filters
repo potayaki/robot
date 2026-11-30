@@ -22,6 +22,12 @@
     <CopyFileToFolders Include="assets\audio\start_shot.mp3">
       <Filter>リソース ファイル</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\boss_warning.wav">
+      <Filter>リソース ファイル</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\boss_attack.wav">
+      <Filter>リソース ファイル</Filter>
+    </CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="FbxImportSettings.h">
@@ -111,6 +117,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="BossAttackRules.h">
+      <Filter>ヘッダー ファイル\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="BossRushPath.h">
       <Filter>ヘッダー ファイル\Enemy</Filter>
     </ClInclude>
   </ItemGroup>
@@ -406,6 +415,9 @@
     </ClInclude>
     <ClInclude Include="TitleScene.h">
       <Filter>ヘッダー ファイル\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="DisplayPlinthMesh.h">
+      <Filter>ヘッダー ファイル\Model</Filter>
     </ClInclude>
     <ClInclude Include="TitleFigureShadows.h">
       <Filter>ヘッダー ファイル\Scene</Filter>
@@ -806,6 +818,12 @@
     <None Include="shader\chargeTelegraphPS.hlsl">
       <Filter>リソース ファイル\PS</Filter>
     </None>
+    <None Include="shader\bossAttackMarkPS.hlsl">
+      <Filter>リソース ファイル\PS</Filter>
+    </None>
+    <None Include="shader\bossRushParticlePS.hlsl">
+      <Filter>リソース ファイル\PS</Filter>
+    </None>
     <None Include="shader\groundSkyPS.hlsl">
       <Filter>リソース ファイル\PS</Filter>
     </None>
@@ -864,6 +882,12 @@
       <Filter>リソース ファイル\PS</Filter>
     </None>
     <None Include="shader\titleGroundPS.hlsl">
+      <Filter>リソース ファイル\PS</Filter>
+    </None>
+    <None Include="shader\dioramaShadow.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="shader\resultPlinthPS.hlsl">
       <Filter>リソース ファイル\PS</Filter>
     </None>
     <None Include="shader\titleRobotFigurePS.hlsl">

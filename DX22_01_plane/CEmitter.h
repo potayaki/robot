@@ -1,9 +1,12 @@
 ﻿/// @file CEmitter.h
-/// @brief 粒子プールから銃口の噴炎、着弾の破片、撃破の光を生成する。
+/// @brief 粒子プールから射撃・撃破の光と、ボス突進の軌跡を生成する。
 
 #pragma once
 #include "CParticle.h"
 #include <random>
+
+enum class BossKind;
+class BossRushPath;
 
 class CEmitter {
 private:
@@ -19,4 +22,7 @@ public:
                            const DirectX::SimpleMath::Vector3& incoming);
     /// 敵の判定球の中心を囲む光を、体格に合わせた半径から外へ広げる。
     static void EmitDefeat(ParticleManager& particles, const Collision::Sphere& sphere);
+    /// 突進経路を等距離に区切り、通過した区間（1～count）に種族ごとの軌跡を残す。
+    static void EmitRushWake(ParticleManager& particles, BossKind kind, const BossRushPath& path, int sample,
+                             int count);
 };

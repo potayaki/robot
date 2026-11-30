@@ -209,6 +209,8 @@ namespace {
             Experience,
             StartClick,
             StartShot,
+            BossWarning,
+            BossAttack,
             Count
         };
 
@@ -281,7 +283,8 @@ namespace {
             constexpr std::array paths{L"assets/audio/menu.mp3",       L"assets/audio/shot.mp3",
                                        L"assets/audio/impact.mp3",     L"assets/audio/defeat.mp3",
                                        L"assets/audio/experience.mp3", L"assets/audio/start_click.mp3",
-                                       L"assets/audio/start_shot.mp3"};
+                                       L"assets/audio/start_shot.mp3", L"assets/audio/boss_warning.wav",
+                                       L"assets/audio/boss_attack.wav"};
             static_assert(paths.size() == Count);
             for (size_t i = 0; i < paths.size(); ++i) {
                 if (!LoadCue(static_cast<Cue>(i), paths[i])) {
@@ -385,6 +388,14 @@ void GameSettings::PlayExperienceSound() {
 
 void GameSettings::PlayExplosionSound() {
     audio.Play(GameAudio::StartShot);
+}
+
+void GameSettings::PlayBossWarningSound() {
+    audio.Play(GameAudio::BossWarning);
+}
+
+void GameSettings::PlayBossAttackSound() {
+    audio.Play(GameAudio::BossAttack);
 }
 
 void GameSettings::PlayStartSound() {

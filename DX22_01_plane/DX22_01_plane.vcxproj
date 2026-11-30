@@ -165,6 +165,8 @@
     <None Include="shader\titleBackdropPS.hlsl" />
     <None Include="shader\titleMuzzleGlowPS.hlsl" />
     <None Include="shader\titleGroundPS.hlsl" />
+    <None Include="shader\dioramaShadow.hlsli" />
+    <None Include="shader\resultPlinthPS.hlsl" />
     <None Include="shader\titleRobotFigurePS.hlsl" />
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="Arrow.cpp" />
@@ -280,6 +282,7 @@
     <ClInclude Include="ForestProgress.h" />
     <ClInclude Include="ForestModel.h" />
     <ClInclude Include="BossAttackRules.h" />
+    <ClInclude Include="BossRushPath.h" />
     <ClInclude Include="EyeTurretModel.h" />
     <ClInclude Include="EyeTurretShape.h" />
     <ClInclude Include="CBullet.h" />
@@ -341,6 +344,7 @@
     <ClInclude Include="TestSphere.h" />
     <ClInclude Include="Texture2D.h" />
     <ClInclude Include="TitleScene.h" />
+    <ClInclude Include="DisplayPlinthMesh.h" />
     <ClInclude Include="TitleFigureShadows.h" />
     <ClInclude Include="TitleRobotFigure.h" />
     <ClInclude Include="TitleEnemyFigures.h" />
@@ -413,6 +417,8 @@
     <CopyFileToFolders Include="assets\audio\experience.mp3" />
     <CopyFileToFolders Include="assets\audio\start_click.mp3" />
     <CopyFileToFolders Include="assets\audio\start_shot.mp3" />
+    <CopyFileToFolders Include="assets\audio\boss_warning.wav" />
+    <CopyFileToFolders Include="assets\audio\boss_attack.wav" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="ValidateAssimpInstallation" BeforeTargets="PrepareForBuild" Condition="'$(Platform)'=='x64'">
@@ -443,6 +449,8 @@
     <None Include="shader\boarVS.hlsl" />
     <None Include="shader\chargeTelegraphVS.hlsl" />
     <None Include="shader\chargeTelegraphPS.hlsl" />
+    <None Include="shader\bossAttackMarkPS.hlsl" />
+    <None Include="shader\bossRushParticlePS.hlsl" />
   </ItemGroup>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

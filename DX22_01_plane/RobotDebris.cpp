@@ -15,6 +15,9 @@ namespace {
     constexpr float UpwardSpeed = 32.0f;
     constexpr float Bounce = 0.28f;
     constexpr double PhysicsStepSeconds = 1.0 / 120.0;
+    // 脚と胴体が離れ、まだ同じ機体の部品として読める瞬間を記録する。
+    constexpr double RecordedPoseSeconds = 0.30;
+    constexpr size_t RecordedPoseStep = static_cast<size_t>(RecordedPoseSeconds / PhysicsStepSeconds + 0.5);
 
     void ExpandBounds(const aiVector3D& point, aiVector3D& minimum, aiVector3D& maximum) {
         for (unsigned axis = 0; axis < 3; ++axis) {
@@ -103,8 +106,7 @@ void RobotDebris::Start(const RobotAnimationRig& rig, const aiMatrix4x4& modelTo
         fragment.spinSpeed = 2.0f + 5.0f * random01(random);
         m_fragments.push_back(std::move(fragment));
     }
-    m_matrices.resize(m_fragments.size());
-    UpdateMatrices();
+    WriteMatrices(m_matrices);
 }
 
 void RobotDebris::Update(float deltaSeconds, const HeightAt& heightAt) {
@@ -117,8 +119,12 @@ void RobotDebris::Update(float deltaSeconds, const HeightAt& heightAt) {
     while (m_pendingSeconds + 1.0e-9 >= PhysicsStepSeconds) {
         Step(static_cast<float>(PhysicsStepSeconds), heightAt);
         m_pendingSeconds -= PhysicsStepSeconds;
+        ++m_elapsedSteps;
+        if (m_elapsedSteps == RecordedPoseStep) {
+            WriteMatrices(m_recordedMatrices);
+        }
     }
-    UpdateMatrices();
+    WriteMatrices(m_matrices);
 }
 
 void RobotDebris::Step(float seconds, const HeightAt& heightAt) {
@@ -169,11 +175,67 @@ void RobotDebris::Step(float seconds, const HeightAt& heightAt) {
     }
 }
 
-void RobotDebris::UpdateMatrices() {
+void RobotDebris::WriteMatrices(std::vector<aiMatrix4x4>& pose) const {
+    pose.resize(m_fragments.size());
     for (size_t i = 0; i < m_fragments.size(); ++i) {
         const auto& fragment = m_fragments[i];
-        m_matrices[i] = aiMatrix4x4(aiVector3D(1, 1, 1), fragment.rotation, fragment.position);
+        pose[i] = aiMatrix4x4(aiVector3D(1, 1, 1), fragment.rotation, fragment.position);
     }
+}
+
+bool RobotDebris::PlaceOnPlinth(float topY, float usableRadius) {
+    aiVector3D low, high;
+    if (!std::isfinite(topY) || !std::isfinite(usableRadius) || usableRadius <= 0.0f ||
+        !GetRecordedBounds(low, high)) {
+        return false;
+    }
+    const auto center = (low + high) * 0.5f;
+    const auto& pose = GetRecordedMatrices();
+    float radiusSquared = 0.0f;
+    std::vector<float> bottomY(m_fragments.size(), (std::numeric_limits<float>::max)());
+    for (size_t i = 0; i < m_fragments.size(); ++i) {
+        for (const auto& point : m_fragments[i].contactPoints) {
+            const auto world = pose[i] * point;
+            const float dx = world.x - center.x, dz = world.z - center.z;
+            radiusSquared = (std::max)(radiusSquared, dx * dx + dz * dz);
+            bottomY[i] = (std::min)(bottomY[i], world.y);
+        }
+    }
+    if (radiusSquared <= 0.0f) {
+        return false;
+    }
+
+    // 各部品のXZ配置と向きはそのまま、最下点だけを天板に揃える。進行中の物理姿勢は保持する。
+    aiMatrix4x4 scale;
+    aiMatrix4x4::Scaling(aiVector3D(usableRadius / std::sqrt(radiusSquared)), scale);
+    std::vector<aiMatrix4x4> displayPose = pose;
+    for (size_t i = 0; i < displayPose.size(); ++i) {
+        auto& matrix = displayPose[i];
+        matrix.a4 -= center.x;
+        matrix.b4 -= bottomY[i];
+        matrix.c4 -= center.z;
+        matrix = scale * matrix;
+        matrix.b4 += topY;
+    }
+    m_recordedMatrices = std::move(displayPose);
+    return true;
+}
+
+bool RobotDebris::GetRecordedBounds(aiVector3D& minimum, aiVector3D& maximum) const {
+    if (!IsActive()) {
+        return false;
+    }
+    const float limit = (std::numeric_limits<float>::max)();
+    minimum = aiVector3D(limit);
+    maximum = aiVector3D(-limit);
+    const auto& pose = GetRecordedMatrices();
+    for (size_t i = 0; i < m_fragments.size(); ++i) {
+        // 接地用の頂点は各破片の全頂点から同じ位置だけを取り除いてある。
+        for (const auto& point : m_fragments[i].contactPoints) {
+            ExpandBounds(pose[i] * point, minimum, maximum);
+        }
+    }
+    return true;
 }
 
 void RobotDebris::Reset() {

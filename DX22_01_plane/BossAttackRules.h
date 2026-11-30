@@ -31,14 +31,23 @@ public:
         return 1.0f - m_remaining / Duration();
     }
 
+    /// 現在の連続攻撃で既に開始した突進の回数。
+    int ChargeCount() const {
+        return m_chargeCount;
+    }
+
     float Duration() const {
+        return Duration(m_phase);
+    }
+
+    float Duration(BossAttackPhase phase) const {
         // 追跡、予告、攻撃、硬直の秒数。Boarは予告付きの突進を2回行う。
         constexpr float seconds[BossTypeCount][4] = {{2.0f, 1.0f, 0.85f, 1.0f},
                                                      {2.2f, 1.1f, 0.9f, 1.5f},
                                                      {1.6f, 0.9f, 1.1f, 1.8f},
                                                      {2.0f, 1.5f, 2.6f, 1.5f},
                                                      {2.0f, 1.2f, 0.8f, 1.4f}};
-        return seconds[static_cast<int>(m_kind)][static_cast<int>(m_phase)];
+        return seconds[static_cast<int>(m_kind)][static_cast<int>(phase)];
     }
 
     /// 現フェーズで消費した秒数。呼び出し元がこの時間だけ移動・命中を処理する。
