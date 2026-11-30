@@ -69,6 +69,7 @@ void CBossEnemy::Configure(int hp, const Vector3& position, BossKind kind) {
     m_groundY = position.y - BossHeight(kind);
     m_elapsed = m_damageCooldown = 0;
     m_attackHit = false;
+    m_rushPassPending = false;
     m_orbitSign = 1;
     m_attack.Reset(kind);
     switch (kind) {
@@ -121,6 +122,10 @@ Vector3 CBossEnemy::Constrain(const Vector3& position, float radius) const {
 }
 
 void CBossEnemy::EnterPhase(CPlayer* player) {
+    if (HasRush(m_kind)) {
+        Game::GetInstance()->GetCamera()->SetBossRushFraming(GetPhase() == Phase::Windup ||
+                                                              GetPhase() == Phase::Charge);
+    }
     switch (GetPhase()) {
         case Phase::Windup:
             GameSettings::PlayBossWarningSound();
@@ -128,6 +133,8 @@ void CBossEnemy::EnterPhase(CPlayer* player) {
             break;
         case Phase::Charge:
             GameSettings::PlayBossAttackSound();
+            m_rushPassPending = HasRush(m_kind) && m_rushPath.Length() > 0.001f &&
+                                (player->GetPosition() - m_position).Dot(m_chargeDirection) > 0;
             if (m_kind == BossKind::Ghost) {
                 for (const auto& direction :
                      SpiritDirections(m_attackStart, m_attackTarget, m_chargeDirection)) {
@@ -166,6 +173,7 @@ void CBossEnemy::PrepareAttack(CPlayer* player) {
         m_attackTarget = m_rushPath.Position(1);
         const Vector3 heading = m_attackTarget - m_attackStart;
         if (heading.x * heading.x + heading.z * heading.z > 0.0001f) {
+            m_chargeDirection = HorizontalDirection(m_attackStart, m_attackTarget);
             m_rotation.y = std::atan2(heading.x, heading.z);
         }
     } else if (m_kind == BossKind::Ghost) {
@@ -227,6 +235,13 @@ void CBossEnemy::Update() {
     }
     auto player = players[0];
     float remaining = GameTime::DeltaSeconds();
+    if (Game::GetInstance()->GetCamera()->IsBossRevealActive()) {
+        // カメラが自機へ戻るまで、初回の接近時間と接触・攻撃判定を進めない。
+        if (m_boar) {
+            m_boar->Update(BoarMotion::Idle, remaining, 0);
+        }
+        return;
+    }
     // フェーズ境界をまたぐ時間を次の動作へ渡し、FPSで予告や突進時間が変わらないようにする。
     while (remaining > 0.000001f && player->GetHp() > 0) {
         const float previousProgress = m_attack.Progress();
@@ -256,6 +271,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
     Vector3 offset = player->GetPosition() - m_position;
     offset.y = 0;
     const float distance = offset.Length();
+    const Ground* ground = Ground::Current();
     if (phase == Phase::Approach) {
         float speed = 22.0f;
         float stop = 37.0f;
@@ -278,12 +294,15 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
             m_position += side * (m_orbitSign * 30.0f * seconds);
         }
     } else if (rushing) {
+        if (m_kind != BossKind::Fly && ground && !ground->Craters().Offsets().empty()) {
+            m_rushPath.ReprojectGround(BossHeight(m_kind),
+                                       [ground](float x, float z) { return ground->HeightAt(x, z); });
+        }
         m_position = m_rushPath.Position(to);
     } else if (phase == Phase::Recover && m_kind == BossKind::Ghost) {
         // 発射後に横へ退避する。移動中も照準・被弾の対象になる。
         m_position += Vector3(direction.z, 0, -direction.x) * (m_orbitSign * 90.0f * seconds);
     }
-    const Ground* ground = Ground::Current();
     if (!rushing) {
         m_position = Constrain(m_position, BossRadius(m_kind));
         if (ground) {
@@ -307,19 +326,40 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
     const auto target = player->GetCollisionSphere();
     const float hitRadius = BossRadius(m_kind) + target.radius;
     const bool striking = phase == Phase::Charge && (m_kind == BossKind::Fly || m_kind == BossKind::Boar);
-    if (m_damageCooldown <= 0 && (!striking || !m_attackHit)) {
-        const auto hits = [&](const Vector3& a, const Vector3& b) {
-            return Collision::DistanceSquaredPointToSegment(target.center, {a, b}) <= hitRadius * hitRadius;
-        };
-        const bool contact = rushing ? m_rushPath.AnySegment(from, to, hits) : hits(before, m_position);
-        if (contact) {
-            const int damage = phase == Phase::Charge ? ChargeDamage : ContactDamage;
-            player->TakeDamage(SupportedOutgoingDamage(damage));
-            m_damageCooldown = 0.8f;
-            m_attackHit = striking;
+    Vector3 closest = m_position;
+    float distanceSq = Vector3::DistanceSquared(closest, target.center);
+    const auto touchesPlayer = [&](const Vector3& a, const Vector3& b) {
+        Vector3 point;
+        const float d2 = Collision::DistanceSquaredPointToSegment(target.center, {a, b}, point);
+        if (d2 < distanceSq) {
+            closest = point;
+            distanceSq = d2;
         }
+        return distanceSq <= hitRadius * hitRadius;
+    };
+    const bool contact = rushing ? m_rushPath.AnySegment(from, to, touchesPlayer)
+                                 : touchesPlayer(before, m_position);
+    if (contact && m_damageCooldown <= 0 && (!striking || !m_attackHit)) {
+        const int damage = phase == Phase::Charge ? ChargeDamage : ContactDamage;
+        player->TakeDamage(SupportedOutgoingDamage(damage));
+        m_damageCooldown = 0.8f;
+        m_attackHit = striking;
     }
     if (rushing) {
+        const Vector3 toPlayer = target.center - m_position;
+        if (contact) {
+            // 無敵時間中に機体へ重なった場合も、回避成功には数えない。
+            m_rushPassPending = false;
+        } else if (m_rushPassPending && toPlayer.Dot(m_chargeDirection) <= 0 &&
+                   toPlayer.Dot(m_position - before) <= 0) {
+            // 急降下では真上を過ぎてもまだ接近していることがある。離れ始めてから反応する。
+            m_rushPassPending = false;
+            constexpr float nearMissMargin = 28.0f;
+            const float gap = std::sqrt(distanceSq) - hitRadius;
+            if (gap < nearMissMargin) {
+                Game::GetInstance()->GetCamera()->KickForRushPass(closest, 1.0f - gap / nearMissMargin);
+            }
+        }
         EmitRushWake(from, to);
     } else if (m_kind == BossKind::Mushroom && phase == Phase::Charge && m_damageCooldown <= 0) {
         const float targetGround = ground ? ground->HeightAt(target.center.x, target.center.z) : m_groundY;
@@ -460,7 +500,7 @@ const char8_t* CBossEnemy::GetAttackNotice() const {
             return leg == 1 ? u8"連続突進 1/2　横へ避け、次の突進に注意" : u8"連続突進 2/2　新しい進路の外へ";
         }
         case BossKind::Mushroom:
-            return u8"胞子　紫の円の外へ";
+            return u8"胞子　Spaceで跳んで紫の円の外へ";
         case BossKind::Ghost:
             return u8"扇状の霊弾　弾道の間を抜けよう";
         default:

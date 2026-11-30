@@ -61,15 +61,19 @@ private:
 
     //プレイヤー追従時のオフセット
     /// プレイヤーを基準にした追従カメラの位置のずれ。
-    DirectX::SimpleMath::Vector3 m_followOffset = DirectX::SimpleMath::Vector3(0.0f, 30.0f, -150.0f);
+    DirectX::SimpleMath::Vector3 m_followOffset = DirectX::SimpleMath::Vector3(0.0f, 30.0f, -135.0f);
 
-    //カメラの揺れ表現
-    /// 揺れの残り時間（秒）。
-    float m_shakeTime = 0.0f;
-    /// 画面揺れでカメラ位置をずらす強さ。
-    float m_shakePower = 0.0f;
-    /// 爆風の揺れを着弾時の最大振幅から減衰させるための全長（秒）。
-    float m_shakeDuration = 0.0f;
+    DirectX::SimpleMath::Vector3 m_revealCenter{};
+    float m_revealRadius = 0.0f;
+    float m_revealYawOffset = 0.0f;
+    float m_revealRemaining = 0.0f;
+    bool m_rushFraming = false;
+    float m_rushBlend = 0.0f;
+
+    // 同じステップの衝撃は最も強い1発を採用し、次の照準計算の前に視点へ反映する。
+    DirectX::SimpleMath::Vector3 m_pendingImpulse{};
+    DirectX::SimpleMath::Vector3 m_impactVelocity{};
+    DirectX::SimpleMath::Vector3 m_impactTravel{};
     /// 通常弾の縦反動と引きが元の視点へ戻るまでの秒数。
     static constexpr float ShotRecoilSeconds = 0.105f;
     /// 通常弾のカメラ反動の残り時間（秒）。連射時も加算しない。
@@ -81,6 +85,10 @@ private:
         DirectX::SimpleMath::Vector3 eye;
         DirectX::SimpleMath::Vector3 target;
     };
+    // 死亡・中断時も、その時点の自機を映す基本姿勢へ即座に戻せるよう差分で保持する。
+    ViewPose m_combatOffset{};
+    void UpdateFollow(const DirectX::SimpleMath::Vector3& player, float seconds);
+    void QueueImpulse(const DirectX::SimpleMath::Vector3& impulse);
 
     /// 描画・照準レイ・ロックオン判定に共通の、そのステップの視点。
     ViewPose GetViewPose() const;
@@ -93,6 +101,8 @@ private:
     DirectX::SimpleMath::Vector3 m_debugSavedPosition{};
     /// 自由カメラ開始前の通常カメラ注視点。
     DirectX::SimpleMath::Vector3 m_debugSavedTarget{};
+    /// 一時停止の瞬間に実際に表示していた、反動と演出込みの視点。
+    ViewPose m_debugStartingPose{};
     /// 自由カメラの水平角度（度）。
     float m_debugYawDegrees = 0.0f;
     /// 自由カメラの上下角度（度）。
@@ -150,10 +160,15 @@ public:
         m_shotKickPending = true;
     }
 
-    //カメラシェイク開始。timeは持続秒数。
-    void SetShake(float time, float power) {
-        m_shakeDuration = time;
-        m_shakeTime = time;
-        m_shakePower = power;
+    void BeginBossReveal(const DirectX::SimpleMath::Vector3& center, float bossRadius);
+    bool IsBossRevealActive() const {
+        return m_revealRemaining > 0.0f;
     }
+    void EndBossCamera();
+    void SetBossRushFraming(bool active) {
+        m_rushFraming = active;
+    }
+    void KickForRushPass(const DirectX::SimpleMath::Vector3& closestBossPosition, float strength);
+    void KickForMissile(const DirectX::SimpleMath::Vector3& explosion,
+                        const DirectX::SimpleMath::Vector3& player, float blastScale);
 };

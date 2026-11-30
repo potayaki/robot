@@ -2,6 +2,7 @@
 #include "../DX22_01_plane/BossAttackRules.h"
 #include "../DX22_01_plane/BossBattleRules.h"
 #include "../DX22_01_plane/BossRushPath.h"
+#include "../DX22_01_plane/ForestCraterField.h"
 #include "../DX22_01_plane/Collision.h"
 #include <array>
 #include <cassert>
@@ -145,11 +146,32 @@ void CheckRushAtBoundary() {
     assert(Vector3::Distance(path.Position(0.5f), end) < 0.001f);
 }
 
+void CheckGroundRushAfterImpact() {
+    const Vector3 start(-400, 0, -500), end(-200, 0, -500);
+    ForestCraterField craters;
+    const auto ground = [&](float x, float z) {
+        return ForestLayout::GroundHeight(x, z) + craters.SampleAt(x, z).offset;
+    };
+    BossRushPath path;
+    path.Build(BossKind::Slime, start, end, ground);
+    const auto before = path.Position(BossRushPath::Travel(0.65f));
+    assert(craters.Carve({before.x, ground(before.x, before.z), before.z}, 65));
+    path.ReprojectGround(BossHeight(BossKind::Slime), ground);
+    const auto after = path.Position(BossRushPath::Travel(0.65f));
+    assert(before.x == after.x && before.z == after.z && after.y < before.y - 16);
+    assert(std::abs(after.y - ground(after.x, after.z) - BossHeight(BossKind::Slime)) < 0.5f);
+    assert(path.AnySegment(0, 1, [&](const Vector3& a, const Vector3& b) {
+        float hit = 0;
+        return Collision::SegmentSphereHitFraction({a, b}, {after, 0.05f}, 0, hit);
+    }));
+}
+
 int main() {
     for (const auto kind : {BossKind::Slime, BossKind::Fly, BossKind::Boar}) {
         CheckRush(kind);
     }
     CheckRushAtBoundary();
+    CheckGroundRushAfterImpact();
     for (int i = 0; i < BossTypeCount; ++i) {
         const auto kind = static_cast<BossKind>(i);
         const auto reference = Simulate(kind, 1.0f / 60);

@@ -8,6 +8,43 @@
 #include <vector>
 
 namespace EnemySpawning {
+    enum class Kind {
+        Slime,
+        Fly,
+        Boar,
+        Mushroom,
+        Ghost
+    };
+
+    // Kind の順に並ぶ百分率。通常戦では小隊の各個体につき1回抽選する。
+    using EnemyMix = std::array<int, 5>;
+    inline constexpr EnemyMix DefaultMix{45, 10, 20, 15, 10};
+
+    inline Kind ChooseEnemy(const EnemyMix& mix, int roll, bool boarAvailable, bool ghostAllowed) {
+        for (size_t i = 0; i < mix.size(); ++i) {
+            if (roll < mix[i]) {
+                const auto kind = static_cast<Kind>(i);
+                if ((kind == Kind::Boar && !boarAvailable) || (kind == Kind::Ghost && !ghostAllowed)) {
+                    return Kind::Mushroom;
+                }
+                return kind;
+            }
+            roll -= mix[i];
+        }
+        return Kind::Slime;
+    }
+
+    inline Kind ChooseAreaEnemy(ForestLayout::Area area, int roll, bool boarAvailable, bool ghostAllowed) {
+        //              スライム、フライ、イノシシ、キノコ、ゴースト
+        constexpr EnemyMix areas[] = {
+            {100, 0, 0, 0, 0}, // 森の入口
+            {40, 60, 0, 0, 0}, // 野営地
+            {20, 15, 45, 20, 0}, // 砦の中庭
+            {15, 15, 20, 30, 20} // 城の最奥
+        };
+        return ChooseEnemy(areas[static_cast<size_t>(area)], roll, boarAvailable, ghostAllowed);
+    }
+
     /// 開始時から3体で接近し、生存時間60秒ごとに群れと同時出現枠を増やす。
     inline constexpr int InitialPackSize = 3;
     inline constexpr int InitialMaxAlive = 12;

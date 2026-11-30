@@ -131,61 +131,62 @@ void CEnemySpawn::Update() {
         const float z = spawnPosition.z;
         const float groundY = ground ? ground->HeightAt(x, z) : ForestLayout::GroundY;
 
-        // エリアの構成を既存の種類選択の範囲へ振り分ける。
-        int kind = m_slimesOnly ? m_droneThreshold + rand() % (100 - m_droneThreshold) : rand() % 100;
+        using EnemySpawning::Kind;
+        const bool ghostAllowed = EnemySpawning::CanSpawnGhost(livingEnemies, ghostCount);
+        const int roll = rand() % 100;
+        Kind kind = Kind::Slime;
         if (forest) {
-            switch (area) {
-                case ForestLayout::Area::Entrance:
-                    kind = m_droneThreshold + rand() % (100 - m_droneThreshold);
-                    break;
-                case ForestLayout::Area::Camp:
-                    kind = m_ghostThreshold;
-                    break;
-                case ForestLayout::Area::Courtyard:
-                    kind = rand() % 100 < 75 && m_boarResources ? 0 : m_boarThreshold;
-                    break;
-                case ForestLayout::Area::Keep: {
-                    // 最初はキノコを出し、支援型の比率を制限してからGhostを混ぜる。
-                    kind = EnemySpawning::CanSpawnGhost(livingEnemies, ghostCount) && m_ghostResources &&
-                                   rand() % 100 < 35
-                               ? m_mushroomThreshold
-                               : m_boarThreshold;
-                    break;
-                }
+            kind = EnemySpawning::ChooseAreaEnemy(area, roll, m_boarResources != nullptr,
+                                                  ghostAllowed && m_ghostResources);
+        } else if (!m_slimesOnly) {
+            kind = EnemySpawning::ChooseEnemy(EnemySpawning::DefaultMix, roll, m_boarResources != nullptr,
+                                              ghostAllowed);
+            if (kind == Kind::Ghost && !m_ghostResources) {
+                kind = Kind::Fly;
             }
         }
-        if (kind >= m_mushroomThreshold && kind < m_ghostThreshold &&
-            !EnemySpawning::CanSpawnGhost(livingEnemies, ghostCount)) {
-            kind = m_boarThreshold;
-        }
+
         EnemyTarget* spawned = nullptr;
-        if (kind < m_boarThreshold && m_boarResources) {
-            auto boar = game->AddObject<CBoarEnemy>();
-            boar->SetPosition(x, groundY + boar->GetCollisionSphere().radius, z);
-            spawned = boar;
-        } else if (kind < m_mushroomThreshold) {
-            auto mushroom = game->AddObject<CMushroomEnemy>();
-            mushroom->SetPosition(x, groundY + mushroom->GetCollisionSphere().radius, z);
-            spawned = mushroom;
-        } else if (kind < m_ghostThreshold && m_ghostResources) {
-            auto ghost = game->AddObject<CGhostEnemy>();
-            ghost->SetPosition(x, groundY + CGhostEnemy::HoverHeight, z);
-            spawned = ghost;
-        } else if (kind < m_droneThreshold) {
-            CFlyingEnemy* drone = game->AddObject<CFlyingEnemy>();
-            drone->SetPosition(x, groundY + m_droneSpawnHeight, z);
-            spawned = drone;
-        } else {
-            CEnemy* enemy = game->AddObject<CEnemy>();
-            if (kind < m_runnerThreshold) {
-                enemy->SetVariant(SlimeVariant::Runner);
-            } else if (kind < m_bruteThreshold && pressure.stage > 0) {
-                enemy->SetVariant(SlimeVariant::Brute);
+        switch (kind) {
+            case Kind::Boar: {
+                auto boar = game->AddObject<CBoarEnemy>();
+                boar->SetPosition(x, groundY + boar->GetCollisionSphere().radius, z);
+                spawned = boar;
+                break;
             }
-            const float feet = ground ? groundY : m_slimeSpawnHeight;
-            enemy->SetPosition(x, feet + enemy->GetCollisionSphere().radius, z);
-            enemy->SetScale(1.0f, 1.0f, 1.0f);
-            spawned = enemy;
+            case Kind::Mushroom: {
+                auto mushroom = game->AddObject<CMushroomEnemy>();
+                mushroom->SetPosition(x, groundY + mushroom->GetCollisionSphere().radius, z);
+                spawned = mushroom;
+                break;
+            }
+            case Kind::Ghost: {
+                auto ghost = game->AddObject<CGhostEnemy>();
+                ghost->SetPosition(x, groundY + CGhostEnemy::HoverHeight, z);
+                spawned = ghost;
+                break;
+            }
+            case Kind::Fly: {
+                auto fly = game->AddObject<CFlyingEnemy>();
+                fly->SetPosition(x, groundY + m_droneSpawnHeight, z);
+                spawned = fly;
+                break;
+            }
+            case Kind::Slime: {
+                auto slime = game->AddObject<CEnemy>();
+                // 従来のスライム45枠の内訳は高速型10、大型15、通常20。大型は2波目から。
+                const int variantRoll = rand() % 45;
+                if (variantRoll < 10) {
+                    slime->SetVariant(SlimeVariant::Runner);
+                } else if (variantRoll < 25 && pressure.stage > 0) {
+                    slime->SetVariant(SlimeVariant::Brute);
+                }
+                const float feet = ground ? groundY : m_slimeSpawnHeight;
+                slime->SetPosition(x, feet + slime->GetCollisionSphere().radius, z);
+                slime->SetScale(1.0f, 1.0f, 1.0f);
+                spawned = slime;
+                break;
+            }
         }
         if (spawned && !spawned->IsDead()) {
             auto rarity = EnemyVariants::Choose(rand() % 100, variantPercent, rarePercent);

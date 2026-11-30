@@ -1,6 +1,8 @@
 #include "common.hlsl"
 #include "meadowViewDistance.hlsli"
 #include "meadowWind.hlsli"
+#include "meadowBurn.hlsli"
+#include "craterTerrain.hlsli"
 
 struct BladeInstance
 {
@@ -33,12 +35,19 @@ BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
     float2 lean = MeadowLean(blade.root.xz, phase, gust, seed);
     float2 restDirection = float2(cos(blade.traits.z), sin(blade.traits.z));
 
-    float3 rootView = mul(float4(blade.root.xyz, 1), View).xyz;
+    float3 root = blade.root.xyz;
+    root.y += CraterOffsetAt(root.xz);
+    float3 rootView = mul(float4(root, 1), View).xyz;
     float fade = 1 - smoothstep(GrassBladeFadeStart, GrassBladeFadeEnd, length(rootView));
+    float burn = 0;
+    [branch] if (WindClock.y > 0) {
+        burn = MeadowBurnAt((int2)floor(MeadowBurnGrid(blade.root.xz)));
+        fade *= 1 - smoothstep(0.15, 1, burn);
+    }
     // Retain a readable ribbon width when viewed across the original blade direction.
     float2 right = normalize(float2(View._11, View._31));
     float2 widthAxis = right + float2(-right.y, right.x) * (0.28 * sin(blade.traits.z));
-    float3 bladePoint = blade.root.xyz;
+    float3 bladePoint = root;
     bladePoint.xz += (widthAxis * blade.traits.y * vertex.x +
                  (restDirection * blade.traits.w + lean * height) * (t * t)) * fade;
     bladePoint.y += height * (t - (0.025 + 0.10 * gust) * t * t) * fade;
@@ -48,6 +57,7 @@ BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
     float3 normal = normalize(float3(-restDirection.x * 0.22, 1, -restDirection.y * 0.22));
     float diffuse = saturate(-dot(light.Direction.xyz, normal));
     float3 bladeColor = lerp(base, tip, t) * (1 + gust * t * 0.08);
+    bladeColor = lerp(bladeColor, float3(0.22, 0.105, 0.046), smoothstep(0, 0.65, burn));
     BladeVertex output;
     output.position = mul(mul(float4(bladePoint, 1), View), Projection);
     output.ambientColor = bladeColor * light.Ambient.rgb;

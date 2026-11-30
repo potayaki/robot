@@ -9,6 +9,7 @@
 #include "Texture.h"
 #include "Object.h"
 #include "Material.h"
+#include "ForestCraterField.h"
 #include <optional>
 
 //-----------------------------------------------------------------------------
@@ -42,11 +43,18 @@ class Ground : public Object {
     int m_sizeZ = 0;
     /// 森ステージの地表メッシュを使い、同じ地形から接地高さを求める。
     bool m_forestSurface = false;
+    ForestCraterField m_craters;
 
 public:
     void UseForestSurface() {
         m_forestSurface = true;
     }
+    bool CarveCrater(const DirectX::SimpleMath::Vector3& impact, float radius) {
+        return m_forestSurface && m_craters.Carve(impact, radius);
+    }
+    float CraterOffsetAt(float x, float z) const { return m_craters.SampleAt(x, z).offset; }
+    const ForestCraterField& Craters() const { return m_craters; }
+    ForestCraterField& Craters() { return m_craters; }
 
     /// 現在のシーンにある床。まだ生成されていなければnullptr。
     static Ground* Current();

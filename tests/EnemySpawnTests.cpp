@@ -1,14 +1,35 @@
 ﻿/// @file EnemySpawnTests.cpp
-/// @brief 経過時間による群れの増加、上限、部屋の四隅での遠い出現位置を検証する。
+/// @brief エリアごとの敵の種類、群れの増加と上限、部屋の四隅での出現位置を検証する。
 #include "../DX22_01_plane/EnemySpawnRules.h"
 #include <array>
 #include <cassert>
 #include <iostream>
 #include <limits>
 #include <random>
+#include <set>
 #include <vector>
 
 using DirectX::SimpleMath::Vector3;
+
+void CheckAreaEnemies(ForestLayout::Area area, const std::set<EnemySpawning::Kind>& roster) {
+    using EnemySpawning::Kind;
+    for (bool boarAvailable : {false, true}) {
+        for (bool ghostAllowed : {false, true}) {
+            auto expected = roster;
+            if (!boarAvailable) {
+                expected.erase(Kind::Boar);
+            }
+            if (!ghostAllowed) {
+                expected.erase(Kind::Ghost);
+            }
+            std::set<Kind> selected;
+            for (int roll = 0; roll < 100; ++roll) {
+                selected.insert(EnemySpawning::ChooseAreaEnemy(area, roll, boarAvailable, ghostAllowed));
+            }
+            assert(selected == expected);
+        }
+    }
+}
 
 int main() {
     const std::array<int, 7> expectedPacks = {3, 4, 5, 6, 6, 6, 6};
@@ -163,6 +184,12 @@ int main() {
     assert(!EnemySpawning::CanSpawnGhost(59, 5));
 
     using Area = ForestLayout::Area;
+    using EnemySpawning::Kind;
+    CheckAreaEnemies(Area::Entrance, {Kind::Slime});
+    CheckAreaEnemies(Area::Camp, {Kind::Slime, Kind::Fly});
+    CheckAreaEnemies(Area::Courtyard, {Kind::Slime, Kind::Fly, Kind::Boar, Kind::Mushroom});
+    CheckAreaEnemies(Area::Keep, {Kind::Slime, Kind::Fly, Kind::Boar, Kind::Mushroom, Kind::Ghost});
+
     std::mt19937 random(20261120);
     std::uniform_real_distribution<float> angle(0, DirectX::XM_2PI);
     std::uniform_real_distribution<float> radius(EnemySpawning::SpawnRadiusMin,
@@ -213,5 +240,5 @@ int main() {
     assert(EnemySpawning::IsClearPosition(Vector3(220, 100, 0), Vector3::Zero, {}, false, Area::Entrance));
     assert(!EnemySpawning::IsClearPosition(Vector3(std::numeric_limits<float>::quiet_NaN(), 0, 200),
                                            Vector3::Zero, {}, false, Area::Entrance));
-    std::cout << "Gradual spawn pressure, pack limits, timing and four-area distant placement passed.\n";
+    std::cout << "Area enemy rosters, gradual spawn pressure, pack limits, timing and placement passed.\n";
 }

@@ -1,6 +1,7 @@
 ﻿/// @brief 森の移動境界、ボス戦との交差領域、実素材の向きと材質色を検証する。
 #include "../DX22_01_plane/ForestLayout.h"
 #include "../DX22_01_plane/ForestMeadow.h"
+#include "../DX22_01_plane/ForestCraterField.h"
 #include "../DX22_01_plane/BossBattleRules.h"
 #include "../DX22_01_plane/BossCatalog.h"
 #include "../DX22_01_plane/FbxImportSettings.h"
@@ -17,6 +18,49 @@
 using DirectX::SimpleMath::Vector3;
 
 namespace {
+    void CheckMissileCraters() {
+        ForestCraterField field;
+        const auto surfacePoint = [&](float x, float z) {
+            return Vector3(x, ForestLayout::GroundHeight(x, z) + field.SampleAt(x, z).offset, z);
+        };
+        const Vector3 center = surfacePoint(-300, -500);
+        constexpr float radius = 65;
+        assert(!field.Carve(center + Vector3(0, radius, 0), radius));
+        assert(!field.Carve(surfacePoint(10, ForestCraterField::MaxZ), radius));
+        assert(field.Offsets().empty());
+        assert(field.Carve(center + Vector3(0, 2, 0), radius));
+        const float floor = field.SampleAt(center.x, center.z).offset;
+        assert(floor < -16 && field.SampleAt(center.x + 50, center.z).offset > 2);
+        assert(field.SampleAt(center.x + 70, center.z).offset == 0);
+        const auto bounds = field.DirtyVertices();
+        assert(bounds.right > bounds.left && bounds.bottom > bounds.top);
+
+        // 高さと勾配は、対角線の両側で描画用の頂点と同じ平面を表す。
+        const auto offset = [&](float x, float z) { return field.SampleAt(x, z).offset; };
+        const float x = center.x + 30, z = center.z + 10, cell = ForestCraterField::Cell;
+        const float a = offset(x, z), b = offset(x + cell, z);
+        const float c = offset(x, z + cell), d = offset(x + cell, z + cell);
+        const auto low = field.SampleAt(x + 0.2f * cell, z + 0.4f * cell);
+        const auto high = field.SampleAt(x + 0.8f * cell, z + 0.6f * cell);
+        assert(std::abs(low.offset - (a * 0.4f + b * 0.2f + c * 0.4f)) < 0.0001f);
+        assert(std::abs(high.offset - (d * 0.4f + b * 0.4f + c * 0.2f)) < 0.0001f);
+        assert(std::abs(low.slopeX - (b - a) / cell) < 0.0001f);
+        assert(std::abs(high.slopeZ - (d - b) / cell) < 0.0001f);
+
+        field.ClearDirty();
+        assert(!field.Carve(surfacePoint(center.x, center.z), radius));
+        assert(field.DirtyVertices().right == 0);
+        assert(field.Carve(surfacePoint(center.x + 50, center.z), radius));
+        assert(offset(center.x, center.z) == floor && offset(center.x + 50, center.z) == floor);
+        assert(field.Carve(surfacePoint(230, 1500), radius));
+        assert(field.DirtyVertices().top <= bounds.bottom && field.DirtyVertices().bottom > bounds.bottom);
+        assert(offset(center.x, center.z) == floor);
+        assert(field.Carve(surfacePoint(0, ForestCraterField::MaxZ - 10), radius));
+        assert(offset(0, ForestCraterField::MaxZ) == 0 && offset(0, ForestCraterField::MaxZ + 1) == 0);
+        field = {};
+        assert(field.Offsets().empty() && field.DirtyVertices().right == 0 && offset(center.x, center.z) == 0);
+    }
+
     void CheckMeadowCover() {
         using ForestMeadow::Cover;
         for (float z = ForestLayout::MinZ; z < ForestLayout::CampMaxZ; z += 20) {
@@ -295,6 +339,7 @@ int main() {
     try {
         CheckMeadowCover();
         CheckRollingTerrain();
+        CheckMissileCraters();
         CheckForestBounds();
         CheckBossBoundaries();
         for (const auto name :

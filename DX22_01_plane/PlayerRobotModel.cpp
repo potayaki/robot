@@ -159,6 +159,33 @@ bool PlayerRobotModel::TryGetNextMuzzle(Vector3& position) const {
     return true;
 }
 
+bool PlayerRobotModel::TryGetLeakSite(unsigned int site, Vector3& position, Vector3& outward) const {
+    if (!m_ready || m_debris.IsActive()) {
+        return false;
+    }
+    const auto* armor = m_rig.FindNodeTransform("Top_M");
+    if (!armor) {
+        return false;
+    }
+    // Player.fbx の LOD0 上で選んだ左右の肩と背面パネルの縁。位置と面法線は Top_M のローカル座標。
+    struct Socket {
+        Vector3 position;
+        Vector3 normal;
+    };
+    static constexpr Socket sockets[] = {
+        {{173.01f, -263.08f, -208.14f}, {0, -0.337f, -0.942f}},
+        {{173.01f, -263.08f, 208.14f}, {0, -0.337f, 0.942f}},
+        {{111.76f, -422.11f, -124.54f}, {0, -0.866f, -0.5f}},
+        {{111.76f, -422.11f, 124.54f}, {0, -0.866f, 0.5f}},
+    };
+    const auto& socket = sockets[site % std::size(sockets)];
+    const Matrix armorWorld = ToDirectX(*armor) * GetWorldMatrix();
+    position = Vector3::Transform(socket.position, armorWorld);
+    outward = Vector3::TransformNormal(socket.normal, armorWorld);
+    outward.Normalize();
+    return true;
+}
+
 void PlayerRobotModel::OnGunFired() {
     m_barrelRecovery[m_nextGun] = BarrelRecoverySeconds;
     m_nextGun = 1 - m_nextGun;

@@ -29,6 +29,13 @@ public:
         }
     }
 
+    // 予告後に地面が変わっても、固定した水平進路と距離ごとの進行を保ったまま接地する。
+    template <class GroundHeight> void ReprojectGround(float centerHeight, GroundHeight groundHeight) {
+        for (auto& point : m_points) {
+            point.y = groundHeight(point.x, point.z) + centerHeight;
+        }
+    }
+
     /// 速度を smoothstep で平均の36%から164%まで上げ、その積分を移動距離に使う。
     static float Travel(float phaseProgress) {
         const float t = std::clamp(phaseProgress, 0.0f, 1.0f);
@@ -75,7 +82,7 @@ public:
 private:
     /// 地表の高さも反映したボス中心のワールド座標。
     std::array<Vector3, Segments + 1> m_points{};
-    /// 始点から各点までの実際の経路長（ワールド単位）。
+    /// 予告開始時に測った、始点から各点までの経路長（ワールド単位）。
     std::array<float, Segments + 1> m_distances{};
 
     int NextPoint(float distance) const {

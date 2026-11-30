@@ -20,6 +20,11 @@ enum ParticleType {
     ImpactRing, // 接点を囲むリング。XとYが消える直前の直径。
     RushDust, // 蹄から後方へ流れ、膨らみながら消える土煙。
     RushDroplet, // スライムの後ろで弧を描いて落ちるしずく。
+    ElectricalArc, // 装甲の放電をつなぐ短い線分。
+    ElectricalFlash, // 漏電箇所に一瞬灯る光。
+    ElectricalSpark, // 損傷した装甲から飛び出し、落下しながら速度方向に光る火花。
+    LandingRing, // 着地で広がる地表の輪。速度欄にY=1の地表法線、XとYに最終直径を保持。
+    GrassFlame, // 位置は燃えている草の根元。Xが炎の幅、Yが高さ。
 };
 
 class CParticle : public Object {
@@ -76,6 +81,10 @@ public:
 
     void SetType(ParticleType type) {
         m_type = type;
+    }
+
+    bool IsElectricalLeak() const {
+        return m_type == ElectricalArc || m_type == ElectricalFlash || m_type == ElectricalSpark;
     }
 
     void SetColor(DirectX::SimpleMath::Color color) {

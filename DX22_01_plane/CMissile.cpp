@@ -8,6 +8,8 @@
 #include <cmath>
 #include "EnemyTarget.h"
 #include "CPlayer.h"
+#include "CForestStage.h"
+#include "Ground.h"
 #include "Collision.h"
 #include "ExplosionManager.h"
 #ifdef _DEBUG
@@ -69,7 +71,9 @@ void CMissile::Update() {
     SetRotation(DirectX::SimpleMath::Vector3(pitch + DirectX::XM_PIDIV2, yaw, 0.0f));
 
     // 追尾先が先に倒れても最後に狙った場所で炸裂する。
-    float firstFraction = 2.0f;
+    const Ground* ground = Ground::Current();
+    float firstFraction = ground ? ground->FirstHit(movement.start, movement.end, m_colRadius).value_or(2.0f)
+                                 : 2.0f;
     for (EnemyTarget* enemy : enemies) {
         if (enemy == nullptr || !enemy->GetActive() || enemy->IsDead()) {
             continue;
@@ -89,6 +93,9 @@ void CMissile::Update() {
     // 直撃も爆風に含め、重なった敵は1体につき一度だけ撃破処理へ渡す。
     SetActive(false);
     GameSettings::PlayExplosionSound();
+    for (auto* stage : game->GetObjects<CForestStage>()) {
+        stage->OnMissileImpact(m_position, UpgradeBalance::BaseMissileFullDamageRadius * m_blastScale);
+    }
 #ifdef _DEBUG
     MissileBlastDebugSample sample;
     sample.center = m_position;
@@ -124,14 +131,9 @@ void CMissile::Update() {
         explosionManagers[0]->CreateExplosion(m_position, m_blastScale);
     }
 
-    // プレイヤーから遠い爆発ほど画面揺れを弱める。
     const auto players = game->GetObjects<CPlayer>();
-    if (!players.empty() && players[0] != nullptr) {
-        const float playerDistance = (players[0]->GetPosition() - m_position).Length();
-        if (playerDistance < MaxShakeDistance) {
-            const float shakePower = MaxShakePower * (1.0f - playerDistance / MaxShakeDistance);
-            game->GetCamera()->SetShake(ShakeSeconds, shakePower);
-        }
+    if (!players.empty()) {
+        game->GetCamera()->KickForMissile(m_position, players.front()->GetPosition(), m_blastScale);
     }
 
     const auto billboardPools = game->GetObjects<ExplosinManager>();
@@ -155,11 +157,17 @@ void CMissile::Uninit() {
 }
 
 void CMissile::Shoot(Object& shooter, Object& target, float angleOffsetDegrees, int blastRank) {
+    ShootAt(shooter.GetPosition(), target.GetPosition(), angleOffsetDegrees, blastRank);
+    m_target = &target;
+}
+
+void CMissile::ShootAt(const DirectX::SimpleMath::Vector3& origin,
+                       const DirectX::SimpleMath::Vector3& target, float angleOffsetDegrees, int blastRank) {
     // プールから再利用したときも、前回の命中状態を引き継がない。
     SetActive(true);
     // 前回の着弾地点と今回の軌道をつながず、発射位置から当たり判定を開始する。
-    m_position = shooter.GetPosition();
-    m_target = &target;
+    m_position = origin;
+    m_target = nullptr;
     m_blastScale = UpgradeBalance::MissileBlastScale(blastRank);
-    m_bezier.Create(shooter, target, angleOffsetDegrees);
+    m_bezier.Create(origin, target, angleOffsetDegrees);
 }

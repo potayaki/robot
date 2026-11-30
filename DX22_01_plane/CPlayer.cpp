@@ -3,6 +3,7 @@
 
 #include "CPlayer.h"
 #include "GameSettings.h"
+#include "LowHealthGlitchStrength.h"
 #include "Ground.h"
 #include "Game.h"
 #include "input.h"
@@ -17,6 +18,7 @@
 #include "PoolManager.h"
 #include "imgui.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -55,6 +57,7 @@ CPlayer::~CPlayer() {
 }
 
 void CPlayer::Init() {
+    m_landingImpactArmed = false;
     m_body = std::make_unique<PlayerRobotModel>();
     m_body->Init();
 
@@ -68,6 +71,8 @@ void CPlayer::Init() {
 void CPlayer::Update() {
     const float deltaSeconds = GameTime::DeltaSeconds();
     if (m_hp <= 0) {
+        m_landingImpactArmed = false;
+        m_leakCharge = 1.0f;
         // 操作は止めても死亡演出は更新する。開始処理はモデル側で1回だけ実行される。
         m_body->SetPosition(m_position);
         m_body->SetRotation(Vector3(0.0f, m_lowerBodyYaw, 0.0f));
@@ -89,7 +94,8 @@ void CPlayer::Update() {
     const Vector3 previousPosition = m_position;
     Move();
     Vector3 aimTarget;
-    const bool hasAim = TryGetAimTarget(aimTarget);
+    std::optional<Vector3> groundTarget;
+    const bool hasAim = TryGetAimTarget(aimTarget, groundTarget);
     if (hasAim) {
         UpdateAim(aimTarget);
     }
@@ -125,9 +131,33 @@ void CPlayer::Update() {
         StartBullet(aimTarget);
     }
     if (!usingMouseUI && Input::GetKeyPress(VK_RBUTTON)) {
-        StartMissile();
+        StartMissile(groundTarget);
     }
     UpdateAutoWeapons();
+    UpdateElectricalLeak(deltaSeconds);
+}
+
+void CPlayer::UpdateElectricalLeak(float deltaSeconds) {
+    const float severity = LowHealthGlitchStrength(m_hp, GetMaxHp()) / PeakLowHealthGlitchStrength;
+    if (severity <= 0.0f) {
+        m_leakCharge = 1.0f;
+        return;
+    }
+    // 短い連発と間を混ぜる。損傷が進むほど、同じゲーム時間で発生する回数が増える。
+    constexpr std::array gaps{1.0f, 0.55f, 1.35f, 0.8f, 1.15f};
+    const float interval = std::lerp(1.25f, 0.23f, severity) * gaps[m_leakBurst % gaps.size()];
+    m_leakCharge += deltaSeconds / interval;
+    if (m_leakCharge < 1.0f) {
+        return;
+    }
+    m_leakCharge -= 1.0f;
+    Vector3 position, outward;
+    if (m_body->TryGetLeakSite(m_leakBurst++, position, outward)) {
+        const auto particles = Game::GetInstance()->GetObjects<ParticleManager>();
+        if (!particles.empty()) {
+            m_emitter.EmitElectricalLeak(*particles.front(), position, outward, severity);
+        }
+    }
 }
 
 void CPlayer::Draw(Camera* cam) {
@@ -261,6 +291,7 @@ void CPlayer::Move() {
         walkVelocity.y = -walkVelocity.Dot(normal) / normal.y;
         m_velocity = walkVelocity + normal * m_jumpSpeed;
         m_isGrounded = false;
+        m_landingImpactArmed = true;
     }
 }
 
@@ -271,11 +302,16 @@ void CPlayer::isGrounded() {
         if (m_isGrounded || m_position.y <= standingY) {
             m_position.y = standingY;
             Onland();
+            if (m_landingImpactArmed) {
+                m_landingImpactArmed = false;
+                ApplyLandingImpact(*ground);
+            }
         }
     }
 }
 
-bool CPlayer::TryGetAimTarget(Vector3& targetPosition) const {
+bool CPlayer::TryGetAimTarget(Vector3& targetPosition, std::optional<Vector3>& groundTarget) const {
+    groundTarget.reset();
     Vector3 rayOrigin;
     Vector3 direction;
 
@@ -298,6 +334,7 @@ bool CPlayer::TryGetAimTarget(Vector3& targetPosition) const {
     if (const auto hit = ground->FirstHit(rayOrigin, targetPosition)) {
         nearestDistance = *hit * maxAimDistance;
         targetPosition = rayOrigin + direction * nearestDistance;
+        groundTarget = targetPosition;
     }
 
     // 敵が地面より手前に見えている場合は敵の中心を狙い、TPSの発射位置との視差を補正する。
@@ -379,7 +416,7 @@ void CPlayer::StartBullet(const Vector3& targetPosition) {
         GameSettings::PlayShotSound();
         const auto particleManagers = Game::GetInstance()->GetObjects<ParticleManager>();
         if (!particleManagers.empty()) {
-            m_bulletEmitter.Emit(*particleManagers[0], bulletStart, bulletDirection);
+            m_emitter.Emit(*particleManagers[0], bulletStart, bulletDirection);
         }
     }
 
@@ -421,7 +458,7 @@ std::vector<EnemyTarget*> CPlayer::GetMissileLockTargets(const AimCursor::Region
     return targets;
 }
 
-void CPlayer::StartMissile() {
+void CPlayer::StartMissile(const std::optional<Vector3>& groundTarget) {
     if (m_currentMissileTime > 0) {
         return;
     }
@@ -432,7 +469,7 @@ void CPlayer::StartMissile() {
         return;
     }
     const auto targets = GetMissileLockTargets(camera->GetAimCursor(), game->GetObjects<EnemyTarget>());
-    if (targets.empty()) {
+    if (targets.empty() && !groundTarget) {
         return;
     }
 
@@ -450,14 +487,22 @@ void CPlayer::StartMissile() {
     }
 
     const int blastRank = m_progression.Rank(UpgradeId::BlastExpansion);
-    for (size_t i = 0; i < angles.size(); ++i) {
+    size_t fired = 0;
+    for (float angle : angles) {
         CMissile* missile = managers[0]->Spawn();
-        if (missile != nullptr) {
-            // 敵より弾数が多いときは、照準中心に近い敵から順番に繰り返し配る。
-            EnemyTarget* target = targets[i % targets.size()];
-            missile->SetDamage(UpgradeBalance::MissileDamage(m_progression.Rank(UpgradeId::MissilePower)));
-            missile->Shoot(*this, *target, angles[i], blastRank);
+        if (!missile) {
+            break;
         }
+        missile->SetDamage(UpgradeBalance::MissileDamage(m_progression.Rank(UpgradeId::MissilePower)));
+        if (targets.empty()) {
+            missile->ShootAt(m_position, *groundTarget, angle, blastRank);
+        } else {
+            // 敵より弾数が多いときは、照準中心に近い敵から順番に繰り返し配る。
+            missile->Shoot(*this, *targets[fired % targets.size()], angle, blastRank);
+        }
+        ++fired;
     }
-    m_currentMissileTime += m_missileTime; // 冷却強化の端数秒も持ち越す。
+    if (fired > 0) {
+        m_currentMissileTime += m_missileTime; // 冷却強化の端数秒も持ち越す。
+    }
 }

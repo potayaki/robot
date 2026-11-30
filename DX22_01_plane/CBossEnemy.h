@@ -60,7 +60,7 @@ public:
 private:
     // 予告・描画と当たり判定が共有する攻撃範囲（ワールド単位）。
     static constexpr float SporeRadius = 55.0f;
-    static constexpr float SporeHeight = 35.0f;
+    static constexpr float SporeHeight = 7.0f;
     static constexpr float SpiritRadius = 7.0f;
 
     struct SpiritShot {
@@ -90,6 +90,8 @@ private:
     float m_damageCooldown = 0.0f;
     /// 今回の突進・急降下が既に命中したか。
     bool m_attackHit = false;
+    /// この突進で、プレイヤーを追い越す瞬間をまだ判定していないか。
+    bool m_rushPassPending = false;
     /// 予告開始時に固定した水平方向。
     DirectX::SimpleMath::Vector3 m_chargeDirection{0, 0, 1};
     /// 予告開始時のボスのワールド位置。

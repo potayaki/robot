@@ -1,5 +1,5 @@
 ﻿/// @file CEmitter.cpp
-/// @brief 銃口の噴炎、着弾・撃破の光、ボスの飛沫・土煙・翼端の残光の生成。
+/// @brief 射撃・撃破の光、損傷した機体の放電、ボス突進の軌跡の生成。
 
 #include "CEmitter.h"
 #include "BossRushPath.h"
@@ -22,7 +22,7 @@ namespace {
         particle->SetColor(color);
     }
 
-    Vector3 RushSide(const Vector3& direction) {
+    Vector3 HorizontalSide(const Vector3& direction) {
         Vector3 side(direction.z, 0, -direction.x);
         if (side.LengthSquared() < 0.0001f) {
             return Vector3::UnitX;
@@ -46,6 +46,109 @@ void CEmitter::Emit(ParticleManager& particles, const Vector3& position, const V
     const float plumeWidth = width(m_random);
     EmitParticle(particles, MuzzlePlume, position, forward, plumeSeconds, Vector3(plumeLength, plumeWidth, 1),
                  Color(1.0f, 0.40f, 0.07f, 1.0f));
+}
+
+void CEmitter::EmitElectricalLeak(ParticleManager& particles, const Vector3& position, const Vector3& outward,
+                                  float severity) {
+    if (severity <= 0.0f || outward.LengthSquared() < 0.0001f) {
+        return;
+    }
+    severity = (std::min)(severity, 1.0f);
+    Vector3 normal = outward;
+    normal.Normalize();
+    const Vector3 side = HorizontalSide(normal);
+    const Vector3 up = normal.Cross(side);
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    const auto sample = [&] { return unit(m_leakRandom); };
+    const float angle = DirectX::XM_2PI * sample();
+    const Vector3 along = side * std::cos(angle) + up * std::sin(angle);
+    const float span = 4.5f + 3.0f * severity + 1.5f * sample();
+    const float life = 0.070f + 0.025f * severity;
+    const Vector3 root = position + normal * 0.2f;
+    const auto arc = [&](const Vector3& start, const Vector3& end, float width) {
+        const Vector3 segment = end - start;
+        EmitParticle(particles, ElectricalArc, (start + end) * 0.5f, segment, life,
+                     Vector3(segment.Length(), width, 1), Color(0.06f, 0.62f, 1.0f, 1));
+    };
+    // 装甲から一度浮き、折れながら隣の面へ戻る。重傷時には途中から枝放電する。
+    const Vector3 a = root + span * (normal * 0.36f + along * 0.20f);
+    const Vector3 b = root + span * (normal * 0.22f + along * 0.44f);
+    const Vector3 c = root + span * (normal * (0.43f + 0.14f * sample()) + along * 0.63f);
+    const Vector3 end = root + span * (normal * 0.08f + along);
+    const float width = 0.48f + 0.34f * severity;
+    arc(root, a, width);
+    arc(a, b, width);
+    arc(b, c, width);
+    arc(c, end, width);
+    if (severity > 0.55f) {
+        const Vector3 fork = c + normal.Cross(along) * (span * 0.27f);
+        arc(c, fork, width * 0.65f);
+        arc(fork, fork + normal * (span * 0.24f), width * 0.45f);
+    }
+    const float glow = 5.5f + 4.0f * severity;
+    EmitParticle(particles, ElectricalFlash, root, Vector3::Zero, life, Vector3(glow, glow, 1),
+                 Color(0.32f, 0.78f, 1, 0.9f));
+
+    const int sparkCount = 3 + static_cast<int>(4 * severity);
+    for (int i = 0; i < sparkCount; ++i) {
+        const float scatter = angle + DirectX::XM_2PI * (i + 0.6f * sample()) / sparkCount;
+        const Vector3 lateral = side * std::cos(scatter) + up * std::sin(scatter);
+        const Vector3 velocity = normal * (22 + 24 * sample()) + lateral * (12 + 18 * sample()) +
+                                 Vector3::UnitY * (16 + 16 * sample());
+        const Color color = i % 3 == 0 ? Color(0.22f, 0.74f, 1, 1) : Color(1, 0.50f, 0.08f, 1);
+        const float sparkLife = 0.20f + 0.13f * sample();
+        const float sparkLength = 1.5f + 1.4f * sample();
+        EmitParticle(particles, ElectricalSpark, root, velocity, sparkLife,
+                     Vector3(sparkLength, 0.38f + 0.25f * severity, 1), color);
+    }
+}
+
+void CEmitter::EmitLandingPulse(ParticleManager& particles, const Vector3& foot, const Vector3& groundNormal,
+                                float radius) {
+    if (radius <= 0.0f) {
+        return;
+    }
+    // n・(p-foot)=0 から同じ水平距離での高低差を求める。輪と土煙を同じ斜面に乗せる。
+    const Vector3 normal = groundNormal.y > 0.001f ? groundNormal / groundNormal.y : Vector3::UnitY;
+    const Vector3 center = foot + Vector3::UnitY * 1.1f;
+    const float diameter = 2.0f * radius;
+    EmitParticle(particles, LandingRing, center, normal, 0.28f, Vector3(diameter, diameter, 1),
+                 Color(0.12f, 0.76f, 0.80f, 0.92f));
+
+    constexpr int dustCount = 6;
+    for (int i = 0; i < dustCount; ++i) {
+        const float angle = DirectX::XM_2PI * (i + 0.18f) / dustCount;
+        Vector3 ray(std::cos(angle), 0, std::sin(angle));
+        ray.y = -normal.Dot(ray);
+        const Vector3 origin = center + ray * (radius * 0.29f) + Vector3::UnitY;
+        const Vector3 velocity = ray * (24.0f + (i % 3) * 4.0f) + Vector3::UnitY * 11.0f;
+        const float size = 7.0f + (i % 3);
+        EmitParticle(particles, RushDust, origin, velocity, 0.30f + (i % 3) * 0.025f,
+                     Vector3(size * 1.3f, size, 1), Color(0.74f, 0.66f, 0.52f, 0.76f));
+    }
+}
+
+void CEmitter::EmitGrassFire(ParticleManager& particles, const Vector3& foot, float strength, unsigned int seed) {
+    strength = std::clamp(strength, 0.0f, 1.0f);
+    if (strength <= 0.0f) {
+        return;
+    }
+    std::minstd_rand random(seed);
+    random.discard(2); // 連続する発生番号でも、最初から十分に異なる寸法を得る。
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    const float width = (10.0f + 13.0f * strength) * (0.78f + 0.50f * unit(random));
+    const float height = (4.0f + 10.0f * strength) * (0.65f + 0.62f * unit(random));
+    const float life = 0.48f + 0.12f * unit(random);
+    EmitParticle(particles, GrassFlame, foot, Vector3::Zero, life, Vector3(width, height, 1),
+                 Color(0.87f, 0.22f, 0.035f, 0.94f * strength));
+
+    if (unit(random) < 0.32f * strength) {
+        const float angle = DirectX::XM_2PI * unit(random);
+        const Vector3 velocity(5.0f + 6.0f * std::cos(angle), 26.0f + 8.0f * unit(random), 6.0f * std::sin(angle));
+        const Vector3 origin = foot + Vector3::UnitY * (height * 0.45f);
+        EmitParticle(particles, MuzzleSpark, origin, velocity, 0.50f, Vector3(1.8f, 2.4f, 1),
+                     Color(1, 0.48f, 0.07f, strength));
+    }
 }
 
 void CEmitter::EmitImpact(ParticleManager& particles, const Vector3& position, const Vector3& incoming) {
@@ -102,13 +205,13 @@ void CEmitter::EmitRushWake(ParticleManager& particles, BossKind kind, const Bos
     const float distance = static_cast<float>(sample) / count;
     const Vector3 center = path.Position(distance);
     const Vector3 tangent = path.Tangent(distance);
-    const Vector3 side = RushSide(tangent);
+    const Vector3 side = HorizontalSide(tangent);
     const float radius = BossRadius(kind);
     if (kind == BossKind::Fly) {
         // 左右の翼端が直前に通った区間をつなぐ。加速するほど同時に残る線が長くなる。
         const float previous = static_cast<float>(sample - 1) / count;
         const Vector3 start = path.Position(previous);
-        const Vector3 previousSide = RushSide(path.Tangent(previous));
+        const Vector3 previousSide = HorizontalSide(path.Tangent(previous));
         for (float wing : {-1.0f, 1.0f}) {
             const float offset = wing * radius * 0.78f;
             const Vector3 a = start + previousSide * offset;

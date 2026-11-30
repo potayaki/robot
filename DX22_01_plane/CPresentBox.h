@@ -37,6 +37,7 @@ private:
     int m_maxBoxCount = 10;
 
 public:
+    static constexpr float HoverHeight = 10.0f;
     CPresentBox();
     ~CPresentBox();
     /// 使用前の状態と必要な資源を初期化する。

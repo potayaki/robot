@@ -8,13 +8,38 @@
 #include "CPlayer.h"
 #include "Game.h"
 #include "AimCursor.h"
-#include "ForestTerrain.h"
+#include "Ground.h"
 #include <algorithm>
 #include <cmath>
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 using namespace DirectX::SimpleMath;
+
+namespace {
+    constexpr float RevealEnter = 0.32f;
+    constexpr float RevealReturn = 0.48f;
+    constexpr float RevealTotal = RevealEnter + 0.30f + RevealReturn;
+
+    float Smooth01(float value) {
+        const float t = std::clamp(value, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    void ClearTerrain(const Ground* ground, const Vector3& anchor, Vector3& eye) {
+        if (!ground) {
+            return;
+        }
+        const Vector3 offset = eye - anchor;
+        const int samples = std::clamp(static_cast<int>(std::ceil(std::hypot(offset.x, offset.z) / 16.0f)), 6, 64);
+        for (int i = 1; i <= samples; ++i) {
+            const float t = static_cast<float>(i) / samples;
+            const Vector3 point = anchor + offset * t;
+            const float minY = ground->HeightAt(point.x, point.z) + 7.0f;
+            eye.y = (std::max)(eye.y, anchor.y + (minY - anchor.y) / t);
+        }
+    }
+}
 
 //=======================================
 //初期化処理
@@ -25,6 +50,7 @@ void Camera::Init() {
     m_cameraDirection = 3.14f;
     m_shotKickPending = false;
     m_shotRecoilTime = 0.0f;
+    EndBossCamera();
 
     m_width = Application::GetWidth();
 }
@@ -40,105 +66,148 @@ void Camera::Update() {
     } else {
         GameTime::CountDown(m_shotRecoilTime, GameTime::DeltaSeconds());
     }
-    //Debug用のカメラ操作
-
 #ifdef _DEBUG
-
-    // 通常更新へ戻るときは、自由視点の座標をゲームの追従カメラへ持ち越さない。
     SetDebugFreeCamera(false);
-
-    //デバック用のカメラ操作
-    if (Input::GetKeyPress(VK_K)) {
-        m_cameraDirection += m_rotationSpeed * GameTime::DeltaSeconds();
-    }
-    if (Input::GetKeyPress(VK_L)) {
-        m_cameraDirection -= m_rotationSpeed * GameTime::DeltaSeconds();
-    }
-
-#endif // _DEBUG
-
-    // 現在のウィンドウサイズ取得（TODO: Initで保存した値を使うべき）
-    RECT clientRect;
-    GetClientRect(Application::GetWindow(), &clientRect);
-    int Width = clientRect.right - clientRect.left;
-
-    //マウスの座標を取得(ウィンドウ座標に変換)
-    POINT MousePos;
-    GetCursorPos(&MousePos);
-    ScreenToClient(Application::GetWindow(), &MousePos);
-
-    //TODO : 画面端のどのくらいの幅で回転するか
-    // 左右の画面端に入ったら、設定した速さで旋回する。
-    const float RotationSpeed = m_rotationSpeed * GameTime::DeltaSeconds(); // ラジアン/秒から今回の回転量へ。
-
-    //カメラの右回転
-    if (MousePos.x >= Width - m_edgeWidth) {
-        m_cameraDirection += RotationSpeed;
-    } //カメラの左回転
-    else if (MousePos.x <= m_edgeWidth) {
-        m_cameraDirection -= RotationSpeed;
-    }
-
-    //カメラ位置を注視点＋回転オフセット
-    Vector3 pos = m_target;
-    pos.y += m_previewHeight;
-    pos.x += sin(m_cameraDirection) * m_previewRadius;
-    pos.z += cos(m_cameraDirection) * m_previewRadius;
-    m_position = pos;
-
-    // -------------------------------------
-    //ステージ１ではプレイヤー追従カメラにする
-    //-------------------------------------
-    Scene* CurrentScene = Game::GetInstance()->GetScene();
-    if (dynamic_cast<Stage1Scene*>(CurrentScene) != nullptr) {
-        std::vector<CPlayer*> player = Game::GetInstance()->GetObjects<CPlayer>();
-        if (!player.empty()) { //プレイヤーがいるとき
-            Vector3 playerpos = player[0]->GetPosition();
-            SetTarget(playerpos);
-
-            //offsetのx,zを回転させる
-            float radius = sqrt(m_followOffset.x * m_followOffset.x +
-                                m_followOffset.z * m_followOffset.z); //初期値なら150
-            Vector3 rotatedOffset;
-            rotatedOffset.x = sin(m_cameraDirection) * radius;
-            rotatedOffset.y = m_followOffset.y;
-            rotatedOffset.z = cos(m_cameraDirection) * radius;
-
-            m_position = playerpos + rotatedOffset; //プレイヤーの周囲を回転しながら追従
-            // 下り坂でカメラが登り側へ回ったときも、足元への視線を地中に通さない。
-            constexpr int samples = 6;
-            constexpr float clearance = 7.0f;
-            for (int i = 1; i <= samples; ++i) {
-                const float t = static_cast<float>(i) / samples;
-                const Vector3 point = playerpos + rotatedOffset * t;
-                const float minY = ForestLayout::GroundHeight(point.x, point.z) + clearance;
-                m_position.y = (std::max)(m_position.y, playerpos.y + (minY - playerpos.y) / t);
+#endif
+    const float seconds = GameTime::DeltaSeconds();
+    // 注視中も移動の基準方位を覚えておき、戻り際に画面端の旋回と競合させない。
+    if (!IsBossRevealActive()) {
+        int orbitInput = 0;
+#ifdef _DEBUG
+        orbitInput += int(Input::GetKeyPress(VK_K)) - int(Input::GetKeyPress(VK_L));
+#endif
+        RECT client{};
+        POINT cursor{};
+        const HWND window = Application::GetWindow();
+        if (window && GetClientRect(window, &client) && GetCursorPos(&cursor) && ScreenToClient(window, &cursor)) {
+            if (cursor.x >= client.right - m_edgeWidth) {
+                ++orbitInput;
+            } else if (cursor.x <= m_edgeWidth) {
+                --orbitInput;
             }
         }
+        m_cameraDirection += static_cast<float>(orbitInput) * m_rotationSpeed * seconds;
     }
 
-    //-------------------------------------
-    //カメラの揺れ
-    //-------------------------------------
-    if (m_shakeTime > 0.0f) {
-        // -1.0 ～ 1.0 のランダムな乱数を作って、強さを掛け算する
-        const float strength = m_shakePower * m_shakeTime / m_shakeDuration;
-        float rx = ((rand() % 100) / 50.0f - 1.0f) * strength;
-        float ry = ((rand() % 100) / 50.0f - 1.0f) * strength;
-        float rz = ((rand() % 100) / 50.0f - 1.0f) * strength;
-
-        // カメラ位置と注視点を同時に揺らすと画面全体が揺れる
-        m_position.x += rx;
-        m_position.y += ry;
-        m_position.z += rz;
-
-        m_target.x += rx;
-        m_target.y += ry;
-        m_target.z += rz;
-
-        // タイマーを減らす
-        GameTime::CountDown(m_shakeTime, GameTime::DeltaSeconds());
+    auto* game = Game::GetInstance();
+    if (dynamic_cast<Stage1Scene*>(game->GetScene())) {
+        const auto players = game->GetObjects<CPlayer>();
+        if (!players.empty()) {
+            UpdateFollow(players.front()->GetPosition(), seconds);
+            return;
+        }
     }
+    m_position = m_target + Vector3(std::sin(m_cameraDirection) * m_previewRadius, m_previewHeight,
+                                    std::cos(m_cameraDirection) * m_previewRadius);
+}
+
+void Camera::UpdateFollow(const Vector3& player, float seconds) {
+    const Ground* ground = Ground::Current();
+    const Vector3 orbit(std::sin(m_cameraDirection), 0, std::cos(m_cameraDirection));
+    const float radius = std::hypot(m_followOffset.x, m_followOffset.z);
+    m_target = player + Vector3::Up * 8.0f;
+    m_position = player + orbit * radius + Vector3::Up * m_followOffset.y;
+    ClearTerrain(ground, player, m_position);
+
+    const float rushStep = seconds / (m_rushFraming ? 0.30f : 0.34f);
+    m_rushBlend = std::clamp(m_rushBlend + (m_rushFraming ? rushStep : -rushStep), 0.0f, 1.0f);
+    GameTime::CountDown(m_revealRemaining, seconds);
+    // 臨界減衰のばねの解析解。連続する着弾でも往復振動せず、更新回数で強さが変わらない。
+    constexpr float damping = 23.0f;
+    m_impactVelocity += m_pendingImpulse * (2.71828f * damping);
+    m_pendingImpulse = Vector3::Zero;
+    constexpr float maxSpeed = 388.0f;
+    const float speed = m_impactVelocity.Length();
+    if (speed > maxSpeed) {
+        m_impactVelocity *= maxSpeed / speed;
+    }
+    const Vector3 slope = m_impactVelocity + damping * m_impactTravel;
+    const float decay = std::exp(-damping * seconds);
+    m_impactTravel = (m_impactTravel + slope * seconds) * decay;
+    m_impactVelocity = (m_impactVelocity - slope * (damping * seconds)) * decay;
+    constexpr float maxTravel = 6.2f;
+    const float travel = m_impactTravel.Length();
+    if (travel > maxTravel) {
+        const Vector3 outward = m_impactTravel / travel;
+        m_impactTravel = outward * maxTravel;
+        m_impactVelocity -= outward * (std::max)(0.0f, m_impactVelocity.Dot(outward));
+    }
+    if (!IsBossRevealActive() && m_rushBlend == 0.0f && m_impactTravel.LengthSquared() < 0.000001f) {
+        m_combatOffset = {};
+        return;
+    }
+
+    ViewPose pose{m_position, m_target};
+    const float pull = Smooth01(m_rushBlend) * 0.14f;
+    pose.eye += (m_position - m_target) * pull;
+
+    if (IsBossRevealActive()) {
+        const float elapsed = RevealTotal - m_revealRemaining;
+        const float blend = Smooth01(elapsed / RevealEnter) * Smooth01(m_revealRemaining / RevealReturn);
+        const float yaw = m_cameraDirection + m_revealYawOffset * blend;
+        const float distanceToBoss = std::hypot(player.x - m_revealCenter.x, player.z - m_revealCenter.z);
+        // 近い大型ボスは全身を入れ、遠くのボスに対してはカメラの踏み込みすぎを防ぐ。
+        const float shotRadius = (std::max)(m_revealRadius * 4.8f, distanceToBoss + radius - 255.0f);
+        const float orbitRadius = std::lerp(radius * (1.0f + pull), shotRadius, blend);
+        const float eyeHeight = std::lerp(pose.eye.y - m_target.y, 8.0f + 0.58f * m_revealRadius, blend);
+        pose.target = Vector3::Lerp(m_target, m_revealCenter, blend);
+        if (ground) {
+            pose.target.y = (std::max)(pose.target.y, ground->HeightAt(pose.target.x, pose.target.z) + 9.0f);
+        }
+        pose.eye = pose.target + Vector3(std::sin(yaw) * orbitRadius, eyeHeight, std::cos(yaw) * orbitRadius);
+    }
+    pose.eye += m_impactTravel;
+    pose.target += m_impactTravel * 0.45f;
+    ClearTerrain(ground, pose.target, pose.eye);
+    m_combatOffset = {pose.eye - m_position, pose.target - m_target};
+}
+
+void Camera::BeginBossReveal(const Vector3& center, float bossRadius) {
+    EndBossCamera();
+    m_revealCenter = center;
+    m_revealRadius = bossRadius;
+    const Vector3 towardPlayer = m_target - center;
+    const float angle = std::atan2(towardPlayer.x, towardPlayer.z);
+    m_revealYawOffset = std::remainder(angle - m_cameraDirection, DirectX::XM_2PI);
+    m_revealRemaining = RevealTotal;
+}
+
+void Camera::EndBossCamera() {
+    m_revealRemaining = 0;
+    m_rushFraming = false;
+    m_rushBlend = 0;
+    m_pendingImpulse = m_impactVelocity = m_impactTravel = Vector3::Zero;
+    m_combatOffset = {};
+}
+
+void Camera::QueueImpulse(const Vector3& impulse) {
+    if (impulse.LengthSquared() > m_pendingImpulse.LengthSquared()) {
+        m_pendingImpulse = impulse;
+    }
+}
+
+void Camera::KickForRushPass(const Vector3& closestBossPosition, float strength) {
+    // 水平の画面右方向に投影して、ボスがかすめた側から押す。
+    const Vector3 right(-std::cos(m_cameraDirection), 0, std::sin(m_cameraDirection));
+    const float side = (m_target - closestBossPosition).Dot(right);
+    const float weight = std::clamp(strength, 0.0f, 1.0f);
+    QueueImpulse((right * (side < 0 ? -5.4f : 5.4f) + Vector3::Up * 0.65f) * weight);
+}
+
+void Camera::KickForMissile(const Vector3& explosion, const Vector3& player, float blastScale) {
+    Vector3 away = player - explosion;
+    const float distance = away.Length();
+    const float weight = 1.0f - Smooth01(distance / 370.0f);
+    if (weight <= 0) {
+        return;
+    }
+    if (distance > 0.001f) {
+        away /= distance;
+    } else {
+        away = Vector3::Up;
+    }
+    const float amplitude = (std::min)(5.8f, 4.6f * blastScale);
+    QueueImpulse(away * (amplitude * weight));
 }
 
 #ifdef _DEBUG
@@ -146,21 +215,21 @@ void Camera::SetDebugFreeCamera(bool enabled) {
     if (m_debugFreeCamera == enabled) {
         return;
     }
-    m_debugFreeCamera = enabled;
-
     if (enabled) {
         m_debugSavedPosition = m_position;
         m_debugSavedTarget = m_target;
+        m_debugStartingPose = GetViewPose();
         ResetDebugFreeCamera();
     } else {
         m_position = m_debugSavedPosition;
         m_target = m_debugSavedTarget;
     }
+    m_debugFreeCamera = enabled;
 }
 
 void Camera::ResetDebugFreeCamera() {
-    m_position = m_debugSavedPosition;
-    Vector3 forward = m_debugSavedTarget - m_debugSavedPosition;
+    m_position = m_debugStartingPose.eye;
+    Vector3 forward = m_debugStartingPose.target - m_debugStartingPose.eye;
     if (forward.LengthSquared() < 0.0001f) {
         forward = Vector3(0, 0, 1);
     }
@@ -330,15 +399,17 @@ void Camera::SetTarget(DirectX::SimpleMath::Vector3 target) {
 
 Camera::ViewPose Camera::GetViewPose() const {
     ViewPose pose{m_position, m_target};
-    if (m_shotRecoilTime <= 0.0f) {
-        return pose;
-    }
 #ifdef _DEBUG
     if (m_debugFreeCamera) {
         return pose;
     }
 #endif
-    Vector3 forward = m_target - m_position;
+    pose.eye += m_combatOffset.eye;
+    pose.target += m_combatOffset.target;
+    if (m_shotRecoilTime <= 0.0f) {
+        return pose;
+    }
+    Vector3 forward = pose.target - pose.eye;
     const float distance = forward.Length();
     if (distance < 0.0001f) {
         return pose;

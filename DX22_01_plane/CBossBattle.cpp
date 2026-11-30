@@ -154,7 +154,12 @@ void CBossBattle::BeginBattle(CPlayer* player) {
     position.y = (ground ? ground->HeightAt(position.x, position.z) : ForestLayout::GroundY) +
                  BossHeight(m_activeKind);
     auto boss = Game::GetInstance()->AddObject<CBossEnemy>();
+    const Vector3 facing = player->GetPosition() - position;
+    boss->SetRotation(Vector3(0, std::atan2(facing.x, facing.z), 0));
     boss->Configure(m_bossHp, position, m_activeKind);
+    if (!boss->IsDead()) {
+        Game::GetInstance()->GetCamera()->BeginBossReveal(position, BossRadius(m_activeKind));
+    }
     if (m_stageBossKind) {
         m_roster.SelectNext(*m_stageBossKind);
     }
@@ -170,6 +175,7 @@ void CBossBattle::Update() {
     if (!player || player->GetHp() <= 0) {
         if (IsBattleActive()) {
             // 敗北時は報酬なしで解除。Debugで復活しても古いバリアやボスを残さない。
+            Game::GetInstance()->GetCamera()->EndBossCamera();
             if (auto boss = GetBoss()) {
                 boss->Destroy();
             }
@@ -186,6 +192,7 @@ void CBossBattle::Update() {
         RemoveNormalEnemies();
         // 通常の撃破はOnBossDefeatedで即時処理する。外部からの削除でも閉じ込めない。
         if (!GetBoss()) {
+            Game::GetInstance()->GetCamera()->EndBossCamera();
             m_progress.Finish(player->GetKills());
         }
     }
@@ -230,6 +237,7 @@ void CBossBattle::OnBossDefeated(BossKind kind) {
     if (!IsBattleActive() || kind != m_activeKind) {
         return;
     }
+    Game::GetInstance()->GetCamera()->EndBossCamera();
     const auto players = Game::GetInstance()->GetObjects<CPlayer>();
     m_progress.Finish(players.empty() ? 0 : players[0]->GetKills());
     m_victoryNotice = 4.0f;
@@ -298,7 +306,9 @@ void CBossBattle::DrawUI() {
             ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.8f, 0.16f, 0.12f, 1));
             ImGui::ProgressBar(static_cast<float>(boss->GetHp()) / boss->GetMaxHp(), ImVec2(-1, 20), hp);
             ImGui::PopStyleColor();
-            DrawAttackStatus(*boss);
+            if (!Game::GetInstance()->GetCamera()->IsBossRevealActive()) {
+                DrawAttackStatus(*boss);
+            }
         }
     } else if (forest && forest->IsComplete()) {
         ImGui::TextColored(ImVec4(0.5f, 1, 0.7f, 1), "%s", Text(u8"砦を攻略した！ 全エリア制圧"));

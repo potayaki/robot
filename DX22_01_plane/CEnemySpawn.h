@@ -21,24 +21,6 @@ private:
     /// 難易度1段階につき1/この値だけ出現間隔を短縮する。
     float m_intervalReductionDivisor = 1.0f / EnemySpawning::IntervalReduction;
 
-    /// 0～99の出現抽選でBoarを選ぶ上限。
-    int m_boarThreshold = 20;
-
-    /// Boar以外の抽選でキノコを選ぶ累積上限。
-    int m_mushroomThreshold = 35;
-
-    /// Ghostを選ぶ累積上限。35～44の10%を支援型にする。
-    int m_ghostThreshold = 45;
-
-    /// キノコまでの種類以外でドローンを選ぶ累積上限。
-    int m_droneThreshold = 55;
-
-    /// スライムのうち高速型を選ぶ累積上限。
-    int m_runnerThreshold = 65;
-
-    /// 2波目以降で大型スライムを選ぶ累積上限。
-    int m_bruteThreshold = 80;
-
     /// ドローンの出現位置での地面からの高さ。
     float m_droneSpawnHeight = 45.0f;
 
@@ -59,7 +41,7 @@ private:
     std::unique_ptr<MushroomModel> m_mushroomResources;
 
 public:
-    /// このステージの通常敵をスライムの各種に限定する。
+    /// エリア設定のないシーンで、通常敵をスライム各種に限定する。
     bool m_slimesOnly = false;
 
 #ifdef _DEBUG

@@ -16,12 +16,6 @@ private:
     static constexpr DirectX::SimpleMath::Vector3 ModelScale{5.5f};
     /// 機首の向きを求めるために先読みする軌道の割合（全行程を1とする）。
     static constexpr float DirectionLookAheadFraction = 0.01f;
-    /// 爆発による画面揺れが届く最大距離（ワールド単位）。
-    static constexpr float MaxShakeDistance = 3000.0f;
-    /// プレイヤーの位置で命中した場合の画面揺れの強さ。
-    static constexpr float MaxShakePower = 3.0f;
-    /// 命中時の画面揺れの持続時間（秒）。
-    static constexpr float ShakeSeconds = 0.15f;
     /// 爆発の連番画像を1コマ表示する時間（秒）。
     static constexpr float ExplosionFrameSeconds = 0.07f;
 
@@ -72,6 +66,9 @@ public:
 
     /// 指定した水平オフセット角（度）で発射し、この弾の爆風拡張レベルを確定する。
     void Shoot(Object& shooter, Object& target, float angleOffsetDegrees, int blastRank = 0);
+    /// 照準が捉えた地表の一点を狙う。
+    void ShootAt(const DirectX::SimpleMath::Vector3& origin, const DirectX::SimpleMath::Vector3& target,
+                 float angleOffsetDegrees, int blastRank = 0);
 
     /// HUDが生存中の敵と照合する。プールへ戻ったミサイルには追尾先がない。
     const Object* GetTrackingTarget() const {

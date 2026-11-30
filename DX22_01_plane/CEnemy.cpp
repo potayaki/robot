@@ -68,11 +68,13 @@ void CEnemy::Update() {
     GameTime::AdvanceCooldown(m_attackTimer, deltaSeconds);
     //移動-----------------------------------------------------------
     const auto previousPosition = m_position;
+    const float radius = GetCollisionSphere().radius;
+    const Ground* ground = Ground::Current();
     std::vector<CPlayer*> player = Game::GetInstance()->GetObjects<CPlayer>();
     if (!player.empty() && player[0] != nullptr) {
-        DirectX::SimpleMath::Vector3 PlayerPos = player[0]->GetPosition();
+        const auto target = player[0]->GetCollisionSphere();
 
-        DirectX::SimpleMath::Vector3 dir = PlayerPos - m_position;
+        DirectX::SimpleMath::Vector3 dir = target.center - m_position;
         dir.y = 0.0f;
 
         if (dir.LengthSquared() > 0.0001f) {
@@ -92,28 +94,28 @@ void CEnemy::Update() {
         const float dash =
             m_variant == SlimeVariant::Runner && m_moveTime < m_dashDuration ? m_dashMultiplier : 1.0f;
         const float speed = m_speed * EnemyVariants::Get(GetRarity()).speedMultiplier * dash;
-        m_position = EnemyCrowd::Move(m_position, PlayerPos, GetCollisionSphere().radius,
-                                      player[0]->GetCollisionSphere().radius, speed, deltaSeconds, neighbors,
-                                      reinterpret_cast<std::uintptr_t>(this));
+        m_position = EnemyCrowd::Move(m_position, target.center, radius, target.radius, speed, deltaSeconds,
+                                      neighbors, reinterpret_cast<std::uintptr_t>(this));
 
         for (auto forest : Game::GetInstance()->GetObjects<CForestStage>()) {
-            m_position = forest->ConstrainMovement(previousPosition, m_position, GetCollisionSphere().radius);
+            m_position = forest->ConstrainMovement(previousPosition, m_position, radius);
         }
 
-        auto separation = PlayerPos - m_position;
+        auto separation = target.center - m_position;
         separation.y = 0;
-        const float distance = separation.Length();
-
-        float hitRange = GetCollisionSphere().radius + player[0]->GetCollisionSphere().radius;
-
-        if (distance < hitRange && m_attackTimer <= 0.0f) {
-            // プレイヤーと敵が接触した場合の処理
-            player[0]->TakeDamage(SupportedOutgoingDamage(m_damage)); // 支援中の攻撃力を反映。
-            m_attackTimer += m_contactInterval; // 接触攻撃は1秒間隔。
+        const float hitRange = radius + target.radius;
+        if (m_attackTimer <= 0.0f && separation.LengthSquared() < hitRange * hitRange) {
+            // 体当たりは体の中心の高さまで届く。斜面でもプレイヤーの足元の地表を基準にする。
+            const float floor = ground ? ground->HeightAt(target.center.x, target.center.z)
+                                       : m_position.y - radius;
+            if (target.center.y - target.radius <= floor + radius) {
+                player[0]->TakeDamage(SupportedOutgoingDamage(m_damage));
+                m_attackTimer += m_contactInterval;
+            }
         }
     }
-    if (const Ground* ground = Ground::Current()) {
-        m_position.y = ground->HeightAt(m_position.x, m_position.z) + GetCollisionSphere().radius;
+    if (ground) {
+        m_position.y = ground->HeightAt(m_position.x, m_position.z) + radius;
     }
 }
 

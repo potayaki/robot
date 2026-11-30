@@ -3,6 +3,7 @@
 
 #include "CPresentBox.h"
 #include "Game.h"
+#include "Ground.h"
 #include "CPlayer.h"
 #include <cmath>
 
@@ -30,6 +31,9 @@ void CPresentBox::Init() {
 void CPresentBox::Update() {
     if (IsDead()) {
         return;
+    }
+    if (const auto* ground = Ground::Current(); ground && ground->CraterOffsetAt(m_position.x, m_position.z) != 0.0f) {
+        m_position.y = ground->HeightAt(m_position.x, m_position.z) + HoverHeight;
     }
     m_angle += m_rotationSpeed * GameTime::DeltaSeconds(); // ラジアン/秒。
     std::vector<CPlayer*> players = Game::GetInstance()->GetObjects<CPlayer>();

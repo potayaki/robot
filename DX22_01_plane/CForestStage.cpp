@@ -5,6 +5,8 @@
 #include "Application.h"
 #include "Game.h"
 #include "CPlayer.h"
+#include "CEmitter.h"
+#include "Ground.h"
 #include "shader/meadowViewDistance.hlsli"
 #include <array>
 #include <cmath>
@@ -55,12 +57,25 @@ namespace {
     constexpr float GroundCell = ForestLayout::TerrainCell;
     constexpr float GroundTextureSize = 190.0f;
     constexpr unsigned WindBufferSlot = 10; // meadowWind.hlsli の b10。
+    constexpr unsigned BurnMapSlot = 8; // meadowBurn.hlsli の t8。
+    constexpr unsigned CraterMapSlot = 9;
+    constexpr int LandTile = 200;
+    constexpr int TileColumns = (ForestCraterField::MaxX - ForestCraterField::MinX) / LandTile;
+    constexpr int TileRows = (ForestCraterField::MaxZ - ForestCraterField::MinZ) / LandTile;
+    constexpr int CoarsePerTile = LandTile / ForestLayout::TerrainCell;
+    constexpr int FinePerTile = LandTile / ForestCraterField::Cell;
+    static_assert(LandTile * TileColumns == ForestCraterField::MaxX - ForestCraterField::MinX &&
+                  LandTile * TileRows == ForestCraterField::MaxZ - ForestCraterField::MinZ);
     constexpr double WindPeriodSeconds = 64.0;
     constexpr float StoneFloorStartZ = ForestLayout::CampMaxZ;
     constexpr float StoneFloorEndZ = 6000.0f;
     constexpr float StoneFloorHalfWidth = 800.0f;
     constexpr float GateHeight = 386.0f;
     constexpr float GateLift = 420.0f;
+
+    bool IsGroundCover(size_t model) {
+        return model == Grass || model == Flowers || model >= TallGrass;
+    }
 
 } // namespace
 
@@ -333,13 +348,60 @@ void CForestStage::Init() {
         std::cerr << "Forest sun shadow map unavailable\n";
     }
     m_grass.Init();
-    Renderer::CreateConstantBuffer(sizeof(Vector4), m_windBuffer.ReleaseAndGetAddressOf());
+    for (const auto& prop : m_props) {
+        if (IsGroundCover(prop.model) && m_models[prop.model]) {
+            m_grass.RegisterFuel(prop.feet);
+        }
+    }
+    Renderer::CreateConstantBuffer(sizeof(Vector4) * 2, m_windBuffer.ReleaseAndGetAddressOf());
 }
 
 void CForestStage::Update() {
     const float seconds = GameTime::DeltaSeconds();
     m_gate.Update(seconds);
+    UpdateGrassFires(seconds);
     m_windSeconds = std::fmod(m_windSeconds + seconds, WindPeriodSeconds);
+    m_grass.AdvanceBurn(seconds);
+}
+
+void CForestStage::OnMissileImpact(const Vector3& center, float radius) {
+    Ground* ground = Ground::Current();
+    std::vector<Vector3> fireFeet;
+    if (m_grass.Ignite(center, radius, fireFeet, ground ? &ground->Craters() : nullptr)) {
+        std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+        for (const auto& feet : fireFeet) {
+            // 爆心の草が先に燃え、少し遅れて周辺の株にも火が見え始める。
+            const float delay = 0.45f * Vector3::Distance(feet, center) / radius + 0.12f * unit(m_fireRandom);
+            m_grassFires.push_back({feet, 0.0f, delay, 0.58f + 0.42f * unit(m_fireRandom)});
+        }
+    }
+    if (ground) {
+        ground->CarveCrater(center, radius);
+    }
+}
+
+void CForestStage::UpdateGrassFires(float seconds) {
+    if (m_grassFires.empty() || seconds <= 0.0f) {
+        return;
+    }
+    const auto pools = Game::GetInstance()->GetObjects<ParticleManager>();
+    const auto* ground = Ground::Current();
+    std::uniform_real_distribution<float> interval(0.24f, 0.38f);
+    for (auto& fire : m_grassFires) {
+        fire.age += seconds;
+        if (fire.age >= ForestGrass::BurnDuration || fire.age < fire.nextFlame || pools.empty()) {
+            continue;
+        }
+        // 焼け落ちる直前に炎を弱め、火元ごとに揺らぎの周期をずらす。
+        const float fade = (std::min)(1.0f, (ForestGrass::BurnDuration - fire.age) / 0.8f);
+        auto feet = fire.feet;
+        if (ground) {
+            feet.y += ground->CraterOffsetAt(feet.x, feet.z);
+        }
+        CEmitter::EmitGrassFire(*pools.front(), feet, fire.strength * fade, m_fireRandom());
+        fire.nextFlame = fire.age + interval(m_fireRandom);
+    }
+    std::erase_if(m_grassFires, [](const GrassFire& fire) { return fire.age >= ForestGrass::BurnDuration; });
 }
 
 void CForestStage::BuildGround() {
@@ -373,7 +435,23 @@ void CForestStage::BuildGround() {
             vertices.push_back(vertex);
         }
     }
-    for (int row = 0; row < depthCells; ++row) {
+    // 土の部分は同じ区画順で粗い格子と細かい格子を用意する。無傷の区画は粗い方を描く。
+    const auto appendSoilTiles = [&](unsigned first, int stride, int cellsPerTile) {
+        for (int tileZ = 0; tileZ < TileRows; ++tileZ) {
+            for (int tileX = 0; tileX < TileColumns; ++tileX) {
+                const unsigned origin = first + (tileZ * stride + tileX) * cellsPerTile;
+                for (int z = 0; z < cellsPerTile; ++z) {
+                    for (int x = 0; x < cellsPerTile; ++x) {
+                        const unsigned a = origin + z * stride + x;
+                        const unsigned b = a + stride;
+                        indices.insert(indices.end(), {a, b, a + 1, a + 1, b, b + 1});
+                    }
+                }
+            }
+        }
+    };
+    appendSoilTiles(0, columns + 1, CoarsePerTile);
+    for (int row = TileRows * CoarsePerTile; row < depthCells; ++row) {
         for (int column = 0; column < columns; ++column) {
             const float centerX = -GroundHalfSize + (column + 0.5f) * GroundCell;
             const float centerZ = GroundStartZ + (row + 0.5f) * GroundCell;
@@ -435,16 +513,129 @@ void CForestStage::BuildGround() {
             }
         }
     }
+    m_groundIndexCount = static_cast<unsigned>(indices.size());
+    m_refinedGround.assign(TileColumns * TileRows, false);
+    const unsigned fineVertexStart = static_cast<unsigned>(vertices.size());
+    vertices.reserve(vertices.size() + ForestCraterField::Columns * ForestCraterField::Rows);
+    indices.reserve(indices.size() + TileColumns * TileRows * FinePerTile * FinePerTile * 6);
+    // 元の三角形上で補間し、細分化しても着弾範囲の外で高さや色が切り替わらないようにする。
+    constexpr int split = ForestLayout::TerrainCell / ForestCraterField::Cell;
+    for (int z = 0; z < ForestCraterField::Rows; ++z) {
+        for (int x = 0; x < ForestCraterField::Columns; ++x) {
+            const int col = (std::min)(x / split, columns - 1);
+            const int row = (std::min)(z / split, TileRows * CoarsePerTile - 1);
+            float u = float(x - col * split) / split;
+            float v = float(z - row * split) / split;
+            unsigned a = row * (columns + 1) + col;
+            unsigned b = a + 1, c = a + columns + 1;
+            if (u + v > 1) {
+                a = c + 1;
+                std::swap(b, c);
+                u = 1 - u;
+                v = 1 - v;
+            }
+            const auto& p = vertices[a];
+            const auto& q = vertices[b];
+            const auto& r = vertices[c];
+            VERTEX_3D vertex{};
+            vertex.position = Vector3::Barycentric(p.position, q.position, r.position, u, v);
+            vertex.normal = Vector3::Barycentric(p.normal, q.normal, r.normal, u, v);
+            vertex.color = Color(Vector4::Barycentric(p.color.ToVector4(), q.color.ToVector4(), r.color.ToVector4(), u, v));
+            vertex.uv = Vector2(vertex.position.x, vertex.position.z) / GroundTextureSize;
+            vertices.push_back(vertex);
+        }
+    }
+    appendSoilTiles(fineVertexStart, ForestCraterField::Columns, FinePerTile);
     m_groundVertices.Create(vertices);
     m_groundIndices.Create(indices);
-    m_groundIndexCount = static_cast<unsigned>(indices.size());
-    m_shader.Create("shader/groundSkyVS.hlsl", "shader/forestGroundPS.hlsl");
+    m_shader.Create("shader/forestCraterGroundVS.hlsl", "shader/forestGroundPS.hlsl");
     MATERIAL material{};
     material.TextureEnable = m_groundDetail.Load("assets/model/cylinder/gravel.jpg");
     // 細粒テクスチャの平均輝度を補い、草と踏み跡の色を保つ。
     const float brightness = material.TextureEnable ? 1.18f : 1.0f;
     material.Diffuse = Color(brightness, brightness, brightness, 1);
     m_groundMaterial.Create(material);
+}
+
+void CForestStage::PrepareCraterMap(Ground* ground) {
+    if (!ground || ground->Craters().Offsets().empty()) {
+        return;
+    }
+    auto& field = ground->Craters();
+    const auto bounds = field.DirtyVertices();
+    if (!bounds.right) {
+        return;
+    }
+    auto* device = Renderer::GetDevice();
+    constexpr UINT pitch = ForestCraterField::Columns * sizeof(float);
+    if (!m_craterView) {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = ForestCraterField::Columns;
+        desc.Height = ForestCraterField::Rows;
+        desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
+        desc.Format = DXGI_FORMAT_R32_FLOAT;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA initial{field.Offsets().data(), pitch, 0};
+        if (FAILED(device->CreateTexture2D(&desc, &initial, m_craterTexture.ReleaseAndGetAddressOf())) ||
+            FAILED(device->CreateShaderResourceView(m_craterTexture.Get(), nullptr, m_craterView.ReleaseAndGetAddressOf()))) {
+            return;
+        }
+    } else {
+        D3D11_BOX box{bounds.left, bounds.top, 0, bounds.right, bounds.bottom, 1};
+        const float* start = field.Offsets().data() + bounds.top * ForestCraterField::Columns + bounds.left;
+        Renderer::GetDeviceContext()->UpdateSubresource(m_craterTexture.Get(), 0, &box, start, pitch, 0);
+    }
+    // 頂点を共有する隣の区画も細分化し、斜面と粗い地面の境界に隙間が生じないようにする。
+    const int left = (std::max)(0, int(bounds.left) - 2) / FinePerTile;
+    const int top = (std::max)(0, int(bounds.top) - 2) / FinePerTile;
+    const int right = (std::min)(TileColumns - 1, int(bounds.right) / FinePerTile);
+    const int bottom = (std::min)(TileRows - 1, int(bounds.bottom) / FinePerTile);
+    const auto& offsets = field.Offsets();
+    for (int z = top; z <= bottom; ++z) {
+        for (int x = left; x <= right; ++x) {
+            const int tile = z * TileColumns + x;
+            if (m_refinedGround[tile]) {
+                continue;
+            }
+            // 離れた同時着弾が一つの転送矩形になっても、間の無傷の区画は粗いまま描く。
+            // 共有する辺の法線には隣の頂点も使うので、区画を1頂点だけ広げて調べる。
+            const int firstX = (std::max)(0, x * FinePerTile - 1);
+            const int lastX = (std::min)(ForestCraterField::Columns - 1, (x + 1) * FinePerTile + 1);
+            const int firstZ = (std::max)(0, z * FinePerTile - 1);
+            const int lastZ = (std::min)(ForestCraterField::Rows - 1, (z + 1) * FinePerTile + 1);
+            for (int row = firstZ; row <= lastZ; ++row) {
+                const float* start = offsets.data() + row * ForestCraterField::Columns;
+                if (std::any_of(start + firstX, start + lastX + 1, [](float dy) { return dy != 0; })) {
+                    m_refinedGround[tile] = true;
+                    break;
+                }
+            }
+        }
+    }
+    field.ClearDirty();
+}
+
+void CForestStage::DrawGroundMesh() const {
+    auto* context = Renderer::GetDeviceContext();
+    if (!m_craterView) {
+        context->DrawIndexed(m_groundIndexCount, 0, 0);
+        return;
+    }
+    constexpr unsigned coarse = CoarsePerTile * CoarsePerTile * 6;
+    constexpr unsigned fine = FinePerTile * FinePerTile * 6;
+    const unsigned tiles = static_cast<unsigned>(m_refinedGround.size());
+    for (unsigned start = 0; start < tiles;) {
+        const bool refined = m_refinedGround[start];
+        unsigned end = start + 1;
+        while (end < tiles && m_refinedGround[end] == refined) {
+            ++end;
+        }
+        const auto stride = refined ? fine : coarse;
+        const auto offset = refined ? m_groundIndexCount : 0;
+        context->DrawIndexed((end - start) * stride, offset + start * stride, 0);
+        start = end;
+    }
+    context->DrawIndexed(m_groundIndexCount - tiles * coarse, tiles * coarse, 0);
 }
 
 void CForestStage::Draw(Camera* camera) {
@@ -462,9 +653,22 @@ void CForestStage::Draw(Camera* camera) {
     Microsoft::WRL::ComPtr<ID3D11Buffer> previousVS, previousPS;
     context->VSGetConstantBuffers(WindBufferSlot, 1, previousVS.GetAddressOf());
     context->PSGetConstantBuffers(WindBufferSlot, 1, previousPS.GetAddressOf());
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> previousBurnVS, previousBurnPS;
+    context->VSGetShaderResources(BurnMapSlot, 1, previousBurnVS.GetAddressOf());
+    context->PSGetShaderResources(BurnMapSlot, 1, previousBurnPS.GetAddressOf());
+    ID3D11ShaderResourceView* burnMap = m_grass.PrepareBurnMap();
+    auto* ground = Ground::Current();
+    PrepareCraterMap(ground);
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> previousCrater;
+    context->VSGetShaderResources(CraterMapSlot, 1, previousCrater.GetAddressOf());
+    context->VSSetShaderResources(CraterMapSlot, 1, m_craterView.GetAddressOf());
+    context->VSSetShaderResources(BurnMapSlot, 1, &burnMap);
+    context->PSSetShaderResources(BurnMapSlot, 1, &burnMap);
     if (m_windBuffer) {
-        const Vector4 wind(static_cast<float>(m_windSeconds), 0, 0, 0);
-        context->UpdateSubresource(m_windBuffer.Get(), 0, nullptr, &wind, 0, 0);
+        const Vector4 parameters[] = {
+            {static_cast<float>(m_windSeconds), burnMap ? m_grass.BurnClock() : 0, 0, 0},
+            {ForestCraterField::MinX, ForestCraterField::MinZ, ForestCraterField::Cell, m_craterView ? 1.0f : 0.0f}};
+        context->UpdateSubresource(m_windBuffer.Get(), 0, nullptr, parameters, 0, 0);
     }
     context->VSSetConstantBuffers(WindBufferSlot, 1, m_windBuffer.GetAddressOf());
     context->PSSetConstantBuffers(WindBufferSlot, 1, m_windBuffer.GetAddressOf());
@@ -474,17 +678,24 @@ void CForestStage::Draw(Camera* camera) {
     m_groundVertices.SetGPU();
     m_groundIndices.SetGPU();
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->DrawIndexed(m_groundIndexCount, 0, 0);
+    DrawGroundMesh();
     m_grass.Draw(camera);
+    context->VSSetShaderResources(CraterMapSlot, 1, previousCrater.GetAddressOf());
+    context->VSSetShaderResources(BurnMapSlot, 1, previousBurnVS.GetAddressOf());
+    context->PSSetShaderResources(BurnMapSlot, 1, previousBurnPS.GetAddressOf());
     m_sunShadows.UnbindGround();
     const Matrix view = camera->GetViewMatrix();
     const float tanHalfY = std::tan(AimCursor::FieldOfView * 0.5f);
     const float tanHalfX = tanHalfY * Application::GetWidth() / (std::max)(1u, Application::GetHeight());
     for (const auto& prop : m_props) {
         // ワールド原点からの距離を使わず、最奥の部屋でも現在のカメラ位置から判定する。
-        const Vector3 center = Vector3::Transform(prop.feet + Vector3(0, prop.height * 0.5f, 0), view);
+        auto feet = prop.feet;
+        if (ground && m_craterView) {
+            feet.y += ground->CraterOffsetAt(feet.x, feet.z);
+        }
+        const Vector3 center = Vector3::Transform(feet + Vector3(0, prop.height * 0.5f, 0), view);
         const float radius = prop.height * 2.5f; // 横長の笠石と倒木も含む保守的な境界。
-        const bool groundCover = prop.model == Grass || prop.model == Flowers || prop.model >= TallGrass;
+        const bool groundCover = IsGroundCover(prop.model);
         const float drawDistance = groundCover ? GroundCoverFadeEnd : 2600.0f;
         const float farZ = center.z + radius;
         if (farZ < 0 || std::abs(center.x) > farZ * tanHalfX + radius ||
@@ -493,7 +704,9 @@ void CForestStage::Draw(Camera* camera) {
             continue;
         }
         if (m_models[prop.model]) {
-            m_models[prop.model]->Draw(camera, prop.feet, prop.yaw, prop.height);
+            const float height =
+                groundCover ? prop.height * (1 - m_grass.BurnFraction(prop.feet)) : prop.height;
+            m_models[prop.model]->Draw(camera, feet, prop.yaw, height);
         }
     }
     if (m_gateModel) {
@@ -517,6 +730,8 @@ void CForestStage::Draw(Camera* camera) {
 }
 
 void CForestStage::Uninit() {
+    m_grassFires.clear();
+    m_fireRandom.seed(62042);
     m_props.clear();
     m_models.clear();
     m_gateModel.reset();
@@ -529,4 +744,7 @@ void CForestStage::Uninit() {
     m_windBuffer.Reset();
     m_windSeconds = 0;
     m_groundIndexCount = 0;
+    m_refinedGround.clear();
+    m_craterView.Reset();
+    m_craterTexture.Reset();
 }

@@ -20,6 +20,8 @@ namespace {
         Shader m_sparkShader;
         /// 土煙としずくの輪郭・光沢を板のUVから描く。
         Shader m_rushShader;
+        /// 草の根元から立ち上がる数本の炎を1枚の板に描く。
+        Shader m_grassFireShader;
         /// 火花を描画する板の頂点とインデックス。
         VertexBuffer<VERTEX_3D> m_sparkVB;
         IndexBuffer m_sparkIB;
@@ -67,12 +69,13 @@ void CParticle::Init() {
 
 void CParticle::Update() {
     const float deltaSeconds = (std::min)(GameTime::DeltaSeconds(), m_life);
+    const bool heavyParticle = m_type == ImpactChip || m_type == RushDroplet || m_type == ElectricalSpark;
 
     if (m_type == RushDust) {
         m_position += m_velocity * deltaSeconds;
-    } else if (m_type == Test || m_type == ImpactChip || m_type == MuzzleSpark || m_type == RushDroplet) {
+    } else if (m_type == Test || m_type == MuzzleSpark || heavyParticle) {
         constexpr float chipGravity = 260.0f;
-        const float gravity = (m_type == ImpactChip || m_type == RushDroplet) ? chipGravity : m_gravity;
+        const float gravity = heavyParticle ? chipGravity : m_gravity;
         m_position += m_velocity * deltaSeconds;
         m_position.y -= 0.5f * gravity * deltaSeconds * deltaSeconds;
         m_velocity.y -= gravity * deltaSeconds;
@@ -106,18 +109,31 @@ void CParticle::Draw(Camera* cam) {
         resources->m_body.Draw(cam);
         return;
     }
-    const bool textured = m_type == Spark || m_type == MuzzleSpark || m_type == MuzzleFlash;
+    const bool textured =
+        m_type == Spark || m_type == MuzzleSpark || m_type == MuzzleFlash || m_type == ElectricalFlash;
     const bool rushPuff = m_type == RushDust || m_type == RushDroplet;
+    const bool billboard = textured || rushPuff || m_type == GrassFlame;
     const float life = m_initialLife > 0 ? std::clamp(m_life / m_initialLife, 0.0f, 1.0f) : 0;
     cam->SetCamera(0);
     Matrix rotation;
-    if (textured || rushPuff || m_type == ImpactRing) {
+    if (billboard || m_type == ImpactRing) {
         rotation = cam->GetViewMatrix().Invert();
         rotation.Translation(Vector3::Zero);
+        if (m_type == GrassFlame) {
+            // 見下ろしても上端が地面の奥へ倒れず、根元からワールドYに沿って燃える。
+            Vector3 right = rotation.Right();
+            right.y = 0.0f;
+            right.Normalize();
+            rotation = Matrix(right, Vector3::Up, right.Cross(Vector3::Up));
+        }
+    } else if (m_type == LandingRing) {
+        // リングのXYを地表のXZへ写す。傾斜に応じて高さだけを変え、水平半径を保つ。
+        rotation = Matrix(Vector3(1, -m_velocity.x, 0), Vector3(0, -m_velocity.z, 1), Vector3::Down);
     } else {
         rotation = AlongAxis(m_velocity);
     }
     Vector3 scale = m_scale;
+    Vector3 position = m_position;
     MATERIAL material{};
     material.Diffuse = m_color;
     material.TextureEnable = textured;
@@ -132,6 +148,7 @@ void CParticle::Draw(Camera* cam) {
             material.Diffuse.w *= (std::min)(1.0f, 1.8f * life);
             range = resources->m_plume;
             break;
+        case ElectricalArc:
         case BulletRibbon:
             // 端点の位置は寿命中一定。幅と不透明度だけを落として実際の軌跡を残す。
             scale.y *= 0.65f + 0.35f * life;
@@ -146,6 +163,21 @@ void CParticle::Draw(Camera* cam) {
             material.Diffuse.w *= (std::min)(1.0f, 1.5f * life);
             range = resources->m_chip;
             break;
+        case ElectricalSpark:
+            scale.x *= 0.45f + 0.55f * life;
+            scale.z = scale.y;
+            material.Emmision = Color(1, 0.98f, 0.84f, 1);
+            material.Diffuse.w *= (std::min)(1.0f, 2.3f * life);
+            range = resources->m_chip;
+            break;
+        case LandingRing: {
+            const float spread = (std::min)(1.0f, (1.0f - life) * 1.45f);
+            scale *= std::lerp(0.22f, 1.0f, spread * (2.0f - spread));
+            material.Emmision = Color(0.89f, 1.0f, 0.91f, 1);
+            material.Diffuse.w *= (std::min)(1.0f, 3.5f * life);
+            range = resources->m_ring;
+            break;
+        }
         case ImpactRing:
             scale *= 1.0f - 0.68f * life * life;
             material.Emmision = Color(1, 0.30f, 0.50f, 1);
@@ -153,6 +185,7 @@ void CParticle::Draw(Camera* cam) {
             material.Diffuse.w *= (std::min)(1.0f, 2.5f * life);
             range = resources->m_ring;
             break;
+        case ElectricalFlash:
         case MuzzleFlash:
         case MuzzleSpark:
             material.Diffuse.w *= life;
@@ -166,9 +199,22 @@ void CParticle::Draw(Camera* cam) {
             scale *= 0.65f + 0.35f * life;
             material.Diffuse.w *= (std::min)(1.0f, 3.0f * life);
             break;
+        case GrassFlame: {
+            const float age = m_initialLife - m_life;
+            material.Ambient.x = position.x * 0.29f + position.z * 0.53f;
+            material.Ambient.y = rotation.Right().Dot(Vector3(0.90f, 0.0f, 0.43f));
+            material.Shiness = age * 7.5f + m_initialLife * 35.0f;
+            material.Diffuse.w *= (std::min)({1.0f, age * 12.0f, m_life * 5.0f});
+            position.y += scale.y * 0.5f - 0.45f;
+            break;
+        }
     }
-    Matrix world = Matrix::CreateScale(scale) * rotation * Matrix::CreateTranslation(m_position);
-    (rushPuff ? resources->m_rushShader : resources->m_sparkShader).SetGPU();
+    Matrix world = Matrix::CreateScale(scale) * rotation * Matrix::CreateTranslation(position);
+    if (m_type == GrassFlame) {
+        resources->m_grassFireShader.SetGPU();
+    } else {
+        (rushPuff ? resources->m_rushShader : resources->m_sparkShader).SetGPU();
+    }
 
     auto dc = Renderer::GetDeviceContext();
     Microsoft::WRL::ComPtr<ID3D11Buffer> previousMaterial;
@@ -183,7 +229,7 @@ void CParticle::Draw(Camera* cam) {
     dc->OMGetBlendState(previousBlend.GetAddressOf(), previousFactors, &previousSampleMask);
     dc->OMSetDepthStencilState(resources->m_sparkDepthState.Get(), 0);
     Renderer::SetBlendState(textured ? BS_ADDITIVE : BS_ALPHABLEND);
-    if (textured || rushPuff) {
+    if (billboard) {
         Renderer::SetWorldMatrix(&world);
         Renderer::SetUV(0, 0, 1, 1);
         resources->m_sparkVB.SetGPU();
@@ -234,6 +280,7 @@ ParticleResources::ParticleResources() {
     m_sparkTexture.Load("assets/texture/spark.png");
     m_sparkShader.Create("shader/unlitTextureVS.hlsl", "shader/particlePS.hlsl");
     m_rushShader.Create("shader/unlitTextureVS.hlsl", "shader/bossRushParticlePS.hlsl");
+    m_grassFireShader.Create("shader/unlitTextureVS.hlsl", "shader/grassFirePS.hlsl");
     Renderer::CreateConstantBuffer(sizeof(MATERIAL), m_material.GetAddressOf());
 
     D3D11_DEPTH_STENCIL_DESC depth{};

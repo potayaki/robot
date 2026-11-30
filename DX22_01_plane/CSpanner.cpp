@@ -2,6 +2,7 @@
 /// @brief 回復スパナの出現、浮遊表示、取得時のHP回復。
 
 #include "CSpanner.h"
+#include "Ground.h"
 #include "Game.h"
 #include "CPlayer.h"
 #include <algorithm>
@@ -10,7 +11,6 @@
 #ifdef _DEBUG
 #include "CBossBattle.h"
 #include "CForestStage.h"
-#include "Ground.h"
 #include "imgui.h"
 #endif
 
@@ -79,6 +79,9 @@ void CSpanner::DrawDebugUI(CPlayer& player) {
 void CSpanner::Update() {
     if (IsDead()) {
         return;
+    }
+    if (const auto* ground = Ground::Current()) {
+        m_position.y = ground->HeightAt(m_position.x, m_position.z);
     }
     m_elapsed += GameTime::DeltaSeconds();
     for (auto player : Game::GetInstance()->GetObjects<CPlayer>()) {

@@ -1,6 +1,9 @@
+#ifndef MEADOW_WIND_INCLUDED
+#define MEADOW_WIND_INCLUDED
 cbuffer MeadowWindBuffer : register(b10)
 {
     float4 WindClock;
+    float4 CraterGrid; // world origin XZ, grid spacing, enabled
 };
 
 static const float2 WindAlong = float2(0.894427, 0.447214);
@@ -26,3 +29,4 @@ float2 MeadowLean(float2 worldXZ, float phase, float gust, float seed)
     float flutter = sin(dot(worldXZ, float2(0.071, 0.046)) - 23 * phase + seed * 6.2831853);
     return WindAlong * (0.09 + 0.47 * gust) + WindAcross * (0.04 + 0.09 * gust) * flutter;
 }
+#endif

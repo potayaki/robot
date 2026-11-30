@@ -83,6 +83,9 @@ public:
                  float upperBodyPitch, float groundY, bool grounded, bool procedural = true);
     /// 照準・足のIK・反動を反映した次の銃口位置（ワールド座標）を取得する。
     bool TryGetNextMuzzle(DirectX::SimpleMath::Vector3& position) const;
+    /// 上部装甲の漏電位置と外向き単位法線をワールド座標で返す。左右の肩・背面の4点を巡回する。
+    bool TryGetLeakSite(unsigned int site, DirectX::SimpleMath::Vector3& position,
+                        DirectX::SimpleMath::Vector3& outward) const;
     /// 実際に撃った側だけ反動を開始し、次の通常射撃を反対側へ切り替える。
     void OnGunFired();
     void BeginBreakApart(float groundY);

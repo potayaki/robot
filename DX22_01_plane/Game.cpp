@@ -671,6 +671,15 @@ void Game::CaptureGameOver(CPlayer* player) {
         return;
     }
     m_gameOver = true;
+    m_camera.EndBossCamera();
+    // 死亡演出では粒子プールの時間が止まる。分解前の放電を空中に残さない。
+    for (auto pool : GetObjects<ParticleManager>()) {
+        for (auto particle : pool->GetPool()) {
+            if (particle->GetActive() && particle->IsElectricalLeak()) {
+                particle->SetActive(false);
+            }
+        }
+    }
     GameTime::ClearImpact();
     m_deathElapsed = 0.0f;
     m_result.survivalSeconds = m_gameTime;

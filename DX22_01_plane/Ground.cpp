@@ -14,6 +14,7 @@ using namespace DirectX::SimpleMath;
 //初期化処理
 //=======================================
 void Ground::Init() {
+    m_craters = {};
     // 4つの頂点で1枚の平らな床を作る
     m_vertices.resize(4);
 
@@ -77,11 +78,19 @@ Ground* Ground::Current() {
 }
 
 float Ground::HeightAt(float x, float z) const {
-    return m_forestSurface ? ForestLayout::GroundHeight(x, z) : m_position.y;
+    return m_forestSurface ? ForestLayout::GroundHeight(x, z) + CraterOffsetAt(x, z) : m_position.y;
 }
 
 Vector3 Ground::NormalAt(float x, float z) const {
-    return m_forestSurface ? ForestLayout::GroundNormal(x, z) : Vector3::Up;
+    if (!m_forestSurface) {
+        return Vector3::Up;
+    }
+    const auto base = ForestLayout::SampleTerrain(x, z);
+    const auto crater = m_craters.SampleAt(x, z);
+    Vector3 normal(-base.riseX / ForestLayout::TerrainCell - crater.slopeX, 1,
+                   -base.riseZ / ForestLayout::TerrainCell - crater.slopeZ);
+    normal.Normalize();
+    return normal;
 }
 
 std::optional<float> Ground::FirstHit(const Vector3& from, const Vector3& to, float clearance) const {
@@ -95,15 +104,16 @@ std::optional<float> Ground::FirstHit(const Vector3& from, const Vector3& to, fl
     const std::array<double, 3> start{from.x, from.z, double(from.x) + from.z};
     const std::array<double, 3> travel{delta.x, delta.z, double(delta.x) + delta.z};
     std::array<double, 3> next, stride{};
+    const int cellSize = m_craters.Offsets().empty() ? ForestLayout::TerrainCell : ForestCraterField::Cell;
     next.fill(std::numeric_limits<double>::infinity());
     for (size_t i = 0; m_forestSurface && i < next.size(); ++i) {
         if (travel[i] == 0) {
             continue;
         }
-        const double cell = start[i] / ForestLayout::TerrainCell;
+        const double cell = start[i] / cellSize;
         const double boundary = travel[i] > 0 ? std::floor(cell) + 1 : std::ceil(cell) - 1;
-        next[i] = (boundary * ForestLayout::TerrainCell - start[i]) / travel[i];
-        stride[i] = ForestLayout::TerrainCell / std::abs(travel[i]);
+        next[i] = (boundary * cellSize - start[i]) / travel[i];
+        stride[i] = cellSize / std::abs(travel[i]);
     }
     float previous = 0;
     while (previous < 1.0f) {
@@ -161,7 +171,9 @@ void Ground::Draw(Camera* cam) {
 //=======================================
 //終了処理
 //=======================================
-void Ground::Uninit() {}
+void Ground::Uninit() {
+    m_craters = {};
+}
 
 std::vector<VERTEX_3D> Ground::GetVertices() {
     std::vector<VERTEX_3D> res;

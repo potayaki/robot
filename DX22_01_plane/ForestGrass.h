@@ -4,8 +4,10 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 #include <vector>
+#include "shader/meadowBurn.hlsli"
 
 class Camera;
+class ForestCraterField;
 
 class ForestGrass {
     struct Tile {
@@ -32,7 +34,40 @@ class ForestGrass {
     /// 薄い葉の裏面も描画する。
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_rasterizer;
 
+    /// 各セルの草の根を1点保存したワールド座標。
+    std::vector<DirectX::SimpleMath::Vector3> m_fuelRoots;
+    /// 各セルの初回の着火時刻（ゲーム秒＋1）。未着火は0。
+    std::vector<float> m_ignition;
+    /// 着火時刻を草と地面のシェーダーに渡すテクスチャ。
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_burnTexture;
+    /// 葉の頂点と地面のピクセルで同じ着火時刻を読むビュー。
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_burnView;
+    /// 次にGPUへ転送するセルの範囲。空ならbackが0。
+    D3D11_BOX m_dirty{};
+    /// 最初の着火以降だけ、マップを描画時にサンプルする。
+    bool m_hasIgnited = false;
+    /// 焼け具合を進行させる、プレイ開始からのゲーム秒。
+    double m_burnSeconds = 0;
+
 public:
+    /// 草が燃え尽きるまでのゲーム秒。消火までの炎の描画にも使う。
+    static constexpr float BurnDuration = MEADOW_BURN_DURATION;
     bool Init();
+    /// 実在する草や草花の根を燃えるセルとして登録する。
+    void RegisterFuel(const DirectX::SimpleMath::Vector3& feet);
+    /// 現在の地表で爆風に触れた草を着火し、炎を置く株の変形前の根元を返す。
+    bool Ignite(const DirectX::SimpleMath::Vector3& center, float radius,
+                std::vector<DirectX::SimpleMath::Vector3>& fireFeet, const ForestCraterField* craters = nullptr);
+
+    void AdvanceBurn(float seconds) {
+        m_burnSeconds += seconds;
+    }
+
+    float BurnClock() const {
+        return static_cast<float>(m_burnSeconds + 1);
+    }
+
+    float BurnFraction(const DirectX::SimpleMath::Vector3& feet) const;
+    ID3D11ShaderResourceView* PrepareBurnMap();
     void Draw(Camera* camera) const;
 };

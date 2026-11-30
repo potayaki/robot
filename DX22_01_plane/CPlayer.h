@@ -11,6 +11,7 @@
 #include "Bezier.h"
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <vector>
 #include "COrbitalOrb.h"
 #include "SurvivorProgression.h"
@@ -19,6 +20,7 @@
 #include <string>
 
 class EnemyTarget;
+class Ground;
 
 namespace AimCursor {
     class Region;
@@ -31,7 +33,7 @@ private:
     /// 強化を取得した通知の表示時間（秒）。
     float m_rewardNoticeDuration = 4.0f;
     /// 重力加速度（ワールド単位/秒²）。
-    float m_gravity = 28.8f;
+    float m_gravity = 50.0f;
 
     /// 移動速度強化を掛ける前の歩行速度（ワールド単位/秒）。
     float m_moveSpeed = 60.0f;
@@ -70,8 +72,11 @@ private:
     float m_bulletTime = UpgradeBalance::BulletInterval;
     /// 0以下なら発射可能。小数部分も保持する。
     float m_currentBulletTime = 0.0f;
-    /// 通常弾が実際に発射されたとき、発射位置へ火花を放出する。
-    CEmitter m_bulletEmitter;
+    /// 銃口の噴炎と、損傷した装甲の放電を生成する。
+    CEmitter m_emitter;
+    /// 次の放電までの進行率。低HPに入った最初の更新で1回放電する。
+    float m_leakCharge = 1.0f;
+    unsigned int m_leakBurst = 0;
 
     // ミサイルは初期状態で2秒おきに発射できる。
     /// ミサイルの発射間隔（秒）。
@@ -85,6 +90,8 @@ private:
     DirectX::SimpleMath::Vector3 m_airControlVelocity = {0, 0, 0};
     /// 地面についているか
     bool m_isGrounded = false;
+    /// Spaceで踏み切った後、最初の着地でだけ衝撃を発生させる。
+    bool m_landingImpactArmed = false;
 
     /// 現在の体力。0以下になると死亡処理を行う。
     int m_hp = UpgradeBalance::BaseMaxHp;
@@ -137,10 +144,13 @@ private:
     /// 現在のスキルレベルから能力値と常設武器を更新する。取得時の回復は行わない。
     void RefreshUpgradeStats(UpgradeId id);
     void UpdateAutoWeapons();
+    void ApplyLandingImpact(const Ground& ground);
+    void UpdateElectricalLeak(float deltaSeconds);
     void DeployTurret();
 
     // 上半身と通常弾が同じカーソルの目標位置へ向く。
-    bool TryGetAimTarget(DirectX::SimpleMath::Vector3& targetPosition) const;
+    bool TryGetAimTarget(DirectX::SimpleMath::Vector3& targetPosition,
+                         std::optional<DirectX::SimpleMath::Vector3>& groundTarget) const;
     DirectX::SimpleMath::Vector3 GetAimPivot() const;
     void UpdateAim(const DirectX::SimpleMath::Vector3& targetPosition);
     void StartBullet(const DirectX::SimpleMath::Vector3& targetPosition);
@@ -169,7 +179,7 @@ public:
     /// 次の一斉射で狙う敵を照準中心に近い順で返す。発射とHUDで共用する。
     std::vector<EnemyTarget*> GetMissileLockTargets(const AimCursor::Region& cursor,
                                                     const std::vector<EnemyTarget*>& enemies) const;
-    void StartMissile();
+    void StartMissile(const std::optional<DirectX::SimpleMath::Vector3>& groundTarget = std::nullopt);
 
     DirectX::SimpleMath::Vector3 GetVelocity() {
         return m_velocity;

@@ -89,5 +89,5 @@ void EnemyTarget::Defeat(int orbDropWeight, int presentChance) {
     // 空中の敵を倒した場合も、拾える地面の高さに報酬を配置する。
     const float x = m_position.x + (dropSpanner ? 25.0f : 0.0f);
     const float groundY = ground ? ground->HeightAt(x, m_position.z) : -5.0f;
-    present->SetPosition(x, groundY + 10.0f, m_position.z);
+    present->SetPosition(x, groundY + CPresentBox::HoverHeight, m_position.z);
 }

@@ -205,6 +205,35 @@ void CPlayer::DeployTurret() {
     turret->ConfigureUpgrade(rank);
 }
 
+void CPlayer::ApplyLandingImpact(const Ground& ground) {
+    constexpr float impactRadius = 30.0f;
+    constexpr float impactHeight = 4.0f;
+    constexpr int impactDamage = 3;
+    const Vector3 foot = m_position - Vector3::UnitY * GetCollisionSphere().radius;
+    auto game = Game::GetInstance();
+    const auto pools = game->GetObjects<ParticleManager>();
+    if (!pools.empty()) {
+        CEmitter::EmitLandingPulse(*pools.front(), foot, ground.NormalAt(foot.x, foot.z), impactRadius);
+    }
+    for (auto* enemy : game->GetObjects<EnemyTarget>()) {
+        if (enemy->IsDead() || !enemy->GetActive()) {
+            continue;
+        }
+        const auto target = enemy->GetCollisionSphere();
+        const Vector3 offset(target.center.x - foot.x, 0, target.center.z - foot.z);
+        const float reach = impactRadius + target.radius;
+        if (offset.LengthSquared() > reach * reach) {
+            continue;
+        }
+        // 地表を伝う衝撃なので、斜面でも敵自身の足元で高さを測る。
+        if (target.center.y - target.radius <=
+            ground.HeightAt(target.center.x, target.center.z) + impactHeight) {
+            int damage = impactDamage;
+            enemy->OnDirectionalHit(damage, offset);
+        }
+    }
+}
+
 void CPlayer::UpdateAutoWeapons() {
     // 全タイマーを秒で管理する。一時停止・スロー再生はGameTime側で反映済み。
     const float deltaSeconds = GameTime::DeltaSeconds();

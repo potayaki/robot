@@ -397,6 +397,9 @@
     <None Include="shader\particlePS.hlsl">
       <Filter>ゲームプレイ\エフェクト</Filter>
     </None>
+    <None Include="shader\grassFirePS.hlsl">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </None>
     <ClCompile Include="RobotDebris.cpp">
       <Filter>ゲームプレイ\エフェクト</Filter>
     </ClCompile>
@@ -502,6 +505,15 @@
     <None Include="shader\forestGroundPS.hlsl">
       <Filter>ステージ\森林</Filter>
     </None>
+    <None Include="shader\forestCraterGroundVS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\craterTerrain.hlsli">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <ClInclude Include="ForestCraterField.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
     <ClInclude Include="ForestLayout.h">
       <Filter>ステージ\森林</Filter>
     </ClInclude>
@@ -527,6 +539,9 @@
       <Filter>ステージ\森林</Filter>
     </None>
     <None Include="shader\meadowWind.hlsli">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\meadowBurn.hlsli">
       <Filter>ステージ\森林</Filter>
     </None>
   </ItemGroup>

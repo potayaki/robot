@@ -10,6 +10,9 @@
 #include "IndexBuffer.h"
 #include "Material.h"
 #include <memory>
+#include <random>
+
+class Ground;
 
 class CForestStage : public Object {
     struct Prop {
@@ -37,6 +40,14 @@ class CForestStage : public Object {
     Texture m_groundDetail{};
     /// 草原を覆う細い葉のインスタンス。
     ForestGrass m_grass;
+    struct GrassFire {
+        DirectX::SimpleMath::Vector3 feet;
+        float age;
+        float nextFlame;
+        float strength;
+    };
+    std::vector<GrassFire> m_grassFires;
+    std::minstd_rand m_fireRandom{62042};
     /// ロボットが地表と草に落とす影の深度マップ。
     StageSunShadows m_sunShadows;
     /// 草、花、地表の明暗に同じ風の時刻を渡す定数バッファ。
@@ -45,11 +56,18 @@ class CForestStage : public Object {
     double m_windSeconds = 0;
     /// 地表面のインデックス数。
     unsigned m_groundIndexCount = 0;
+    // 着弾した区画だけ、地表のインデックスを粗い40単位から細かい10単位へ切り替える。
+    std::vector<bool> m_refinedGround;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_craterTexture;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_craterView;
     /// このプレイの開門状態。シーンの再生成で閉じた状態に戻る。
     ForestGateProgress m_gate;
     /// 上へ引き上げて開く門扉の共有モデル。
     std::unique_ptr<ForestModel> m_gateModel;
     void BuildGround();
+    void PrepareCraterMap(Ground* ground);
+    void DrawGroundMesh() const;
+    void UpdateGrassFires(float seconds);
 
 public:
     ~CForestStage() override {
@@ -59,6 +77,9 @@ public:
     void Init() override;
 
     void Update() override;
+
+    /// 着弾前の草に着火し、地表に届いた爆発で土を掘る。
+    void OnMissileImpact(const DirectX::SimpleMath::Vector3& center, float radius);
 
     void OnBossDefeated(BossKind kind, ForestLayout::Area area) {
         m_gate.OnBossDefeated(kind, area);

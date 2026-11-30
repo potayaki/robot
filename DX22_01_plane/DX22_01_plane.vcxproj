@@ -280,6 +280,7 @@
     <ClInclude Include="ForestMeadow.h" />
     <ClInclude Include="ForestLayout.h" />
     <ClInclude Include="ForestTerrain.h" />
+    <ClInclude Include="ForestCraterField.h" />
     <ClInclude Include="ForestProgress.h" />
     <ClInclude Include="ForestModel.h" />
     <ClInclude Include="BossAttackRules.h" />
@@ -432,6 +433,7 @@
   <ItemGroup>
     <None Include="shader\playerRobotVS.hlsl" />
     <None Include="shader\particlePS.hlsl" />
+    <None Include="shader\grassFirePS.hlsl" />
     <None Include="shader\debugCollisionVS.hlsl" />
     <None Include="shader\debugCollisionPS.hlsl" />
     <None Include="shader\skyVS.hlsl" />
@@ -440,10 +442,13 @@
     <None Include="shader\groundSkyPS.hlsl" />
     <None Include="shader\forestSceneryPS.hlsl" />
     <None Include="shader\forestGroundPS.hlsl" />
+    <None Include="shader\forestCraterGroundVS.hlsl" />
+    <None Include="shader\craterTerrain.hlsli" />
     <None Include="shader\forestFoliageVS.hlsl" />
     <None Include="shader\forestGrassVS.hlsl" />
     <None Include="shader\forestGrassPS.hlsl" />
     <None Include="shader\meadowWind.hlsli" />
+    <None Include="shader\meadowBurn.hlsli" />
     <None Include="shader\meadowViewDistance.hlsli" />
     <None Include="shader\skyFog.hlsli" />
     <None Include="shader\sunShadow.hlsli" />
