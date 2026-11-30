@@ -123,6 +123,7 @@ Vector3 CBossEnemy::Constrain(const Vector3& position, float radius) const {
 
 void CBossEnemy::EnterPhase(CPlayer* player) {
     if (HasRush(m_kind)) {
+        // 構えから突進終了まで引いた構図を保ち、予告された進路を回避中も見渡せるようにする。
         Game::GetInstance()->GetCamera()->SetBossRushFraming(GetPhase() == Phase::Windup ||
                                                               GetPhase() == Phase::Charge);
     }
@@ -236,7 +237,7 @@ void CBossEnemy::Update() {
     auto player = players[0];
     float remaining = GameTime::DeltaSeconds();
     if (Game::GetInstance()->GetCamera()->IsBossRevealActive()) {
-        // カメラが自機へ戻るまで、初回の接近時間と接触・攻撃判定を進めない。
+        // 自機への復帰と最初の攻撃を同期させる。演出中もプレイヤーは動けるので、ボス側の接近と攻撃だけを待たせる。
         if (m_boar) {
             m_boar->Update(BoarMotion::Idle, remaining, 0);
         }
@@ -326,6 +327,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
     const auto target = player->GetCollisionSphere();
     const float hitRadius = BossRadius(m_kind) + target.radius;
     const bool striking = phase == Phase::Charge && (m_kind == BossKind::Fly || m_kind == BossKind::Boar);
+    // この更新で通った区間の最近点を使い、高速で機体を横切ったときも接触とかすめを判別する。
     Vector3 closest = m_position;
     float distanceSq = Vector3::DistanceSquared(closest, target.center);
     const auto touchesPlayer = [&](const Vector3& a, const Vector3& b) {
@@ -354,6 +356,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
                    toPlayer.Dot(m_position - before) <= 0) {
             // 急降下では真上を過ぎてもまだ接近していることがある。離れ始めてから反応する。
             m_rushPassPending = false;
+            // gap は機体とボスの当たり球の表面間距離。余裕が小さいほど、通過した側から強くカメラを押す。
             constexpr float nearMissMargin = 28.0f;
             const float gap = std::sqrt(distanceSq) - hitRadius;
             if (gap < nearMissMargin) {

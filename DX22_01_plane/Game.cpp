@@ -156,7 +156,7 @@ void Game::Update(double elapsedSeconds) {
         // シーンが切り替わった場合は、破棄済みのプレイヤーを参照しない。
         players = m_instance->GetObjects<CPlayer>();
         player = players.empty() ? nullptr : players[0];
-        // カメラ更新
+        // 自機が照準を計算する前に、このステップの視点を確定する。以降で発生した射撃・着弾の反動は次の更新で反映する。
         m_instance->m_camera.Update();
 
         // 表示時間と敵の出現段階も、武器・移動と同じ経過秒数で進める。
@@ -671,6 +671,7 @@ void Game::CaptureGameOver(CPlayer* player) {
         return;
     }
     m_gameOver = true;
+    // 死亡後は通常のカメラ更新が止まるので、ここでボス注視や突進の引きを解除して自機を映す。
     m_camera.EndBossCamera();
     // 死亡演出では粒子プールの時間が止まる。分解前の放電を空中に残さない。
     for (auto pool : GetObjects<ParticleManager>()) {

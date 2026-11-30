@@ -1,5 +1,5 @@
 ﻿/// @file CMissile.h
-/// @brief ミサイルの軌道追従、命中、爆発と画面揺れ。
+/// @brief ミサイルの軌道追従、命中、爆発と着弾時のカメラ反動。
 
 #pragma once
 #include "Object.h"

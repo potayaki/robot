@@ -1,5 +1,5 @@
 ﻿/// @file Camera.h
-/// @brief プレイヤー追従視点、カーソルのレイ、画面揺れ、自由カメラ。
+/// @brief 自機の追従、ボス登場時の注視、戦闘時の反動と照準の計算。
 
 #pragma once
 
@@ -160,14 +160,18 @@ public:
         m_shotKickPending = true;
     }
 
+    /// 出現位置を注視し、ボスの半径に合わせて全身が入る距離を取る。
     void BeginBossReveal(const DirectX::SimpleMath::Vector3& center, float bossRadius);
+    /// ボス側はこの間だけ行動開始を待つ。自機への復帰も演出時間に含む。
     bool IsBossRevealActive() const {
         return m_revealRemaining > 0.0f;
     }
+    /// ボス戦終了や自機の死亡時に、注視・突進の引き・衝撃による視点のずれを即座に解除する。
     void EndBossCamera();
     void SetBossRushFraming(bool active) {
         m_rushFraming = active;
     }
+    /// すれ違った側から視点を押す。strength は当たり判定どうしの隙間が小さいほど1に近い。
     void KickForRushPass(const DirectX::SimpleMath::Vector3& closestBossPosition, float strength);
     void KickForMissile(const DirectX::SimpleMath::Vector3& explosion,
                         const DirectX::SimpleMath::Vector3& player, float blastScale);

@@ -1,5 +1,5 @@
 ﻿/// @file Camera.cpp
-/// @brief プレイヤー追従視点、カーソルのレイ、画面揺れ、自由カメラ。
+/// @brief 自機の追従、ボス登場時の注視、戦闘時の反動と照準の計算。
 
 #include "Renderer.h"
 #include "Camera.h"
@@ -17,6 +17,7 @@
 using namespace DirectX::SimpleMath;
 
 namespace {
+    // ボス登場の時間配分（ゲーム内秒）。中央の0.30秒がボスを正面に捉えておく時間。
     constexpr float RevealEnter = 0.32f;
     constexpr float RevealReturn = 0.48f;
     constexpr float RevealTotal = RevealEnter + 0.30f + RevealReturn;
@@ -36,6 +37,7 @@ namespace {
             const float t = static_cast<float>(i) / samples;
             const Vector3 point = anchor + offset * t;
             const float minY = ground->HeightAt(point.x, point.z) + 7.0f;
+            // 視点を上げると途中の点はその t 倍だけ上がる。坂やクレーターの縁に視線が遮られない高さを求める。
             eye.y = (std::max)(eye.y, anchor.y + (minY - anchor.y) / t);
         }
     }
@@ -70,7 +72,7 @@ void Camera::Update() {
     SetDebugFreeCamera(false);
 #endif
     const float seconds = GameTime::DeltaSeconds();
-    // 注視中も移動の基準方位を覚えておき、戻り際に画面端の旋回と競合させない。
+    // この方位は自機の移動にも使う。登場演出でボスへ振り向く角度は描画と照準にだけ加える。
     if (!IsBossRevealActive()) {
         int orbitInput = 0;
 #ifdef _DEBUG
@@ -105,6 +107,7 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
     const Ground* ground = Ground::Current();
     const Vector3 orbit(std::sin(m_cameraDirection), 0, std::cos(m_cameraDirection));
     const float radius = std::hypot(m_followOffset.x, m_followOffset.z);
+    // 毎ステップ、自機の少し上を狙って画面下寄りに映す。この追従位置が登場演出の戻り先にもなる。
     m_target = player + Vector3::Up * 8.0f;
     m_position = player + orbit * radius + Vector3::Up * m_followOffset.y;
     ClearTerrain(ground, player, m_position);
@@ -138,11 +141,13 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
     }
 
     ViewPose pose{m_position, m_target};
+    // 突進の予告からカメラを最大14%引き、自機の周囲に進路と回避先を映す。
     const float pull = Smooth01(m_rushBlend) * 0.14f;
     pose.eye += (m_position - m_target) * pull;
 
     if (IsBossRevealActive()) {
         const float elapsed = RevealTotal - m_revealRemaining;
+        // blend は自機で0、ボスで1。寄り切ったら1を保ち、最後に移動中の自機へ滑らかに戻す。
         const float blend = Smooth01(elapsed / RevealEnter) * Smooth01(m_revealRemaining / RevealReturn);
         const float yaw = m_cameraDirection + m_revealYawOffset * blend;
         const float distanceToBoss = std::hypot(player.x - m_revealCenter.x, player.z - m_revealCenter.z);
@@ -157,6 +162,7 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
         pose.eye = pose.target + Vector3(std::sin(yaw) * orbitRadius, eyeHeight, std::cos(yaw) * orbitRadius);
     }
     pose.eye += m_impactTravel;
+    // 注視点も衝撃の一部に追従させ、カメラが押されても照準の振れを抑える。
     pose.target += m_impactTravel * 0.45f;
     ClearTerrain(ground, pose.target, pose.eye);
     m_combatOffset = {pose.eye - m_position, pose.target - m_target};
@@ -168,6 +174,7 @@ void Camera::BeginBossReveal(const Vector3& center, float bossRadius) {
     m_revealRadius = bossRadius;
     const Vector3 towardPlayer = m_target - center;
     const float angle = std::atan2(towardPlayer.x, towardPlayer.z);
+    // 角度差を半周以内に収め、背後のボスへ振り向くときにカメラが大回りするのを防ぐ。
     m_revealYawOffset = std::remainder(angle - m_cameraDirection, DirectX::XM_2PI);
     m_revealRemaining = RevealTotal;
 }
@@ -197,6 +204,7 @@ void Camera::KickForRushPass(const Vector3& closestBossPosition, float strength)
 void Camera::KickForMissile(const Vector3& explosion, const Vector3& player, float blastScale) {
     Vector3 away = player - explosion;
     const float distance = away.Length();
+    // 370は爆心から自機までの距離で決まるカメラ反動の範囲。爆風のダメージ範囲は CMissile が扱う。
     const float weight = 1.0f - Smooth01(distance / 370.0f);
     if (weight <= 0) {
         return;
@@ -348,7 +356,7 @@ void Camera::DrawDebugFreeCameraUI() {
 void Camera::SetCamera(int mode) {
     if (mode == 0) { //３Dカメラ
 
-        // ビュー変換後列作成
+        // ボス注視や射撃反動を含む、照準計算と共通の視点で描画する。
         Vector3 up = Vector3(0.0f, 1.0f, 0.0f);
         const auto pose = GetViewPose();
         m_viewMatrix = DirectX::XMMatrixLookAtLH(pose.eye, pose.target, up); //左手系

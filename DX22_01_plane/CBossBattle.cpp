@@ -157,6 +157,7 @@ void CBossBattle::BeginBattle(CPlayer* player) {
     const Vector3 facing = player->GetPosition() - position;
     boss->SetRotation(Vector3(0, std::atan2(facing.x, facing.z), 0));
     boss->Configure(m_bossHp, position, m_activeKind);
+    // 登場演出は生成時に一度だけ始める。壁際では出現位置が補正されるので、確定した座標をカメラに渡す。
     if (!boss->IsDead()) {
         Game::GetInstance()->GetCamera()->BeginBossReveal(position, BossRadius(m_activeKind));
     }
@@ -237,6 +238,7 @@ void CBossBattle::OnBossDefeated(BossKind kind) {
     if (!IsBattleActive() || kind != m_activeKind) {
         return;
     }
+    // 登場中もボスに弾は当たる。倒された瞬間に注視を終え、視点を自機へ戻す。
     Game::GetInstance()->GetCamera()->EndBossCamera();
     const auto players = Game::GetInstance()->GetObjects<CPlayer>();
     m_progress.Finish(players.empty() ? 0 : players[0]->GetKills());
