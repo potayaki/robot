@@ -180,6 +180,7 @@
     <ClCompile Include="ForestGrass.cpp" />
     <ClCompile Include="ForestModel.cpp" />
     <ClCompile Include="CBossEnemy.cpp" />
+    <ClCompile Include="CBossEnemyEffects.cpp" />
     <ClCompile Include="EyeTurretModel.cpp" />
     <ClCompile Include="CBullet.cpp" />
     <ClCompile Include="CEnemy.cpp" />
@@ -246,11 +247,11 @@
     <ClCompile Include="utility.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\..\stb_image.h" />
-    <ClInclude Include="..\..\..\Texture.h" />
-    <ClInclude Include="..\..\..\ソースファイルなど\ソースファイルなど\Material.h" />
-    <ClInclude Include="..\..\..\ソースファイルなど\ソースファイルなど\Mesh.h" />
-    <ClInclude Include="..\..\..\ソースファイルなど\ソースファイルなど\MeshRenderer.h" />
+    <ClInclude Include="stb_image.h" />
+    <ClInclude Include="Texture.h" />
+    <ClInclude Include="Material.h" />
+    <ClInclude Include="Mesh.h" />
+    <ClInclude Include="MeshRenderer.h" />
     <ClInclude Include="CGhostEnemy.h" />
     <ClInclude Include="GhostModel.h" />
     <ClInclude Include="GhostSupportAura.h" />

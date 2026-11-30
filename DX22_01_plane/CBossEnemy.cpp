@@ -7,14 +7,11 @@
 #include "CPlayer.h"
 #include "Game.h"
 #include "GameSettings.h"
-#include "GroundProjection.h"
 #include <cmath>
 
 using namespace DirectX::SimpleMath;
 
 namespace {
-    constexpr float SporeRadius = 55.0f;
-    constexpr float SpiritRadius = 7.0f;
     constexpr float SpiritSpeed = 135.0f;
     // 中央弾を挟む左右2組の偏角（ラジアン）。予告と発射で同じ方向を使う。
     constexpr std::array SpiritAngles{-0.44f, -0.22f, 0.0f, 0.22f, 0.44f};
@@ -28,114 +25,6 @@ namespace {
     constexpr int ChargeDamage = 15;
     constexpr int SporeDamage = 12;
     constexpr int SpiritDamage = 12;
-    constexpr float SporeHeight = 35.0f;
-    constexpr float LandingRippleSeconds = 0.36f;
-    constexpr int MotesPerSpore = 12;
-    // 胞子3面と粒、または地上の進路・着地点・空中の降下線をまとめて転送する。
-    constexpr int EffectVertexCapacity =
-        (std::max)(3 * (GroundProjection::MaxStripVertices + 6 * MotesPerSpore),
-                   2 * GroundProjection::MaxStripVertices + 6 * GroundProjection::MaxStripSegments);
-
-    // bossAttackMarkPS.hlsl へ形、種族、フェーズ進捗、攻撃中フラグを頂点ごとに渡す。
-    enum class AttackMark {
-        Lane,
-        Target,
-        Landing,
-        Mote,
-        DivePath
-    };
-
-    Color MarkParameters(AttackMark mark, BossKind kind, float progress, bool active) {
-        return {static_cast<float>(mark), static_cast<float>(kind), progress, active ? 1.0f : 0.0f};
-    }
-
-    void AppendTarget(std::vector<VERTEX_3D>& vertices, const GroundProjection& ground, const Vector3& center,
-                      float radius, const Color& parameters) {
-        const Vector3 offset = Vector3::UnitZ * radius;
-        const size_t first = vertices.size();
-        ground.AppendStrip(vertices, center - offset, center + offset, Vector3::UnitX * radius, parameters);
-        for (size_t i = first; i < vertices.size(); ++i) {
-            const Vector3 local = vertices[i].position - center;
-            vertices[i].uv = {local.x / radius, 0.5f + 0.5f * local.z / radius};
-        }
-    }
-
-    // eye指定時は降下線を飛行高度でカメラに向け、地面の帯は接線に直交する判定幅で接地させる。
-    // 通過済みの区間だけを切り落とし、UVには全経路上の距離を使って矢印の間隔を保つ。
-    void AppendRushRibbon(std::vector<VERTEX_3D>& vertices, const BossRushPath& path, float first,
-                          float halfWidth, const GroundProjection& ground, const Color& parameters,
-                          const Vector3* eye = nullptr) {
-        constexpr float cellSize = 16.0f;
-        const float length = path.Length() * (1.0f - first);
-        if (length < 0.01f) {
-            return;
-        }
-        const float pathSegments = BossRushPath::Segments * (1.0f - first);
-        const int segments =
-            std::clamp(static_cast<int>(std::ceil((std::max)(pathSegments, length / cellSize))), 1,
-                       GroundProjection::MaxStripSegments);
-        const int columns = eye ? 1
-                                : std::clamp(static_cast<int>(std::ceil(2 * halfWidth / cellSize)), 1,
-                                             GroundProjection::MaxStripColumns);
-        std::array<VERTEX_3D, GroundProjection::MaxStripColumns + 1> previous{}, current{};
-        Vector3 lastSide = Vector3::UnitX;
-        for (int i = 0; i <= segments; ++i) {
-            const float along = std::lerp(first, 1.0f, static_cast<float>(i) / segments);
-            const Vector3 center = path.Position(along);
-            const Vector3 tangent = path.Tangent(along);
-            Vector3 side = eye ? tangent.Cross(*eye - center) : Vector3(tangent.z, 0, -tangent.x);
-            if (side.LengthSquared() > 0.000001f) {
-                side.Normalize();
-                // 降下線がカメラを向いても、隣り合う断面の表裏を反転させない。
-                if (eye && side.Dot(lastSide) < 0.0f) {
-                    side = -side;
-                }
-                lastSide = side;
-            }
-            for (int col = 0; col <= columns; ++col) {
-                const float across = 2.0f * col / columns - 1.0f;
-                const Vector3 position = center + lastSide * (halfWidth * across);
-                auto& vertex = current[col];
-                if (eye) {
-                    vertex.position = position;
-                    vertex.color = parameters;
-                } else {
-                    vertex = ground.Vertex(position, parameters);
-                }
-                vertex.uv = {across, along};
-            }
-            if (i != 0) {
-                for (int col = 0; col < columns; ++col) {
-                    vertices.insert(vertices.end(), {previous[col], previous[col + 1], current[col],
-                                                     current[col], previous[col + 1], current[col + 1]});
-                }
-            }
-            previous = current;
-        }
-    }
-
-    void AppendSporeMotes(std::vector<VERTEX_3D>& vertices, const GroundProjection& ground,
-                          const Vector3& center, const Matrix& cameraWorld, float elapsed, float seed) {
-        for (int i = 0; i < MotesPerSpore; ++i) {
-            const float age = std::fmod(elapsed * 1.15f + i * 0.618f + seed, 1.0f);
-            const float angle = i * 2.4f + seed + age * 0.65f;
-            const float radius = SporeRadius * (0.2f + 0.54f * (i % 4) / 3.0f + 0.12f * age);
-            const Vector3 foot = center + Vector3(std::cos(angle), 0, std::sin(angle)) * radius;
-            const Vector3 position = ground.Point(foot, 2.0f + age * (SporeHeight - 2.0f));
-            const float size = 2.3f + 1.6f * std::sin(DirectX::XM_PI * age);
-            const Vector3 right = cameraWorld.Right() * size;
-            const Vector3 up = cameraWorld.Up() * size;
-            const auto corner = [&](float u, float v) {
-                VERTEX_3D vertex{};
-                vertex.position = position + right * u + up * v;
-                vertex.color = MarkParameters(AttackMark::Mote, BossKind::Mushroom, age, true);
-                vertex.uv = {u, v};
-                return vertex;
-            };
-            const auto a = corner(-1, -1), b = corner(1, -1), c = corner(-1, 1), d = corner(1, 1);
-            vertices.insert(vertices.end(), {a, b, c, c, b, d});
-        }
-    }
 
     Vector3 HorizontalDirection(Vector3 from, Vector3 to) {
         Vector3 direction = to - from;
@@ -218,17 +107,7 @@ void CBossEnemy::Configure(int hp, const Vector3& position, BossKind kind) {
             return;
     }
     if (kind != BossKind::Ghost) {
-        m_shader.Create("shader/unlitTextureVS.hlsl", "shader/bossAttackMarkPS.hlsl");
-        m_effectVertices.resize(EffectVertexCapacity);
-        m_effectBuffer.Create(m_effectVertices);
-        m_effectVertices.clear();
-        D3D11_RASTERIZER_DESC desc{};
-        desc.FillMode = D3D11_FILL_SOLID;
-        desc.CullMode = D3D11_CULL_NONE;
-        desc.DepthClipEnable = TRUE;
-        desc.MultisampleEnable = TRUE;
-        m_effectsReady = SUCCEEDED(
-            Renderer::GetDevice()->CreateRasterizerState(&desc, m_effectRasterizer.ReleaseAndGetAddressOf()));
+        InitAttackEffects();
     }
     UpdateModel(0);
 }
@@ -242,51 +121,62 @@ Vector3 CBossEnemy::Constrain(const Vector3& position, float radius) const {
 }
 
 void CBossEnemy::EnterPhase(CPlayer* player) {
-    if (GetPhase() == Phase::Charge) {
-        GameSettings::PlayBossAttackSound();
+    switch (GetPhase()) {
+        case Phase::Windup:
+            GameSettings::PlayBossWarningSound();
+            PrepareAttack(player);
+            break;
+        case Phase::Charge:
+            GameSettings::PlayBossAttackSound();
+            if (m_kind == BossKind::Ghost) {
+                for (const auto& direction :
+                     SpiritDirections(m_attackStart, m_attackTarget, m_chargeDirection)) {
+                    m_shots.push_back({m_attackStart, direction * SpiritSpeed});
+                }
+            }
+            break;
+        case Phase::Recover:
+            m_orbitSign = -m_orbitSign;
+            break;
+        case Phase::Approach:
+            break;
     }
-    if (GetPhase() == Phase::Windup) {
-        GameSettings::PlayBossWarningSound();
-        const Ground* ground = Ground::Current();
-        m_attackHit = false;
-        m_attackStart = m_position;
-        m_chargeDirection = HorizontalDirection(m_position, player->GetPosition());
-        m_rotation.y = std::atan2(m_chargeDirection.x, m_chargeDirection.z);
-        m_attackTarget = player->GetCollisionSphere().center;
+}
+
+void CBossEnemy::PrepareAttack(CPlayer* player) {
+    m_attackHit = false;
+    m_attackStart = m_position;
+    m_chargeDirection = HorizontalDirection(m_position, player->GetPosition());
+    m_rotation.y = std::atan2(m_chargeDirection.x, m_chargeDirection.z);
+    m_attackTarget = player->GetCollisionSphere().center;
+    const Ground* ground = Ground::Current();
+    const auto groundHeight = [&](float x, float z) { return ground ? ground->HeightAt(x, z) : m_groundY; };
+
+    if (HasRush(m_kind)) {
+        const float radius = BossRadius(m_kind);
         if (m_kind == BossKind::Fly) {
-            m_attackTarget += m_chargeDirection * 70.0f;
-            m_attackTarget = Constrain(m_attackTarget, BossRadius(m_kind));
-            m_attackTarget.y = (ground ? ground->HeightAt(m_attackTarget.x, m_attackTarget.z) : m_groundY) +
-                               BossRadius(m_kind);
-        } else if (m_kind == BossKind::Boar || m_kind == BossKind::Slime) {
+            m_attackTarget = Constrain(m_attackTarget + m_chargeDirection * 70.0f, radius);
+            m_attackTarget.y = groundHeight(m_attackTarget.x, m_attackTarget.z) + radius;
+        } else {
             const float speed = m_kind == BossKind::Boar ? BoarSpeed : SlimeSpeed;
             const float distance = speed * m_attack.Duration(Phase::Charge);
-            m_attackTarget = Constrain(m_attackStart + m_chargeDirection * distance, BossRadius(m_kind));
-        } else if (m_kind == BossKind::Ghost) {
-            AimSpiritVolley();
-        } else if (m_kind == BossKind::Mushroom) {
-            const Vector3 side(m_chargeDirection.z, 0, -m_chargeDirection.x);
-            for (size_t i = 0; i < m_spores.size(); ++i) {
-                m_spores[i] =
-                    Constrain(m_attackTarget + side * (static_cast<float>(i) - 1.0f) * 100.0f, SporeRadius);
-                m_spores[i].y = (ground ? ground->HeightAt(m_spores[i].x, m_spores[i].z) : m_groundY) + 1.0f;
-            }
+            m_attackTarget = Constrain(m_attackStart + m_chargeDirection * distance, radius);
         }
-        if (HasRush(m_kind)) {
-            m_rushPath.Build(m_kind, m_attackStart, m_attackTarget,
-                             [&](float x, float z) { return ground ? ground->HeightAt(x, z) : m_groundY; });
-            m_attackTarget = m_rushPath.Position(1);
-            const Vector3 heading = m_attackTarget - m_attackStart;
-            if (heading.x * heading.x + heading.z * heading.z > 0.0001f) {
-                m_rotation.y = std::atan2(heading.x, heading.z);
-            }
+        m_rushPath.Build(m_kind, m_attackStart, m_attackTarget, groundHeight);
+        m_attackTarget = m_rushPath.Position(1);
+        const Vector3 heading = m_attackTarget - m_attackStart;
+        if (heading.x * heading.x + heading.z * heading.z > 0.0001f) {
+            m_rotation.y = std::atan2(heading.x, heading.z);
         }
-    } else if (GetPhase() == Phase::Charge && m_kind == BossKind::Ghost) {
-        for (const auto& direction : SpiritDirections(m_attackStart, m_attackTarget, m_chargeDirection)) {
-            m_shots.push_back({m_attackStart, direction * SpiritSpeed});
+    } else if (m_kind == BossKind::Ghost) {
+        AimSpiritVolley();
+    } else if (m_kind == BossKind::Mushroom) {
+        const Vector3 side(m_chargeDirection.z, 0, -m_chargeDirection.x);
+        for (size_t i = 0; i < m_spores.size(); ++i) {
+            m_spores[i] =
+                Constrain(m_attackTarget + side * (static_cast<float>(i) - 1.0f) * 100.0f, SporeRadius);
+            m_spores[i].y = groundHeight(m_spores[i].x, m_spores[i].z) + 1.0f;
         }
-    } else if (GetPhase() == Phase::Recover) {
-        m_orbitSign = -m_orbitSign;
     }
 }
 
@@ -345,9 +235,6 @@ void CBossEnemy::Update() {
         m_elapsed += step;
         GameTime::CountDown(m_damageCooldown, step);
         UpdateMovement(player, step, previousProgress);
-        if (GetPhase() == Phase::Charge && HasRush(m_kind)) {
-            EmitRushWake(previousProgress);
-        }
         UpdateShots(player, step);
         UpdateModel(step);
         if (m_attack.Advance()) {
@@ -361,6 +248,9 @@ void CBossEnemy::Update() {
 void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousProgress) {
     const Phase phase = GetPhase();
     const bool rushing = phase == Phase::Charge && HasRush(m_kind);
+    // 同じ移動区間を位置、接触判定、通過エフェクトで使う。
+    const float from = rushing ? BossRushPath::Travel(previousProgress) : 0.0f;
+    const float to = rushing ? BossRushPath::Travel(m_attack.Progress()) : 0.0f;
     const Vector3 before = m_position;
     const Vector3 direction = HorizontalDirection(m_position, player->GetPosition());
     Vector3 offset = player->GetPosition() - m_position;
@@ -388,8 +278,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
             m_position += side * (m_orbitSign * 30.0f * seconds);
         }
     } else if (rushing) {
-        const float travel = BossRushPath::Travel(m_attack.Progress());
-        m_position = m_rushPath.Position(travel);
+        m_position = m_rushPath.Position(to);
     } else if (phase == Phase::Recover && m_kind == BossKind::Ghost) {
         // 発射後に横へ退避する。移動中も照準・被弾の対象になる。
         m_position += Vector3(direction.z, 0, -direction.x) * (m_orbitSign * 90.0f * seconds);
@@ -422,9 +311,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
         const auto hits = [&](const Vector3& a, const Vector3& b) {
             return Collision::DistanceSquaredPointToSegment(target.center, {a, b}) <= hitRadius * hitRadius;
         };
-        const bool contact = rushing ? m_rushPath.AnySegment(BossRushPath::Travel(previousProgress),
-                                                             BossRushPath::Travel(m_attack.Progress()), hits)
-                                     : hits(before, m_position);
+        const bool contact = rushing ? m_rushPath.AnySegment(from, to, hits) : hits(before, m_position);
         if (contact) {
             const int damage = phase == Phase::Charge ? ChargeDamage : ContactDamage;
             player->TakeDamage(SupportedOutgoingDamage(damage));
@@ -432,7 +319,9 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
             m_attackHit = striking;
         }
     }
-    if (m_kind == BossKind::Mushroom && phase == Phase::Charge && m_damageCooldown <= 0) {
+    if (rushing) {
+        EmitRushWake(from, to);
+    } else if (m_kind == BossKind::Mushroom && phase == Phase::Charge && m_damageCooldown <= 0) {
         const float targetGround = ground ? ground->HeightAt(target.center.x, target.center.z) : m_groundY;
         for (const auto& center : m_spores) {
             Vector3 horizontal = target.center - center;
@@ -474,15 +363,15 @@ void CBossEnemy::UpdateShots(CPlayer* player, float seconds) {
     std::erase_if(m_shots, [](const SpiritShot& shot) { return shot.remaining <= 0; });
 }
 
-void CBossEnemy::EmitRushWake(float previousProgress) {
+void CBossEnemy::EmitRushWake(float fromDistanceFraction, float toDistanceFraction) {
     constexpr float wakeSpacing = 9.0f;
     const float length = m_rushPath.Length();
     if (length < 1.0f) {
         return;
     }
     const int count = static_cast<int>(std::ceil(length / wakeSpacing));
-    const int last = static_cast<int>(BossRushPath::Travel(previousProgress) * count);
-    const int now = static_cast<int>(BossRushPath::Travel(m_attack.Progress()) * count);
+    const int last = static_cast<int>(fromDistanceFraction * count);
+    const int now = static_cast<int>(toDistanceFraction * count);
     if (last == now) {
         return;
     }
@@ -579,102 +468,11 @@ const char8_t* CBossEnemy::GetAttackNotice() const {
     }
 }
 
-void CBossEnemy::DrawEffects(Camera* camera) {
-    if (IsDead() || !GetActive()) {
-        return;
-    }
-    const bool warning = GetPhase() == Phase::Windup;
-    if (m_ghost) {
-        if (warning) {
-            const float progress = m_attack.Progress();
-            const Color warningColor(0.78f, 0.26f + 0.45f * progress, 1, 1);
-            for (const auto& end : m_spiritEnds) {
-                m_ghost->DrawBeam(camera, m_attackStart, end, 2.0f + 2.5f * progress, warningColor);
-            }
-        }
-        for (const auto& shot : m_shots) {
-            m_ghost->DrawBossSpirit(camera, shot.position, shot.velocity, SpiritRadius);
-        }
-        return;
-    }
-    const bool active = GetPhase() == Phase::Charge;
-    const float phaseSeconds = m_attack.Duration() - m_attack.Remaining();
-    const bool landing =
-        m_kind == BossKind::Fly && GetPhase() == Phase::Recover && phaseSeconds < LandingRippleSeconds;
-    if (!m_effectsReady || (!warning && !active && !landing)) {
-        return;
-    }
-    camera->SetCamera();
-    const GroundProjection ground(Ground::Current(), m_groundY);
-    const float progress = m_attack.Progress();
-    const Color target = MarkParameters(AttackMark::Target, m_kind, progress, active);
-    auto& vertices = m_effectVertices;
-    vertices.clear();
-    if (landing) {
-        AppendTarget(vertices, ground, m_attackTarget, BossRadius(m_kind) * 1.65f,
-                     MarkParameters(AttackMark::Landing, m_kind, phaseSeconds / LandingRippleSeconds, false));
-    } else if (m_kind == BossKind::Mushroom) {
-        for (const Vector3& spore : m_spores) {
-            AppendTarget(vertices, ground, spore, SporeRadius, target);
-        }
-        if (active) {
-            const Matrix cameraWorld = camera->GetViewMatrix().Transpose();
-            for (size_t i = 0; i < m_spores.size(); ++i) {
-                AppendSporeMotes(vertices, ground, m_spores[i], cameraWorld, phaseSeconds, i * 0.32f);
-            }
-        }
-    } else {
-        const float radius = BossRadius(m_kind);
-        const float travel = BossRushPath::Travel(progress);
-        const float first = active ? travel : 0.0f;
-        AppendRushRibbon(vertices, m_rushPath, first, radius, ground,
-                         MarkParameters(AttackMark::Lane, m_kind, travel, active));
-        AppendTarget(vertices, ground, m_attackTarget, radius, target);
-        if (m_kind == BossKind::Fly) {
-            constexpr float diveHalfWidth = 2.8f;
-            const Vector3 eye = camera->GetViewMatrix().Invert().Translation();
-            AppendRushRibbon(vertices, m_rushPath, first, diveHalfWidth, ground,
-                             MarkParameters(AttackMark::DivePath, m_kind, travel, active), &eye);
-        }
-    }
-    assert(vertices.size() <= EffectVertexCapacity);
-    m_effectBuffer.Modify(vertices);
-    auto context = Renderer::GetDeviceContext();
-    Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;
-    Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizer;
-    float factors[4]{};
-    UINT mask = 0, stencil = 0;
-    D3D11_PRIMITIVE_TOPOLOGY topology;
-    context->OMGetBlendState(blend.GetAddressOf(), factors, &mask);
-    context->OMGetDepthStencilState(depth.GetAddressOf(), &stencil);
-    context->RSGetState(rasterizer.GetAddressOf());
-    context->IAGetPrimitiveTopology(&topology);
-    Matrix world = Matrix::Identity;
-    Renderer::SetWorldMatrix(&world);
-    Renderer::SetUV(0, 0, 1, 1);
-    Renderer::SetBlendState(BS_ALPHABLEND);
-    Renderer::SetDepthEnable(false);
-    context->RSSetState(m_effectRasterizer.Get());
-    m_shader.SetGPU();
-    m_effectBuffer.SetGPU();
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->Draw(static_cast<UINT>(vertices.size()), 0);
-    context->OMSetBlendState(blend.Get(), factors, mask);
-    context->OMSetDepthStencilState(depth.Get(), stencil);
-    context->RSSetState(rasterizer.Get());
-    context->IASetPrimitiveTopology(topology);
-}
-
 void CBossEnemy::Uninit() {
     m_shots.clear();
     m_body.reset();
     m_boar.reset();
     m_mushroom.reset();
     m_ghost.reset();
-    m_effectsReady = false;
-    m_effectRasterizer.Reset();
-    m_effectBuffer = VertexBuffer<VERTEX_3D>{};
-    m_effectVertices.clear();
-    m_shader = Shader{};
+    ReleaseAttackEffects();
 }

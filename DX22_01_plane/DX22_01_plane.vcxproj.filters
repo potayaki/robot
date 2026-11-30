@@ -1,949 +1,958 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <CopyFileToFolders Include="assets\audio\menu.mp3">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\shot.mp3">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\impact.mp3">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\defeat.mp3">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\experience.mp3">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\start_click.mp3">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\start_shot.mp3">
-      <Filter>リソース ファイル</Filter>
+    <Filter Include="ゲームプレイ">
+      <UniqueIdentifier>{C132917F-76C4-43B7-A06C-30D6F5C31634}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\ボス">
+      <UniqueIdentifier>{B2EFC3F4-559B-45B2-B3BC-12321CC7BCCD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\プレイヤー">
+      <UniqueIdentifier>{87A89E6C-09AE-4BBE-B52E-C48F0A7F95EC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\武器">
+      <UniqueIdentifier>{1BD26D0E-B92B-4935-A2B4-76FC29E1AEA9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\敵">
+      <UniqueIdentifier>{6EC46D1B-BE8D-4E64-B871-A9B214FB4E1C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\敵\イノシシ">
+      <UniqueIdentifier>{C88BFF0D-6D49-43E7-8179-8523A08D1CCB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\敵\ゴースト">
+      <UniqueIdentifier>{E0FFCEAA-4D93-4F21-826C-CD618B48D38F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\敵\マッシュルーム">
+      <UniqueIdentifier>{75A166AC-8FF3-4D21-A406-06F220285502}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\アイテムと成長">
+      <UniqueIdentifier>{4A162A55-FA70-4CE1-80A7-A25D40B8C569}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\エフェクト">
+      <UniqueIdentifier>{A6C921A9-4C10-4CBF-8220-EA583FF637F3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ゲームプレイ\HUD">
+      <UniqueIdentifier>{81C0B4BB-9072-47D9-A652-2F0DDE96A05F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ステージ">
+      <UniqueIdentifier>{C97F34F1-9499-40A6-A1AC-D95DF7C51BA3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ステージ\森林">
+      <UniqueIdentifier>{8574B375-A249-4871-94CE-F8E1D0230FA9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ステージ\地形と空">
+      <UniqueIdentifier>{8746D868-0C6B-4DF6-BEFF-5EDB5A103D59}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="画面">
+      <UniqueIdentifier>{F2A798C6-525E-4627-8616-FC369D10A5CC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="画面\タイトル">
+      <UniqueIdentifier>{EDCFC442-1DE3-4C5A-AC2A-4452B334B964}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="画面\リザルト">
+      <UniqueIdentifier>{53752CCA-3241-4F82-AF07-E395483E48D0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="画面\ジオラマ共通">
+      <UniqueIdentifier>{B1BF8074-40E4-4334-B650-A876A0235ADF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="エンジン">
+      <UniqueIdentifier>{CBD41E9C-A10D-46BE-B9FE-C5C703C378C3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="エンジン\描画">
+      <UniqueIdentifier>{8D05DF1D-4A61-40A1-ACA9-FC6CD53D4E97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="エンジン\モデル">
+      <UniqueIdentifier>{2579AA1C-94EB-4201-B94B-82F11D41D6C1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="エンジン\衝突判定">
+      <UniqueIdentifier>{4FDA3E8F-AE9E-4A7B-A3CC-3FA09DD6CB20}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="サウンド">
+      <UniqueIdentifier>{768064FB-2356-4FAF-BA8F-8CDFCD6CCCBD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部ライブラリ">
+      <UniqueIdentifier>{0A7375BF-E4B8-400A-9C94-3338DF66A851}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部ライブラリ\ImGui">
+      <UniqueIdentifier>{E625A489-BF71-4F56-8423-F084BA1053EF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="外部ライブラリ\stb_image">
+      <UniqueIdentifier>{C2D1CD5F-9FBB-48B0-B942-5CCFB4B20A78}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="サンプル">
+      <UniqueIdentifier>{BBB28F99-1CB5-42B7-970F-85E552DD299B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="サンプル\ゴルフ">
+      <UniqueIdentifier>{1DFADF9D-8443-4B37-BEB9-5D560D3C51D0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="サンプル\モデルと図形">
+      <UniqueIdentifier>{748EEE6A-02A7-4F6A-9B99-0C286CD94C05}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="assets\audio\boss_attack.wav">
+      <Filter>ゲームプレイ\ボス</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="assets\audio\boss_warning.wav">
-      <Filter>リソース ファイル</Filter>
+      <Filter>ゲームプレイ\ボス</Filter>
     </CopyFileToFolders>
-    <CopyFileToFolders Include="assets\audio\boss_attack.wav">
-      <Filter>リソース ファイル</Filter>
-    </CopyFileToFolders>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="FbxImportSettings.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClCompile Include="RobotAnimationRig.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-    <ClCompile Include="RobotDebris.cpp">
-      <Filter>ソース ファイル\Object\Effect</Filter>
-    </ClCompile>
-    <ClCompile Include="CollisionDebugDraw.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="PlayerRobotModel.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-    <ClInclude Include="RobotAnimationRig.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="RobotDebris.h">
-      <Filter>ヘッダー ファイル\Object\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="CollisionDebugDraw.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="PlayerRobotModel.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="AimCursor.h">
-      <Filter>ヘッダー ファイル\Player</Filter>
-    </ClInclude>
-    <ClCompile Include="CGhostEnemy.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="GhostModel.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="CBossBattle.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="CForestStage.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="ForestGrass.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="ForestModel.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="CBossEnemy.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClInclude Include="CBossBattle.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
-    </ClInclude>
-    <ClInclude Include="CBossEnemy.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+    <None Include="shader\bossAttackMarkPS.hlsl">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </None>
+    <ClInclude Include="BossAttackRules.h">
+      <Filter>ゲームプレイ\ボス</Filter>
     </ClInclude>
     <ClInclude Include="BossBattleRules.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\ボス</Filter>
     </ClInclude>
     <ClInclude Include="BossCatalog.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\ボス</Filter>
     </ClInclude>
-    <ClInclude Include="CForestStage.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ForestGrass.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ForestMeadow.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ForestLayout.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ForestTerrain.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ForestProgress.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ForestModel.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="BossAttackRules.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
-    </ClInclude>
+    <None Include="shader\bossRushParticlePS.hlsl">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </None>
     <ClInclude Include="BossRushPath.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\ボス</Filter>
     </ClInclude>
+    <ClCompile Include="CBossBattle.cpp">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </ClCompile>
+    <ClInclude Include="CBossBattle.h">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </ClInclude>
+    <ClCompile Include="CBossEnemy.cpp">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </ClCompile>
+    <ClInclude Include="CBossEnemy.h">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </ClInclude>
+    <ClCompile Include="CBossEnemyEffects.cpp">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="ソース ファイル">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
-    <Filter Include="ヘッダー ファイル">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
-    <Filter Include="リソース ファイル">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
-    </Filter>
-    <Filter Include="ソース ファイル\Imgui">
-      <UniqueIdentifier>{068a5acd-7bc4-4ac6-bac6-f8ad88fbc67a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Texture_UI">
-      <UniqueIdentifier>{da8ea154-595b-4ae2-af64-6121b592ab4a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\System">
-      <UniqueIdentifier>{40dc7269-1c28-4b3b-be5b-c473c4c2b856}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Scene">
-      <UniqueIdentifier>{acdc3b39-0b57-4580-9ec8-5bb7c88345ac}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Func">
-      <UniqueIdentifier>{4816ee73-1aeb-4edf-8832-21c4d4d0bdc4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Object">
-      <UniqueIdentifier>{ee2d6724-fd80-4d6e-a3ed-1191b011ac67}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Renderer">
-      <UniqueIdentifier>{b361fc06-d78a-4d65-b7fc-a07ceefcd545}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Imgui">
-      <UniqueIdentifier>{2ed2b8ee-afed-4b83-aab4-1cd726bdbf67}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Func">
-      <UniqueIdentifier>{6a20faf7-6339-483d-8c5a-72fe73c7198f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Renderer">
-      <UniqueIdentifier>{4a0bf3cd-e072-4d39-8808-f4d1d8d7c245}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Scene">
-      <UniqueIdentifier>{486abebc-3d9a-47ff-b5f2-9233adcd0610}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\System">
-      <UniqueIdentifier>{6510c93a-7914-4a51-bee9-2ce78b6b4de1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Texture_UI">
-      <UniqueIdentifier>{29782251-94a9-4028-8ab6-67795e438f97}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Object">
-      <UniqueIdentifier>{189e2781-410d-4edc-8a86-470c2edf0ef5}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="リソース ファイル\PS">
-      <UniqueIdentifier>{3c06b553-e95e-41c0-ac72-b13f8a671ef7}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="リソース ファイル\VS">
-      <UniqueIdentifier>{7b0915c2-e672-4565-95a2-b22959aacc1a}</UniqueIdentifier>
-    </Filter>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="imgui.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="imgui_demo.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="imgui_draw.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="imgui_impl_dx11.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="imgui_impl_win32.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="imgui_tables.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="imgui_widgets.cpp">
-      <Filter>ソース ファイル\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="CBullet.cpp">
-      <Filter>ソース ファイル\Object\Weapon</Filter>
-    </ClCompile>
-    <ClCompile Include="CEnemy.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="EnemyTarget.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="SurvivorProgression.cpp">
-      <Filter>ソース ファイル\Level</Filter>
-    </ClCompile>
-    <ClCompile Include="SurvivorCombat.cpp">
-      <Filter>ソース ファイル\Player</Filter>
-    </ClCompile>
-    <ClCompile Include="SurvivorUI.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="CFlyingEnemy.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="CMissile.cpp">
-      <Filter>ソース ファイル\Object\Weapon</Filter>
-    </ClCompile>
     <ClCompile Include="CPlayer.cpp">
-      <Filter>ソース ファイル\Player</Filter>
+      <Filter>ゲームプレイ\プレイヤー</Filter>
     </ClCompile>
-    <ClCompile Include="GolfBall.cpp">
-      <Filter>ソース ファイル\Object</Filter>
+    <ClInclude Include="CPlayer.h">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </ClInclude>
+    <ClCompile Include="PlayerRobotModel.cpp">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
     </ClCompile>
-    <ClCompile Include="Ground.cpp">
-      <Filter>ソース ファイル\Object\Environment</Filter>
+    <ClInclude Include="PlayerRobotModel.h">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </ClInclude>
+    <None Include="shader\playerRobotVS.hlsl">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </None>
+    <ClCompile Include="RobotAnimationRig.cpp">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
     </ClCompile>
-    <ClCompile Include="Object.cpp">
-      <Filter>ソース ファイル\Object</Filter>
+    <ClInclude Include="RobotAnimationRig.h">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </ClInclude>
+    <ClCompile Include="RobotSpiderIK.cpp">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
     </ClCompile>
-    <ClCompile Include="Pole.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="TestSphere.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="TestCube.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="TestModel.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="TestPlane.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="Texture.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="Texture2D.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="CPlayerUI.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="billboard.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="Camera.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="CTimer.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="Game.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="GameSettings.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="GameRules.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="Application.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="Stage1Scene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="ResultScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="TitleScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="TitleFigureShadows.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="TitleRobotFigure.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="TitleEnemyFigures.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="CMiniMap.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="CParticle.cpp">
-      <Filter>ソース ファイル\Object\Effect</Filter>
-    </ClCompile>
-    <ClCompile Include="CEmitter.cpp">
-      <Filter>ソース ファイル\Object\Effect</Filter>
-    </ClCompile>
-    <ClCompile Include="input.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="main.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="Bezier.cpp">
-      <Filter>ソース ファイル\Func</Filter>
-    </ClCompile>
-    <ClCompile Include="Scene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="stb_image.cpp">
-      <Filter>ソース ファイル\Texture_UI</Filter>
-    </ClCompile>
-    <ClCompile Include="utility.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="StaticMesh.cpp">
-      <Filter>ソース ファイル\Renderer</Filter>
-    </ClCompile>
-    <ClCompile Include="Shader.cpp">
-      <Filter>ソース ファイル\Renderer</Filter>
-    </ClCompile>
-    <ClCompile Include="Renderer.cpp">
-      <Filter>ソース ファイル\Renderer</Filter>
-    </ClCompile>
-    <ClCompile Include="Arrow.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="AssimpPerse.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-    <ClCompile Include="Collision.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="sound.cpp">
-      <Filter>ソース ファイル\System</Filter>
-    </ClCompile>
-    <ClCompile Include="CEnemySpawn.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="CPresentBox.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="ExplosionManager.cpp">
-      <Filter>ソース ファイル\Object\Effect</Filter>
-    </ClCompile>
-    <ClCompile Include="EyeTurretModel.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-    <ClCompile Include="CAutoturret.cpp">
-      <Filter>ソース ファイル\Object\Weapon</Filter>
-    </ClCompile>
-    <ClCompile Include="COrbitalOrb.cpp">
-      <Filter>ソース ファイル\Object\Weapon</Filter>
+    <ClInclude Include="RobotSpiderIK.h">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </ClInclude>
+    <ClCompile Include="SurvivorCombat.cpp">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="imstb_truetype.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="imgui.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="imgui_impl_dx11.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="imgui_impl_win32.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="imgui_internal.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="imstb_rectpack.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="imstb_textedit.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
+    <ClCompile Include="Bezier.cpp">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClCompile>
     <ClInclude Include="Bezier.h">
-      <Filter>ヘッダー ファイル\Func</Filter>
-    </ClInclude>
-    <ClInclude Include="Renderer.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="StaticMesh.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="Shader.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="ResultScene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="Scene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleScene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="DisplayPlinthMesh.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleFigureShadows.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleRobotFigure.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleEnemyFigures.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleEnemyCamera.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleEnemyGallery.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleEnemyGuide.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="Stage1Scene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="Application.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="GameTime.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="Game.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="GameSettings.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="GameRules.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="main.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="input.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="Collision.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="utility.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="Arrow.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="billboard.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
-    </ClInclude>
-    <ClInclude Include="Camera.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="CBullet.h">
-      <Filter>ヘッダー ファイル\Object\Weapon</Filter>
+      <Filter>ゲームプレイ\武器</Filter>
     </ClInclude>
     <ClInclude Include="BulletHoming.h">
-      <Filter>ヘッダー ファイル\Object\Weapon</Filter>
+      <Filter>ゲームプレイ\武器</Filter>
     </ClInclude>
+    <ClCompile Include="CAutoturret.cpp">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClCompile>
+    <ClInclude Include="CAutoturret.h">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClInclude>
+    <ClCompile Include="CBullet.cpp">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClCompile>
+    <ClInclude Include="CBullet.h">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClInclude>
+    <ClCompile Include="CMissile.cpp">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClCompile>
+    <ClInclude Include="CMissile.h">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClInclude>
+    <ClCompile Include="COrbitalOrb.cpp">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClCompile>
+    <ClInclude Include="COrbitalOrb.h">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClInclude>
+    <ClCompile Include="EyeTurretModel.cpp">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClCompile>
+    <ClInclude Include="EyeTurretModel.h">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\eyeTurretPS.hlsl">
+      <Filter>ゲームプレイ\武器</Filter>
+    </FxCompile>
+    <ClInclude Include="EyeTurretShape.h">
+      <Filter>ゲームプレイ\武器</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\eyeTurretVS.hlsl">
+      <Filter>ゲームプレイ\武器</Filter>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="CEnemy.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
     <ClInclude Include="CEnemy.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
+    <ClCompile Include="CEnemySpawn.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
+    <ClInclude Include="CEnemySpawn.h">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClInclude>
+    <ClCompile Include="CFlyingEnemy.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
     <ClInclude Include="CFlyingEnemy.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
-    <ClInclude Include="EnemyTarget.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+    <ClInclude Include="EnemyCrowd.h">
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
     <ClInclude Include="EnemyHitReaction.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
-    <ClInclude Include="SurvivorProgression.h">
-      <Filter>ヘッダー ファイル\Level</Filter>
+    <ClInclude Include="EnemyRarity.h">
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
-    <ClInclude Include="CMiniMap.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
+    <ClInclude Include="EnemySpawnRules.h">
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
-    <ClInclude Include="CMissile.h">
-      <Filter>ヘッダー ファイル\Object\Weapon</Filter>
-    </ClInclude>
-    <ClInclude Include="CParticle.h">
-      <Filter>ヘッダー ファイル\Object\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="ShotParticleMesh.h">
-      <Filter>ヘッダー ファイル\Object\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="CEmitter.h">
-      <Filter>ヘッダー ファイル\Object\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="CPlayer.h">
-      <Filter>ヘッダー ファイル\Player</Filter>
-    </ClInclude>
-    <ClInclude Include="CPlayerUI.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
-    </ClInclude>
-    <ClInclude Include="CTimer.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
-    </ClInclude>
-    <ClInclude Include="GolfBall.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="Ground.h">
-      <Filter>ヘッダー ファイル\Object\Environment</Filter>
-    </ClInclude>
-    <ClInclude Include="GroundProjection.h">
-      <Filter>ヘッダー ファイル\Object\Environment</Filter>
-    </ClInclude>
-    <ClInclude Include="imconfig.h">
-      <Filter>ヘッダー ファイル\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="Object.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="Pole.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="TestModel.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="TestPlane.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="TestSphere.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="Texture2D.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\Texture.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
-    </ClInclude>
-    <ClInclude Include="TestCube.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\ソースファイルなど\ソースファイルなど\MeshRenderer.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\ソースファイルなど\ソースファイルなど\Mesh.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\ソースファイルなど\ソースファイルなど\Material.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="IndexBuffer.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="PoolManager.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\stb_image.h">
-      <Filter>ヘッダー ファイル\Texture_UI</Filter>
-    </ClInclude>
-    <ClInclude Include="VertexBuffer.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="AssimpPerse.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="sound.h">
-      <Filter>ヘッダー ファイル\System</Filter>
-    </ClInclude>
-    <ClInclude Include="CEnemySpawn.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
-    </ClInclude>
-    <ClInclude Include="CPresentBox.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="ExplosionManager.h">
-      <Filter>ヘッダー ファイル\Object\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="EyeTurretModel.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="EyeTurretShape.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="CAutoturret.h">
-      <Filter>ヘッダー ファイル\Object\Weapon</Filter>
-    </ClInclude>
-    <ClInclude Include="COrbitalOrb.h">
-      <Filter>ヘッダー ファイル\Object\Weapon</Filter>
-    </ClInclude>
-    <ClInclude Include="CGhostEnemy.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
-    </ClInclude>
-    <ClInclude Include="GhostModel.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="GhostSupportAura.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="GhostSupportRules.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <FxCompile Include="shader\common.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\eyeTurretVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\gridVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\litTextureVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\unlitTextureVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\eyeTurretPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\gridPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\litTexturePS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\UI_RingPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\unlitTexturePS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </FxCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="SkyEnvironment.cpp">
-      <Filter>ソース ファイル\Object\Environment</Filter>
+    <ClCompile Include="EnemyTarget.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
     </ClCompile>
-    <ClCompile Include="StageSunShadows.cpp">
-      <Filter>ソース ファイル\Object\Environment</Filter>
+    <ClInclude Include="EnemyTarget.h">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClInclude>
+    <ClCompile Include="EnemyTint.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
     </ClCompile>
-    <ClInclude Include="SkyEnvironment.h">
-      <Filter>ヘッダー ファイル\Object\Environment</Filter>
+    <ClInclude Include="EnemyTint.h">
+      <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
-    <ClInclude Include="StageSunShadows.h">
-      <Filter>ヘッダー ファイル\Object\Environment</Filter>
-    </ClInclude>
-    <ClInclude Include="SkyCycle.h">
-      <Filter>ヘッダー ファイル\Object\Environment</Filter>
-    </ClInclude>
+    <None Include="shader\enemyTintPS.hlsl">
+      <Filter>ゲームプレイ\敵</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BoarAnimationRig.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-    <ClCompile Include="BoarModel.cpp">
-      <Filter>ソース ファイル\Model</Filter>
-    </ClCompile>
-    <ClCompile Include="CBoarEnemy.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
     </ClCompile>
     <ClInclude Include="BoarAnimationRig.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="BoarModel.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
     </ClInclude>
     <ClInclude Include="BoarCharge.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
     </ClInclude>
+    <ClCompile Include="BoarModel.cpp">
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
+    </ClCompile>
+    <ClInclude Include="BoarModel.h">
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
+    </ClInclude>
+    <None Include="shader\boarVS.hlsl">
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
+    </None>
+    <ClCompile Include="CBoarEnemy.cpp">
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
+    </ClCompile>
     <ClInclude Include="CBoarEnemy.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
     </ClInclude>
+    <None Include="shader\chargeTelegraphPS.hlsl">
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
+    </None>
+    <None Include="shader\chargeTelegraphVS.hlsl">
+      <Filter>ゲームプレイ\敵\イノシシ</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="ソース ファイル\Enemy">
-      <UniqueIdentifier>{e9cb37bc-1678-4874-920b-0362017288c3}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Level">
-      <UniqueIdentifier>{a26a9b48-c34f-45be-b637-ea6930cd12b6}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Model">
-      <UniqueIdentifier>{329fef5f-410e-4371-92c0-d292e0be9308}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Object\Effect">
-      <UniqueIdentifier>{ab4b9f7c-4538-4953-864a-a8bd32799b71}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Object\Environment">
-      <UniqueIdentifier>{4a017789-b8c6-4561-ac31-f44060814833}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Object\Weapon">
-      <UniqueIdentifier>{fc9ac78b-27db-43fb-9a57-052998ce0e38}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Player">
-      <UniqueIdentifier>{91d5e801-5721-47ce-8f03-7a1a8c1fdbbc}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Enemy">
-      <UniqueIdentifier>{dc7edfae-32b9-4faf-aafc-901a488c6a04}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Level">
-      <UniqueIdentifier>{dc035710-e389-47a3-af63-b99208ee7bfc}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Model">
-      <UniqueIdentifier>{d9d3738b-b688-467e-9025-ce026b353324}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Object\Effect">
-      <UniqueIdentifier>{920f9db6-23d9-48e5-94d6-88e49d2009e0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Object\Environment">
-      <UniqueIdentifier>{dc0e660c-0331-4286-85dd-cb66364dc9da}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Object\Weapon">
-      <UniqueIdentifier>{619340d6-d693-4c0c-87ab-16bb54badd0e}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Player">
-      <UniqueIdentifier>{7cfb3961-26ee-44ff-b09e-9a6a53d99199}</UniqueIdentifier>
-    </Filter>
+    <ClCompile Include="CGhostEnemy.cpp">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </ClCompile>
+    <ClInclude Include="CGhostEnemy.h">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </ClInclude>
+    <ClCompile Include="GhostModel.cpp">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </ClCompile>
+    <ClInclude Include="GhostModel.h">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </ClInclude>
+    <None Include="shader\ghostSpiritPS.hlsl">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </None>
+    <ClInclude Include="GhostSupportAura.h">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </ClInclude>
+    <ClInclude Include="GhostSupportRules.h">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CMushroomEnemy.cpp">
-      <Filter>ソース ファイル\Enemy</Filter>
-    </ClCompile>
-    <ClCompile Include="MushroomModel.cpp">
-      <Filter>ソース ファイル\Model</Filter>
+      <Filter>ゲームプレイ\敵\マッシュルーム</Filter>
     </ClCompile>
     <ClInclude Include="CMushroomEnemy.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵\マッシュルーム</Filter>
     </ClInclude>
     <ClInclude Include="MushroomFuse.h">
-      <Filter>ヘッダー ファイル\Enemy</Filter>
+      <Filter>ゲームプレイ\敵\マッシュルーム</Filter>
     </ClInclude>
+    <ClCompile Include="MushroomModel.cpp">
+      <Filter>ゲームプレイ\敵\マッシュルーム</Filter>
+    </ClCompile>
     <ClInclude Include="MushroomModel.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
+      <Filter>ゲームプレイ\敵\マッシュルーム</Filter>
     </ClInclude>
+    <None Include="shader\mushroomWarningPS.hlsl">
+      <Filter>ゲームプレイ\敵\マッシュルーム</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="LowHealthGlitch.cpp">
-      <Filter>ソース ファイル\Renderer</Filter>
-    </ClCompile>
-    <ClInclude Include="LowHealthGlitch.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-    <ClInclude Include="LowHealthGlitchStrength.h">
-      <Filter>ヘッダー ファイル\Renderer</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="CSpanner.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClInclude Include="CSpanner.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
     <ClCompile Include="CExperienceOrbManager.cpp">
-      <Filter>ソース ファイル\Object</Filter>
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClCompile>
     <ClInclude Include="CExperienceOrbManager.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClInclude>
-    <ClCompile Include="ExperienceOrbRenderer.cpp">
-      <Filter>ソース ファイル\Object</Filter>
+    <ClCompile Include="CPresentBox.cpp">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClCompile>
-    <ClInclude Include="ExperienceOrbRenderer.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
+    <ClInclude Include="CPresentBox.h">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
+    </ClInclude>
+    <ClCompile Include="CSpanner.cpp">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
+    </ClCompile>
+    <ClInclude Include="CSpanner.h">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClInclude>
     <ClInclude Include="ExperienceOrb.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClInclude>
     <ClInclude Include="ExperienceOrbDrop.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClInclude>
     <None Include="shader\experienceOrbPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </None>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="RobotSpiderIK.cpp">
-      <Filter>ソース ファイル\Model</Filter>
+    <ClCompile Include="ExperienceOrbRenderer.cpp">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClCompile>
-    <ClInclude Include="RobotSpiderIK.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
+    <ClInclude Include="ExperienceOrbRenderer.h">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
+    </ClInclude>
+    <ClCompile Include="SurvivorProgression.cpp">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
+    </ClCompile>
+    <ClInclude Include="SurvivorProgression.h">
+      <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="shader\boarVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
+    <ClCompile Include="CEmitter.cpp">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClCompile>
+    <ClInclude Include="CEmitter.h">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClInclude>
+    <ClCompile Include="CParticle.cpp">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClCompile>
+    <ClInclude Include="CParticle.h">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClInclude>
+    <ClCompile Include="ExplosionManager.cpp">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClCompile>
+    <ClInclude Include="ExplosionManager.h">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClInclude>
+    <None Include="shader\particlePS.hlsl">
+      <Filter>ゲームプレイ\エフェクト</Filter>
     </None>
-    <None Include="shader\chargeTelegraphVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\groundSkyVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\skyVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\debugCollisionVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\chargeTelegraphPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\bossAttackMarkPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\bossRushParticlePS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\groundSkyPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\forestSceneryPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\forestGroundPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\forestFoliageVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\forestGrassVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\forestGrassPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\meadowWind.hlsli">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\meadowViewDistance.hlsli">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\skyFog.hlsli">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\sunShadow.hlsli">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\mushroomWarningPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\skyPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\debugCollisionPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\titleDioramaVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\titleMuzzleGlowVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\titleDioramaPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\titleEnemyPortraitPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\titleBackdropPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\titleMuzzleGlowPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\titleGroundPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\dioramaShadow.hlsli">
-      <Filter>リソース ファイル</Filter>
-    </None>
-    <None Include="shader\resultPlinthPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\titleRobotFigurePS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\ghostSpiritPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
-    </None>
-    <None Include="shader\playerRobotVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
+    <ClCompile Include="RobotDebris.cpp">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClCompile>
+    <ClInclude Include="RobotDebris.h">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClInclude>
+    <ClInclude Include="ShotParticleMesh.h">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="AimCursor.h">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClInclude>
+    <ClCompile Include="CMiniMap.cpp">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClCompile>
+    <ClInclude Include="CMiniMap.h">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClInclude>
+    <ClCompile Include="CPlayerUI.cpp">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClCompile>
+    <ClInclude Include="CPlayerUI.h">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClInclude>
+    <ClCompile Include="CTimer.cpp">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClCompile>
+    <ClInclude Include="CTimer.h">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClInclude>
+    <ClCompile Include="LowHealthGlitch.cpp">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClCompile>
+    <ClInclude Include="LowHealthGlitch.h">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClInclude>
     <None Include="shader\lowHealthGlitch.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
+      <Filter>ゲームプレイ\HUD</Filter>
     </None>
+    <ClInclude Include="LowHealthGlitchStrength.h">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClInclude>
+    <ClCompile Include="SurvivorUI.cpp">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </ClCompile>
+    <FxCompile Include="shader\UI_RingPS.hlsl">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CStagePrimitive.cpp">
-      <Filter>ソース ファイル\Object</Filter>
-    </ClCompile>
-    <ClCompile Include="StagePrimitiveDebug.cpp">
-      <Filter>ソース ファイル\System</Filter>
+      <Filter>ステージ</Filter>
     </ClCompile>
     <ClInclude Include="CStagePrimitive.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
+      <Filter>ステージ</Filter>
     </ClInclude>
     <ClInclude Include="PrimitiveMesh.h">
-      <Filter>ヘッダー ファイル\Model</Filter>
+      <Filter>ステージ</Filter>
+    </ClInclude>
+    <ClCompile Include="Stage1Scene.cpp">
+      <Filter>ステージ</Filter>
+    </ClCompile>
+    <ClInclude Include="Stage1Scene.h">
+      <Filter>ステージ</Filter>
     </ClInclude>
     <None Include="shader\stagePrimitiveCommon.hlsli">
-      <Filter>リソース ファイル</Filter>
+      <Filter>ステージ</Filter>
+    </None>
+    <ClCompile Include="StagePrimitiveDebug.cpp">
+      <Filter>ステージ</Filter>
+    </ClCompile>
+    <None Include="shader\stagePrimitivePS.hlsl">
+      <Filter>ステージ</Filter>
     </None>
     <None Include="shader\stagePrimitiveVS.hlsl">
-      <Filter>リソース ファイル\VS</Filter>
-    </None>
-    <None Include="shader\stagePrimitivePS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
+      <Filter>ステージ</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="EnemyTint.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="CForestStage.cpp">
+      <Filter>ステージ\森林</Filter>
     </ClCompile>
-    <ClInclude Include="EnemyTint.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="CForestStage.h">
+      <Filter>ステージ\森林</Filter>
     </ClInclude>
-    <ClInclude Include="EnemyRarity.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="EnemySpawnRules.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="EnemyCrowd.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <None Include="shader\enemyTintPS.hlsl">
-      <Filter>リソース ファイル\PS</Filter>
+    <None Include="shader\forestFoliageVS.hlsl">
+      <Filter>ステージ\森林</Filter>
     </None>
+    <ClCompile Include="ForestGrass.cpp">
+      <Filter>ステージ\森林</Filter>
+    </ClCompile>
+    <ClInclude Include="ForestGrass.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
+    <None Include="shader\forestGrassPS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\forestGrassVS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\forestGroundPS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <ClInclude Include="ForestLayout.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
+    <ClInclude Include="ForestMeadow.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
+    <ClCompile Include="ForestModel.cpp">
+      <Filter>ステージ\森林</Filter>
+    </ClCompile>
+    <ClInclude Include="ForestModel.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
+    <ClInclude Include="ForestProgress.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
+    <None Include="shader\forestSceneryPS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <ClInclude Include="ForestTerrain.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
+    <None Include="shader\meadowViewDistance.hlsli">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\meadowWind.hlsli">
+      <Filter>ステージ\森林</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Ground.cpp">
+      <Filter>ステージ\地形と空</Filter>
+    </ClCompile>
+    <ClInclude Include="Ground.h">
+      <Filter>ステージ\地形と空</Filter>
+    </ClInclude>
+    <ClInclude Include="GroundProjection.h">
+      <Filter>ステージ\地形と空</Filter>
+    </ClInclude>
+    <None Include="shader\groundSkyPS.hlsl">
+      <Filter>ステージ\地形と空</Filter>
+    </None>
+    <None Include="shader\groundSkyVS.hlsl">
+      <Filter>ステージ\地形と空</Filter>
+    </None>
+    <ClInclude Include="SkyCycle.h">
+      <Filter>ステージ\地形と空</Filter>
+    </ClInclude>
+    <ClCompile Include="SkyEnvironment.cpp">
+      <Filter>ステージ\地形と空</Filter>
+    </ClCompile>
+    <ClInclude Include="SkyEnvironment.h">
+      <Filter>ステージ\地形と空</Filter>
+    </ClInclude>
+    <None Include="shader\skyFog.hlsli">
+      <Filter>ステージ\地形と空</Filter>
+    </None>
+    <None Include="shader\skyPS.hlsl">
+      <Filter>ステージ\地形と空</Filter>
+    </None>
+    <None Include="shader\skyVS.hlsl">
+      <Filter>ステージ\地形と空</Filter>
+    </None>
+    <ClCompile Include="StageSunShadows.cpp">
+      <Filter>ステージ\地形と空</Filter>
+    </ClCompile>
+    <ClInclude Include="StageSunShadows.h">
+      <Filter>ステージ\地形と空</Filter>
+    </ClInclude>
+    <None Include="shader\sunShadow.hlsli">
+      <Filter>ステージ\地形と空</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shader\titleBackdropPS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <None Include="shader\titleDioramaPS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <None Include="shader\titleDioramaVS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <ClInclude Include="TitleEnemyCamera.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+    <ClCompile Include="TitleEnemyFigures.cpp">
+      <Filter>画面\タイトル</Filter>
+    </ClCompile>
+    <ClInclude Include="TitleEnemyFigures.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+    <ClInclude Include="TitleEnemyGallery.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+    <ClInclude Include="TitleEnemyGuide.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+    <None Include="shader\titleEnemyPortraitPS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <ClCompile Include="TitleFigureShadows.cpp">
+      <Filter>画面\タイトル</Filter>
+    </ClCompile>
+    <ClInclude Include="TitleFigureShadows.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+    <None Include="shader\titleGroundPS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <None Include="shader\titleMuzzleGlowPS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <None Include="shader\titleMuzzleGlowVS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <ClCompile Include="TitleRobotFigure.cpp">
+      <Filter>画面\タイトル</Filter>
+    </ClCompile>
+    <ClInclude Include="TitleRobotFigure.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+    <None Include="shader\titleRobotFigurePS.hlsl">
+      <Filter>画面\タイトル</Filter>
+    </None>
+    <ClCompile Include="TitleScene.cpp">
+      <Filter>画面\タイトル</Filter>
+    </ClCompile>
+    <ClInclude Include="TitleScene.h">
+      <Filter>画面\タイトル</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shader\resultPlinthPS.hlsl">
+      <Filter>画面\リザルト</Filter>
+    </None>
+    <ClCompile Include="ResultScene.cpp">
+      <Filter>画面\リザルト</Filter>
+    </ClCompile>
+    <ClInclude Include="ResultScene.h">
+      <Filter>画面\リザルト</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shader\dioramaShadow.hlsli">
+      <Filter>画面\ジオラマ共通</Filter>
+    </None>
+    <ClInclude Include="DisplayPlinthMesh.h">
+      <Filter>画面\ジオラマ共通</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Application.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="Application.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="Game.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="Game.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="GameRules.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="GameRules.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="GameSettings.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="GameSettings.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClInclude Include="GameTime.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="input.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="input.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="main.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="main.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="Object.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="Object.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClInclude Include="PoolManager.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="Scene.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="Scene.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+    <ClCompile Include="utility.cpp">
+      <Filter>エンジン</Filter>
+    </ClCompile>
+    <ClInclude Include="utility.h">
+      <Filter>エンジン</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="billboard.cpp">
+      <Filter>エンジン\描画</Filter>
+    </ClCompile>
+    <ClInclude Include="billboard.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <ClCompile Include="Camera.cpp">
+      <Filter>エンジン\描画</Filter>
+    </ClCompile>
+    <ClInclude Include="Camera.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\common.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\gridPS.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\gridVS.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <ClInclude Include="IndexBuffer.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\litTexturePS.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\litTextureVS.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <ClCompile Include="Renderer.cpp">
+      <Filter>エンジン\描画</Filter>
+    </ClCompile>
+    <ClInclude Include="Renderer.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <ClCompile Include="Shader.cpp">
+      <Filter>エンジン\描画</Filter>
+    </ClCompile>
+    <ClInclude Include="Shader.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <ClCompile Include="Texture.cpp">
+      <Filter>エンジン\描画</Filter>
+    </ClCompile>
+    <ClInclude Include="Texture.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <ClCompile Include="Texture2D.cpp">
+      <Filter>エンジン\描画</Filter>
+    </ClCompile>
+    <ClInclude Include="Texture2D.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\unlitTexturePS.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\unlitTextureVS.hlsl">
+      <Filter>エンジン\描画</Filter>
+    </FxCompile>
+    <ClInclude Include="VertexBuffer.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AssimpPerse.cpp">
+      <Filter>エンジン\モデル</Filter>
+    </ClCompile>
+    <ClInclude Include="AssimpPerse.h">
+      <Filter>エンジン\モデル</Filter>
+    </ClInclude>
+    <ClInclude Include="FbxImportSettings.h">
+      <Filter>エンジン\モデル</Filter>
+    </ClInclude>
+    <ClInclude Include="Material.h">
+      <Filter>エンジン\モデル</Filter>
+    </ClInclude>
+    <ClInclude Include="Mesh.h">
+      <Filter>エンジン\モデル</Filter>
+    </ClInclude>
+    <ClInclude Include="MeshRenderer.h">
+      <Filter>エンジン\モデル</Filter>
+    </ClInclude>
+    <ClCompile Include="StaticMesh.cpp">
+      <Filter>エンジン\モデル</Filter>
+    </ClCompile>
+    <ClInclude Include="StaticMesh.h">
+      <Filter>エンジン\モデル</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Collision.cpp">
+      <Filter>エンジン\衝突判定</Filter>
+    </ClCompile>
+    <ClInclude Include="Collision.h">
+      <Filter>エンジン\衝突判定</Filter>
+    </ClInclude>
+    <ClCompile Include="CollisionDebugDraw.cpp">
+      <Filter>エンジン\衝突判定</Filter>
+    </ClCompile>
+    <ClInclude Include="CollisionDebugDraw.h">
+      <Filter>エンジン\衝突判定</Filter>
+    </ClInclude>
+    <None Include="shader\debugCollisionPS.hlsl">
+      <Filter>エンジン\衝突判定</Filter>
+    </None>
+    <None Include="shader\debugCollisionVS.hlsl">
+      <Filter>エンジン\衝突判定</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="assets\audio\defeat.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\experience.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\impact.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\menu.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\shot.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+    <ClCompile Include="sound.cpp">
+      <Filter>サウンド</Filter>
+    </ClCompile>
+    <ClInclude Include="sound.h">
+      <Filter>サウンド</Filter>
+    </ClInclude>
+    <CopyFileToFolders Include="assets\audio\start_click.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\audio\start_shot.mp3">
+      <Filter>サウンド</Filter>
+    </CopyFileToFolders>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="imconfig.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClCompile Include="imgui.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClInclude Include="imgui.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClCompile Include="imgui_demo.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui_draw.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui_impl_dx11.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClInclude Include="imgui_impl_dx11.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClCompile Include="imgui_impl_win32.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClInclude Include="imgui_impl_win32.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClInclude Include="imgui_internal.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClCompile Include="imgui_tables.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="imgui_widgets.cpp">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClCompile>
+    <ClInclude Include="imstb_rectpack.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClInclude Include="imstb_textedit.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+    <ClInclude Include="imstb_truetype.h">
+      <Filter>外部ライブラリ\ImGui</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="stb_image.cpp">
+      <Filter>外部ライブラリ\stb_image</Filter>
+    </ClCompile>
+    <ClInclude Include="stb_image.h">
+      <Filter>外部ライブラリ\stb_image</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Arrow.cpp">
+      <Filter>サンプル\ゴルフ</Filter>
+    </ClCompile>
+    <ClInclude Include="Arrow.h">
+      <Filter>サンプル\ゴルフ</Filter>
+    </ClInclude>
+    <ClCompile Include="GolfBall.cpp">
+      <Filter>サンプル\ゴルフ</Filter>
+    </ClCompile>
+    <ClInclude Include="GolfBall.h">
+      <Filter>サンプル\ゴルフ</Filter>
+    </ClInclude>
+    <ClCompile Include="Pole.cpp">
+      <Filter>サンプル\ゴルフ</Filter>
+    </ClCompile>
+    <ClInclude Include="Pole.h">
+      <Filter>サンプル\ゴルフ</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="TestCube.cpp">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClCompile>
+    <ClInclude Include="TestCube.h">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClInclude>
+    <ClCompile Include="TestModel.cpp">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClCompile>
+    <ClInclude Include="TestModel.h">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClInclude>
+    <ClCompile Include="TestPlane.cpp">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClCompile>
+    <ClInclude Include="TestPlane.h">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClInclude>
+    <ClCompile Include="TestSphere.cpp">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClCompile>
+    <ClInclude Include="TestSphere.h">
+      <Filter>サンプル\モデルと図形</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

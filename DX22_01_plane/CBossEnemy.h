@@ -12,6 +12,7 @@
 #include <memory>
 
 class CPlayer;
+class GroundProjection;
 
 class CBossEnemy : public EnemyTarget {
 public:
@@ -57,6 +58,11 @@ public:
     }
 
 private:
+    // 予告・描画と当たり判定が共有する攻撃範囲（ワールド単位）。
+    static constexpr float SporeRadius = 55.0f;
+    static constexpr float SporeHeight = 35.0f;
+    static constexpr float SpiritRadius = 7.0f;
+
     struct SpiritShot {
         /// 霊弾の寿命（秒）。予告する最大射程の算出にも使う。
         static constexpr float Lifetime = 4.0f;
@@ -117,11 +123,16 @@ private:
     /// 攻撃エフェクトのGPU資源が使用できるか。
     bool m_effectsReady = false;
     void EnterPhase(CPlayer* player);
+    void PrepareAttack(CPlayer* player);
     void AimSpiritVolley();
-    void EmitRushWake(float previousProgress);
+    void EmitRushWake(float fromDistanceFraction, float toDistanceFraction);
     bool SpiritOutsideArena(const DirectX::SimpleMath::Vector3& position) const;
     void UpdateMovement(CPlayer* player, float seconds, float previousProgress);
     void UpdateShots(CPlayer* player, float seconds);
     void UpdateModel(float seconds);
+    void InitAttackEffects();
+    void ReleaseAttackEffects();
+    void AppendSporeMotes(const GroundProjection& ground, const DirectX::SimpleMath::Matrix& cameraWorld,
+                          float elapsed);
     DirectX::SimpleMath::Vector3 Constrain(const DirectX::SimpleMath::Vector3& position, float radius) const;
 };
