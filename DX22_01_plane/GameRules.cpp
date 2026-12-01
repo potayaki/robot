@@ -1,5 +1,6 @@
 ﻿#include "GameRules.h"
 #include "imgui.h"
+#include "GameMenuButton.h"
 #include "SurvivorProgression.h"
 #include "TitleEnemyGallery.h"
 #include <algorithm>
@@ -232,12 +233,9 @@ std::optional<TitleEnemyKind> GameRules::Draw() {
             ImGui::SameLine();
         }
         const bool active = m_page == i;
-        ImGui::PushStyleColor(ImGuiCol_Button,
-                              active ? ImVec4(0.42f, 0.30f, 0.16f, 1) : ImVec4(0.14f, 0.18f, 0.22f, 1));
-        if (ImGui::Button(Text(Pages[i].tab), {tabWidth, ImGui::GetFrameHeight() * 1.2f})) {
+        if (GameMenuButton::Draw(Text(Pages[i].tab), {tabWidth, ImGui::GetFrameHeight() * 1.2f}, active)) {
             m_page = i;
         }
-        ImGui::PopStyleColor();
     }
     ImGui::Spacing();
     const auto& page = Pages[m_page];

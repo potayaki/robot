@@ -32,6 +32,11 @@ public:
 
     void SetGPU();
 
+    /// 読み込んだ画像の縦横比（幅 / 高さ）。未読込なら0。
+    float GetAspectRatio() const {
+        return m_srv ? static_cast<float>(m_width) / m_height : 0.0f;
+    }
+
     // 空の切替時に2枚の画像を同時に参照するための読み取り専用ビュー。
     ID3D11ShaderResourceView* GetShaderResourceView() const {
         return m_srv.Get();

@@ -131,6 +131,14 @@ void Game::Update(double elapsedSeconds) {
     m_instance->CaptureGameOver(player);
     const bool paused = player && !m_instance->m_gameOver && player->IsGameplayPaused();
 
+    // メニューでは矢印と決定キーで選べる。戦闘中のSpaceは自機のジャンプに使う。
+    ImGuiIO& io = ImGui::GetIO();
+    if (!player || paused) {
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    } else {
+        io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+    }
+
     // スロー再生はフレームを間引かず、ゲーム内で進む秒数を小さくする。
     // 一時停止中も毎フレーム計測し、再開時に停止時間を加算しない。
     GameTime::BeginFrame(elapsedSeconds, 1.0f / slowMoLevel, paused);
@@ -198,7 +206,6 @@ void Game::Update(double elapsedSeconds) {
 
     RECT rect;
     GetClientRect(Application::GetWindow(), &rect);
-    ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2((float)(rect.right - rect.left), (float)(rect.bottom - rect.top));
 
     // ImGuiフレーム開始

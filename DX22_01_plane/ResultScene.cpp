@@ -2,6 +2,7 @@
 #include "ResultScene.h"
 #include "DisplayPlinthMesh.h"
 #include "Game.h"
+#include "GameMenuButton.h"
 #include "GameSettings.h"
 #include "LowHealthGlitchStrength.h"
 #include "MeshRenderer.h"
@@ -221,7 +222,6 @@ void ResultScene::DrawUI() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {10 * scale, 6 * scale});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8 * scale, 7 * scale});
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3 * scale);
     constexpr auto flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse |
                            ImGuiWindowFlags_NoBackground;
@@ -248,23 +248,14 @@ void ResultScene::DrawUI() {
     ImGui::Separator();
     ImGui::Spacing();
 
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.83f, 0.82f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.83f, 0.92f, 0.90f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.56f, 0.72f, 0.71f, 1));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.05f, 0.11f, 0.12f, 1));
-    if (ImGui::Button(Text(u8"もう一度遊ぶ"), {-1, 42 * scale})) {
+    if (GameMenuButton::Draw(Text(u8"もう一度遊ぶ"), {-1, 42 * scale}, true)) {
         GameSettings::PlayMenuSound();
         Game::GetInstance()->ChangeScene(STAGE1);
     }
-    ImGui::PopStyleColor(4);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.18f, 0.20f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.19f, 0.28f, 0.30f, 1));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.15f, 0.23f, 0.25f, 1));
-    if (ImGui::Button(Text(u8"タイトル"), {-1, 36 * scale})) {
+    if (GameMenuButton::Draw(Text(u8"タイトル"), {-1, 36 * scale})) {
         GameSettings::PlayMenuSound();
         Game::GetInstance()->ChangeScene(TITLE);
     }
-    ImGui::PopStyleColor(3);
     ImGui::End();
-    ImGui::PopStyleVar(4);
+    ImGui::PopStyleVar(3);
 }

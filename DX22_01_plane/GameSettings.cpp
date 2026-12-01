@@ -1,6 +1,7 @@
 ﻿/// @brief タイトル設定の保存、表示オプション、ゲームの効果音。
 #include "GameSettings.h"
 #include "Application.h"
+#include "GameMenuButton.h"
 #include "Renderer.h"
 #include "imgui.h"
 #include <ShlObj.h>
@@ -445,7 +446,7 @@ void GameSettings::DrawControls() {
         PlayMenuSound();
     }
     ImGui::BeginDisabled(!audio.voices[GameAudio::Menu]);
-    if (ImGui::Button(Text(u8"音を確認"))) {
+    if (GameMenuButton::Draw(Text(u8"音を確認"))) {
         PlayMenuSound();
     }
     ImGui::EndDisabled();

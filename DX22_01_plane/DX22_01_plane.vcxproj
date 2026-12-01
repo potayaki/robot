@@ -211,6 +211,7 @@
     <ClCompile Include="CTimer.cpp" />
     <ClCompile Include="ExplosionManager.cpp" />
     <ClCompile Include="Game.cpp" />
+    <ClCompile Include="GameMenuButton.cpp" />
     <ClCompile Include="GameRules.cpp" />
     <ClCompile Include="GameSettings.cpp" />
     <ClCompile Include="GolfBall.cpp" />
@@ -313,6 +314,7 @@
     <ClInclude Include="CTimer.h" />
     <ClInclude Include="ExplosionManager.h" />
     <ClInclude Include="Game.h" />
+    <ClInclude Include="GameMenuButton.h" />
     <ClInclude Include="GameRules.h" />
     <ClInclude Include="GameSettings.h" />
     <ClInclude Include="GameTime.h" />

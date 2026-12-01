@@ -2,6 +2,7 @@
 #include "TitleScene.h"
 #include "Application.h"
 #include "Game.h"
+#include "GameMenuButton.h"
 #include "GameRules.h"
 #include "GameSettings.h"
 #include "GameTime.h"
@@ -264,7 +265,7 @@ struct TitleScene::Diorama {
     Asset assets[AssetCount];
     std::vector<Prop> props;
     Shader surface, groundShader, backdropShader, shadowShader;
-    Texture white, gravel;
+    Texture white, gravel, titleLogo;
     TitleEnemyFigures enemies;
     TitleEnemyCamera enemyCamera;
     TitleEnemyKind selected = TitleEnemyKind::Count;
@@ -314,6 +315,7 @@ struct TitleScene::Diorama {
     Diorama() {
         white.Load("assets/texture/white.png");
         gravel.Load("assets/model/cylinder/gravel.jpg");
+        titleLogo.Load("assets/texture/spider-build-logo.png");
         surface.Create("shader/titleDioramaVS.hlsl", "shader/titleDioramaPS.hlsl");
         groundShader.Create("shader/titleDioramaVS.hlsl", "shader/titleGroundPS.hlsl");
         backdropShader.Create("shader/unlitTextureVS.hlsl", "shader/titleBackdropPS.hlsl");
@@ -607,20 +609,29 @@ void TitleScene::DrawUI() {
         const float row = (std::min)(40 * scale, (std::max)(1.0f, layout.panelSize.y - 3 * gap) / 4.3f);
         const float startHeight = row * 1.3f;
         const float menuHeight = startHeight + 3 * (row + gap);
-        ImGui::SetCursorPosY((std::max)(0.0f, (layout.panelSize.y - menuHeight) * 0.5f));
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.83f, 0.82f, 1));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.83f, 0.92f, 0.90f, 1));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.56f, 0.72f, 0.71f, 1));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.05f, 0.11f, 0.12f, 1));
-        if (ImGui::Button(Text(u8"ゲーム開始"), {-1, startHeight})) {
+        const float freeHeight = (std::max)(0.0f, layout.panelSize.y - menuHeight);
+        float menuTop = freeHeight * 0.5f;
+        // ボタンの高さを先に確保し、残った領域にロゴを元の縦横比で収める。
+        const float logoGap = 2 * gap;
+        const float aspect = m_diorama->titleLogo.GetAspectRatio();
+        if (aspect > 0 && freeHeight > logoGap) {
+            const float height = (std::min)(layout.panelSize.x / aspect, freeHeight - logoGap);
+            const float width = height * aspect;
+            const float top = (freeHeight - height - logoGap) * 0.5f;
+            ImGui::SetCursorPos({(layout.panelSize.x - width) * 0.5f, top});
+            ImGui::Image(reinterpret_cast<ImTextureID>(m_diorama->titleLogo.GetShaderResourceView()),
+                         {width, height});
+            menuTop = top + height + logoGap;
+        }
+        ImGui::SetCursorPos({0, menuTop});
+        if (GameMenuButton::Draw(Text(u8"ゲーム開始"), {-1, startHeight}, true)) {
             m_diorama->m_startElapsed = 0.0f;
             m_diorama->m_dragging = false;
             GameSettings::PlayStartSound();
         }
-        ImGui::PopStyleColor(4);
 
         const auto pageButton = [&](const char8_t* label, Diorama::MenuPage page) {
-            if (ImGui::Button(Text(label), {-1, row})) {
+            if (GameMenuButton::Draw(Text(label), {-1, row})) {
                 m_diorama->m_page = page;
                 GameSettings::PlayMenuSound();
                 ImGui::OpenPopup("##TitlePanel");
@@ -628,7 +639,7 @@ void TitleScene::DrawUI() {
         };
         pageButton(u8"設定", Diorama::MenuPage::Settings);
         pageButton(u8"ゲームルール", Diorama::MenuPage::Rules);
-        if (ImGui::Button(Text(u8"ゲーム終了"), {-1, row})) {
+        if (GameMenuButton::Draw(Text(u8"ゲーム終了"), {-1, row})) {
             GameSettings::PlayMenuSound();
             PostMessageW(Application::GetWindow(), WM_CLOSE, 0, 0);
         }
@@ -669,7 +680,7 @@ void TitleScene::DrawMenuPanel() {
     ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.47f, 1), "%s", Text(settings ? u8"設定" : u8"ゲームルール"));
     ImGui::SameLine((std::max)(ImGui::GetCursorPosX(), right - backWidth));
     const bool back =
-        ImGui::Button(Text(u8"戻る"), {backWidth, 0}) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+        GameMenuButton::Draw(Text(u8"戻る"), {backWidth, 0}) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     if (back) {
         GameSettings::PlayMenuSound();
         ImGui::CloseCurrentPopup();
@@ -691,7 +702,7 @@ void TitleScene::DrawMenuPanel() {
 namespace {
     // ボタンの全体をクリックできるようにし、矢印はフォントに依存せず描く。
     bool EnemyArrow(const char* id, ImGuiDir direction, const ImVec2& size) {
-        const bool pressed = ImGui::Button(id, size);
+        const bool pressed = GameMenuButton::Draw(id, size);
         const auto start = ImGui::GetItemRectMin();
         const float cx = start.x + size.x * 0.5f;
         const float cy = start.y + size.y * 0.5f;
@@ -744,8 +755,8 @@ void TitleScene::DrawEnemyInspector() {
     const ImVec2 arrowSize(arrowWidth, buttonHeight);
     const bool previous = EnemyArrow("##PreviousEnemy", ImGuiDir_Left, arrowSize);
     ImGui::SameLine();
-    const bool back =
-        ImGui::Button(Text(u8"一覧に戻る"), {(std::max)(1.0f, width - 2 * (arrowWidth + gap)), buttonHeight});
+    const bool back = GameMenuButton::Draw(Text(u8"一覧に戻る"),
+                                            {(std::max)(1.0f, width - 2 * (arrowWidth + gap)), buttonHeight});
     ImGui::SameLine();
     const bool next = EnemyArrow("##NextEnemy", ImGuiDir_Right, arrowSize);
     if (back || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {

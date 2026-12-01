@@ -4,6 +4,7 @@
 #include "CPlayer.h"
 #include "CBossBattle.h"
 #include "Game.h"
+#include "GameMenuButton.h"
 #include "imgui.h"
 #include <algorithm>
 #ifdef _DEBUG
@@ -437,7 +438,7 @@ void CPlayer::DrawSurvivorUI() {
 
     // 報酬を選んでいる途中に別のモーダル画面を重ねないよう、一時的にボタンを無効にする。
     ImGui::BeginDisabled(IsChoosingUpgrade());
-    if (ImGui::Button(Text(u8"Tab：効果の詳細を見る"), ImVec2(-1, 30))) {
+    if (GameMenuButton::Draw(Text(u8"Tab：効果の詳細を見る"), {-1, 30})) {
         m_showLoadout = true;
     }
     ImGui::EndDisabled();
@@ -502,7 +503,7 @@ void CPlayer::DrawSurvivorUI() {
 
         // BeginChild/EndChild、BeginPopupModal/EndPopupは必ず対応させる。
         ImGui::EndChild();
-        if (ImGui::Button(Text(u8"閉じてゲームに戻る"), ImVec2(-1, 32))) {
+        if (GameMenuButton::Draw(Text(u8"閉じてゲームに戻る"), {-1, 32})) {
             m_showLoadout = false;
             ImGui::CloseCurrentPopup();
         }
@@ -560,7 +561,7 @@ void CPlayer::DrawSurvivorUI() {
                 snprintf(label, sizeof(label), "%d. %s  Lv.%d", static_cast<int>(i) + 1,
                          Text(definition.name), m_progression.Rank(choices[i]) + 1);
             }
-            if (ImGui::Button(label, ImVec2(-1, 42))) {
+            if (GameMenuButton::Draw(label, {-1, 42})) {
                 selected = static_cast<int>(i);
             }
             ImGui::TextWrapped("%s", Text(definition.description));

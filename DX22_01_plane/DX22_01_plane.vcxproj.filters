@@ -680,6 +680,12 @@
     <ClInclude Include="Game.h">
       <Filter>エンジン</Filter>
     </ClInclude>
+    <ClCompile Include="GameMenuButton.cpp">
+      <Filter>画面</Filter>
+    </ClCompile>
+    <ClInclude Include="GameMenuButton.h">
+      <Filter>画面</Filter>
+    </ClInclude>
     <ClCompile Include="GameRules.cpp">
       <Filter>エンジン</Filter>
     </ClCompile>
