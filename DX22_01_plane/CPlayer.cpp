@@ -27,6 +27,7 @@ using namespace DirectX::SimpleMath;
 namespace {
 
     PlayerId NextPlayerId() {
+        // static の連番は機体を作り直しても続く。再挑戦した機体には前のプレイと異なる番号が付く。
         static std::uint64_t nextId = 1;
         return PlayerId{nextId++};
     }

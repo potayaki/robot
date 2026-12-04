@@ -14,6 +14,7 @@ struct PlayerId {
 };
 
 /// 敵が狙いを決めた時点のプレイヤーの情報。
+/// 敵はこの値を使って追跡と命中判定を行う。プレイヤー本体へのポインタを持ち続ける必要はない。
 struct PlayerTarget {
     /// ダメージを届ける宛先。
     PlayerId id;
@@ -25,6 +26,7 @@ struct PlayerTarget {
     bool alive;
 };
 
+/// 敵からの「この相手にこの量の攻撃が当たった」という要求。実際に減るHPは TakeDamage で決まる。
 struct DamageRequested {
     /// 命中したプレイヤー個体。
     PlayerId targetId;
@@ -32,6 +34,7 @@ struct DamageRequested {
     int amount;
 };
 
+/// 敵が撃破を確定したときの記録。演出と報酬はここにある値を使うので、元の敵を探し直さずに済む。
 struct EnemyDefeated {
     /// 報酬を落とすワールド座標。
     DirectX::SimpleMath::Vector3 position;

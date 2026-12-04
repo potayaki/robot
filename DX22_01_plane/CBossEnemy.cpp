@@ -153,6 +153,7 @@ void CBossEnemy::EnterPhase(const PlayerTarget& player) {
 
 void CBossEnemy::PrepareAttack(const PlayerTarget& player) {
     m_attackHit = false;
+    // 予告を出す時点の位置で狙いを定める。プレイヤーは予告を見てから攻撃の進路を外れられる。
     m_attackStart = m_position;
     m_chargeDirection = HorizontalDirection(m_position, player.position);
     m_rotation.y = std::atan2(m_chargeDirection.x, m_chargeDirection.z);
@@ -243,6 +244,7 @@ void CBossEnemy::Update() {
         return;
     }
     // フェーズ境界をまたぐ時間を次の動作へ渡し、FPSで予告や突進時間が変わらないようにする。
+    // 直前の区間で接触や霊弾が致命傷になれば、このフレームに時間が残っていても次の区間へ進まない。
     while (remaining > 0.000001f && CombatEvents::IsPlayerAlive(player->id)) {
         const float previousProgress = m_attack.Progress();
         const float step = m_attack.Consume(remaining);
@@ -369,6 +371,7 @@ void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float
             Vector3 horizontal = target.center - center;
             horizontal.y = 0;
             const float reach = SporeRadius + target.radius;
+            // 胞子の円に重なっていても、ジャンプで足元が胞子の高さを越えれば回避できる。
             if (horizontal.LengthSquared() <= reach * reach &&
                 target.center.y - target.radius <= targetGround + SporeHeight) {
                 CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(SporeDamage)});

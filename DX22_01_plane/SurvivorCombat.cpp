@@ -170,6 +170,7 @@ void CPlayer::TakeDamage(int damage) {
     if (m_hp <= 0 || damage <= 0 || m_damageCooldown > 0 || IsGameplayPaused()) {
         return;
     }
+    // 例：攻撃力5・装甲2なら3ダメージ。装甲が攻撃力を上回っても、有効な命中なら最低1ダメージを受ける。
     const int actualDamage = (std::max)(1, damage - m_progression.Rank(UpgradeId::Armor));
     m_hp = (std::max)(0, m_hp - actualDamage);
 

@@ -66,6 +66,7 @@ void CEnemy::Update() {
     const float radius = GetCollisionSphere().radius;
     const Ground* ground = Ground::Current();
     if (const auto player = CombatEvents::FindPlayerTarget()) {
+        // 仲間を避けたり壁に止められたりするので、実際に移動できた位置で体当たりを判定する。
         ChasePlayer(player->sphere, radius, deltaSeconds);
         TryContactAttack(*player, radius, ground);
     }
@@ -105,6 +106,7 @@ void CEnemy::ChasePlayer(const Collision::Sphere& target, float radius, float de
 
 void CEnemy::TryContactAttack(const PlayerTarget& player, float radius, const Ground* ground) {
     const auto& target = player.sphere;
+    // 真上から見た二つの判定球は円になる。中心間の水平距離が半径の合計より短ければ円が重なる。
     auto separation = target.center - m_position;
     separation.y = 0;
     const float hitRange = radius + target.radius;
@@ -117,6 +119,7 @@ void CEnemy::TryContactAttack(const PlayerTarget& player, float radius, const Gr
     // 体当たりは体の中心の高さまで届く。斜面でもプレイヤーの足元の地表を基準にする。
     const float floor = ground ? ground->HeightAt(target.center.x, target.center.z) : m_position.y - radius;
     if (target.center.y - target.radius <= floor + radius) {
+        // 相手のIDと攻撃力を渡す。装甲と無敵時間を考慮してHPの減少量を決めるのは、プレイヤー側のTakeDamage。
         CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(m_damage)});
         m_attackTimer += m_contactInterval;
     }

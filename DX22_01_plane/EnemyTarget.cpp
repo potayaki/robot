@@ -48,7 +48,9 @@ void EnemyTarget::Defeat(int orbDropWeight, int presentChance) {
     if (IsDead()) {
         return;
     }
+    // Destroy は死亡フラグを立てる。敵本体を一覧から取り除くのは更新後の Game::FlushObjects。
     Destroy();
+    // 位置・当たり判定・報酬をコピーして渡すので、受け手は撃破時点の値だけで演出やドロップを決められる。
     CombatEvents::NotifyEnemyDefeated({
         .position = m_position,
         .sphere = GetCollisionSphere(),

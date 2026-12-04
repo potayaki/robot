@@ -8,6 +8,7 @@
 namespace {
     CPlayer* FindPlayerById(PlayerId id) {
         CPlayer* player = Game::GetInstance()->FindPlayer();
+        // 再挑戦後も「現在のプレイヤー」は見つかる。狙った機体にだけ届けるため、個体IDまで照合する。
         if (player && player->GetPlayerId() == id) {
             return player;
         }
@@ -25,12 +26,14 @@ std::optional<PlayerTarget> CombatEvents::FindPlayerTarget() {
 }
 
 bool CombatEvents::IsPlayerAlive(PlayerId id) {
+    // ボスが続けて攻撃するとき、最初の一撃でHPが尽きることがある。ここでは現在のHPを読み直す。
     const CPlayer* player = FindPlayerById(id);
     return player && player->GetHp() > 0;
 }
 
 void CombatEvents::RequestDamage(const DamageRequested& request) {
     if (CPlayer* player = FindPlayerById(request.targetId)) {
+        // この呼び出し中に被弾処理が終わるため、同じフレームの次の攻撃には、ここで始まった無敵時間が効く。
         player->TakeDamage(request.amount);
     }
 }

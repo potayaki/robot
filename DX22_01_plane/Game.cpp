@@ -432,6 +432,7 @@ void Game::Update(double elapsedSeconds) {
 }
 
 CPlayer* Game::FindPlayer() const {
+    // 生成直後の機体は追加待ちリストにいる。FlushObjects が m_objects へ移した時点から敵が狙える。
     for (const auto& object : m_objects) {
         if (auto* player = dynamic_cast<CPlayer*>(object.get()); player && !player->IsDead()) {
             return player;

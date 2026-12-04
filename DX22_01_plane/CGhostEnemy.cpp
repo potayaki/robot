@@ -111,12 +111,14 @@ void CGhostEnemy::Update() {
         }
     }
     std::erase_if(m_shots, [](const SpiritShot& shot) { return shot.remaining <= 0; });
+    // 支援に切り替わっても、すでに撃った霊弾は飛び続ける。この分岐で止めるのは次の発射だけ。
     if (!GetSupportTargets().empty()) {
         m_shotCooldown = m_shotInterval;
         return;
     }
     GameTime::CountDown(m_shotCooldown, dt);
     Vector3 aim = playerSphere.center - m_position;
+    // 上の霊弾でプレイヤーのHPが0になる場合がある。次弾を作る直前に同じIDの生存状態を読み直す。
     if (m_shotCooldown <= 0 && aim.LengthSquared() <= m_shotRange * m_shotRange &&
         CombatEvents::IsPlayerAlive(player->id)) {
         if (aim.LengthSquared() < 0.0001f) {
