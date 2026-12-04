@@ -81,8 +81,9 @@ public:
     /// 着弾前の草に着火し、地表に届いた爆発で土を掘る。
     void OnMissileImpact(const DirectX::SimpleMath::Vector3& center, float radius);
 
-    void OnBossDefeated(BossKind kind, ForestLayout::Area area) {
-        m_gate.OnBossDefeated(kind, area);
+    /// その戦闘の部屋とボスから門を進め、最終戦の初回クリアをボス戦管理に知らせる。
+    bool OnBossDefeated(BossKind kind, ForestLayout::Area area) {
+        return m_gate.OnBossDefeated(kind, area);
     }
 
     bool IsGateUnlocked(size_t index = 0) const {

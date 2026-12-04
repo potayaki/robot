@@ -18,20 +18,23 @@ class ForestGateProgress {
 public:
     static constexpr float OpeningSeconds = 2.4f;
 
-    void OnBossDefeated(BossKind kind, ForestLayout::Area area = ForestLayout::Area::Entrance) {
+    /// 門と最奥の進行を更新し、今回の撃破で初めて全エリアを制圧したときだけ true を返す。
+    bool OnBossDefeated(BossKind kind, ForestLayout::Area area = ForestLayout::Area::Entrance) {
         const size_t index = static_cast<size_t>(area);
         if (index > static_cast<size_t>(OpenGateCount()) || IsAreaCleared(area) || kind != NextBoss(area)) {
-            return;
+            return false;
         }
         if (area == ForestLayout::Area::Keep) {
             if (kind == BossKind::Mushroom) {
                 m_keepMushroomDefeated = true;
             } else {
                 m_complete = true;
+                return true;
             }
         } else {
             m_unlocked[index] = true;
         }
+        return false;
     }
 
     void Update(float seconds) {

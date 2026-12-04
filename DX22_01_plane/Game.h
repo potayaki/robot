@@ -22,7 +22,8 @@
 enum SceneName {
     TITLE,
     STAGE1,
-    RESULT
+    RESULT,
+    GAME_CLEAR
 };
 
 class CPlayer;

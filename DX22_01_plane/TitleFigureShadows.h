@@ -6,7 +6,8 @@
 // 固定照明から台座上のフィギュアを描き、足元と空中の敵の投影影を作る。
 class TitleFigureShadows {
 public:
-    bool Init();
+    /// 台座の表示倍率に合わせ、照明から見た影の範囲も同じ比率で広げる。
+    bool Init(float displayScale = 1.0f);
     void Capture(const std::function<void()>& drawCasters);
     void BindGround() const;
     void UnbindGround() const;

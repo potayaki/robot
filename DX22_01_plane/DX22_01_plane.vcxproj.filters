@@ -664,6 +664,12 @@
     <ClCompile Include="ResultScene.cpp">
       <Filter>画面\リザルト</Filter>
     </ClCompile>
+    <ClCompile Include="GameClearScene.cpp">
+      <Filter>画面\リザルト</Filter>
+    </ClCompile>
+    <ClInclude Include="GameClearScene.h">
+      <Filter>画面\リザルト</Filter>
+    </ClInclude>
     <ClInclude Include="ResultScene.h">
       <Filter>画面\リザルト</Filter>
     </ClInclude>

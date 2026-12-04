@@ -3,6 +3,7 @@
 
 #include "Application.h" //GetWindow()を使うために必要
 #include "Game.h"
+#include "GameClearScene.h"
 #include "GameRules.h"
 #include "Renderer.h"
 #include "input.h"
@@ -179,9 +180,15 @@ void Game::Update(double elapsedSeconds) {
                 a->Update();
             }
             // 更新途中でレベルアップした場合も、それ以降の敵から被弾させない。
-            if (player && (player->GetHp() <= 0 || player->IsGameplayPaused())) {
+            if (m_instance->m_sceneChangePending ||
+                (player && (player->GetHp() <= 0 || player->IsGameplayPaused()))) {
                 break;
             }
+        }
+
+        // 最後のボスの撃破が確定したら戦闘をここで終え、次フレームの先頭でクリア画面へ移る。
+        if (m_instance->m_sceneChangePending) {
+            break;
         }
 
         for (auto& a : m_instance->m_uis) {
@@ -474,12 +481,11 @@ void Game::FlushObjects() {
 // 描画
 void Game::Draw() {
     // 描画前処理
-    const bool showingResult = dynamic_cast<ResultScene*>(m_instance->m_scene) != nullptr;
-    Renderer::DrawStart(showingResult ? DirectX::SimpleMath::Color(0.043f, 0.071f, 0.082f, 1.0f)
-                                      : DirectX::SimpleMath::Color(0, 0, 0, 0));
+    const auto background = m_instance->m_scene->GetBackgroundColor();
+    Renderer::DrawStart(background.value_or(DirectX::SimpleMath::Color(0, 0, 0, 0)));
 
     // 空を最背面に描いてから、その時間帯の光で地形・敵・プレイヤーを描く。
-    if (!showingResult) {
+    if (!background) {
         m_instance->m_sky.Draw(&m_instance->m_camera);
     }
 
@@ -736,6 +742,9 @@ void Game::ApplySceneChange() {
             m_scene = new ResultScene(m_result, std::move(wreckage), m_lowHealthGlitch, glitchTime);
             break;
         }
+        case GAME_CLEAR:
+            m_scene = new GameClearScene;
+            break;
     }
 }
 

@@ -6,10 +6,11 @@ namespace {
     constexpr UINT ShadowSize = 1024;
 }
 
-bool TitleFigureShadows::Init() {
+bool TitleFigureShadows::Init(float displayScale) {
     auto device = Renderer::GetDevice();
-    m_view = DirectX::XMMatrixLookAtLH(Vector3(-15, 25, -17.5f), Vector3::Zero, Vector3::Up);
-    m_projection = DirectX::XMMatrixOrthographicLH(27.0f, 27.0f, 1.0f, 60.0f);
+    m_view = DirectX::XMMatrixLookAtLH(Vector3(-15, 25, -17.5f) * displayScale, Vector3::Zero, Vector3::Up);
+    m_projection = DirectX::XMMatrixOrthographicLH(27.0f * displayScale, 27.0f * displayScale, displayScale,
+                                                   60.0f * displayScale);
     const Matrix transform = (m_view * m_projection).Transpose();
     D3D11_BUFFER_DESC buffer{};
     buffer.ByteWidth = sizeof(transform);

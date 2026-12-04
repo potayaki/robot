@@ -358,7 +358,13 @@ void PlayerRobotModel::Draw(Camera* cam) {
     }
 
     cam->SetCamera();
-    DrawTexturedGeometry(CurrentPose());
+    DrawCurrentPose();
+}
+
+void PlayerRobotModel::DrawCurrentPose() {
+    if (m_ready) {
+        DrawTexturedGeometry(CurrentPose());
+    }
 }
 
 void PlayerRobotModel::DrawWreckage() {

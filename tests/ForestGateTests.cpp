@@ -45,6 +45,12 @@ namespace {
 
     void CheckSequentialProgress() {
         ForestGateProgress progress;
+        int clearRequests = 0;
+        const auto defeat = [&](BossKind kind, Area area) {
+            if (progress.OnBossDefeated(kind, area)) {
+                ++clearRequests;
+            }
+        };
         constexpr std::array bosses{BossKind::Slime, BossKind::Fly, BossKind::Boar};
         for (int gate = 0; gate < ForestLayout::GateCount; ++gate) {
             const auto area = static_cast<Area>(gate);
@@ -54,21 +60,21 @@ namespace {
             assert(!progress.IsAreaCleared(area));
 
             // 同じボスでも別の部屋からの通知では門を開かない。
-            progress.OnBossDefeated(bosses[gate], nextArea);
-            progress.OnBossDefeated(BossKind::Ghost, area);
-            progress.OnBossDefeated(progress.NextBoss(nextArea), nextArea);
+            defeat(bosses[gate], nextArea);
+            defeat(BossKind::Ghost, area);
+            defeat(progress.NextBoss(nextArea), nextArea);
             assert(!progress.IsUnlocked(gate) && !progress.IsAreaCleared(area));
             assert(!progress.IsAreaCleared(nextArea));
 
-            progress.OnBossDefeated(bosses[gate], area);
+            defeat(bosses[gate], area);
             assert(progress.IsUnlocked(gate) && progress.IsAreaCleared(area));
             assert(!progress.IsOpen(gate) && progress.OpenGateCount() == gate);
             progress.Update(ForestGateProgress::OpeningSeconds * 0.5f);
-            progress.OnBossDefeated(bosses[gate], area);
+            defeat(bosses[gate], area);
             progress.Update(0.0f);
             assert(std::abs(progress.OpenAmount(gate) - 0.5f) < 0.001f);
             // 解錠後も、門が開き切るまでは次の部屋の撃破を受け付けない。
-            progress.OnBossDefeated(progress.NextBoss(nextArea), nextArea);
+            defeat(progress.NextBoss(nextArea), nextArea);
             assert(!progress.IsAreaCleared(nextArea));
             assert(progress.NextBoss(Area::Keep) == BossKind::Mushroom);
             progress.Update(ForestGateProgress::OpeningSeconds * 0.5f);
@@ -76,19 +82,24 @@ namespace {
         }
 
         assert(!progress.IsComplete() && !progress.IsAreaCleared(Area::Keep));
-        progress.OnBossDefeated(BossKind::Ghost, Area::Keep);
-        progress.OnBossDefeated(BossKind::Mushroom, Area::Courtyard);
+        defeat(BossKind::Ghost, Area::Keep);
+        defeat(BossKind::Mushroom, Area::Courtyard);
         assert(progress.NextBoss(Area::Keep) == BossKind::Mushroom);
-        progress.OnBossDefeated(BossKind::Mushroom, Area::Keep);
+        defeat(BossKind::Mushroom, Area::Keep);
         assert(progress.NextBoss(Area::Keep) == BossKind::Ghost && !progress.IsComplete());
-        progress.OnBossDefeated(BossKind::Mushroom, Area::Keep);
-        progress.OnBossDefeated(BossKind::Ghost, Area::Camp);
+        defeat(BossKind::Mushroom, Area::Keep);
+        defeat(BossKind::Ghost, Area::Camp);
         assert(!progress.IsComplete());
-        progress.OnBossDefeated(BossKind::Ghost, Area::Keep);
+        assert(clearRequests == 0);
+        defeat(BossKind::Ghost, Area::Keep);
         assert(progress.IsComplete() && progress.IsAreaCleared(Area::Keep));
-        progress.OnBossDefeated(BossKind::Mushroom, Area::Keep);
+        assert(clearRequests == 1);
+        // クリア後に同じ撃破通知が重なっても、画面遷移は一度だけ。
+        defeat(BossKind::Ghost, Area::Keep);
+        defeat(BossKind::Mushroom, Area::Keep);
         progress.Update(100);
         assert(progress.IsComplete() && progress.OpenGateCount() == ForestLayout::GateCount);
+        assert(clearRequests == 1);
         const ForestGateProgress restarted;
         assert(!restarted.IsComplete() && restarted.OpenGateCount() == 0);
     }

@@ -105,6 +105,8 @@ public:
 #endif
     /// 現在の状態を画面へ描画する。
     void Draw(Camera* cam) override;
+    /// 勝利画面など、呼び出し側が設定したビュー・射影行列で現在の骨格を描く。
+    void DrawCurrentPose();
     /// 呼び出し側で設定した太陽のビュー・射影行列を使って深度を描く。
     void DrawSunShadow();
     /// 使用した資源を解放して終了する。

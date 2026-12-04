@@ -231,6 +231,7 @@
     <ClCompile Include="Pole.cpp" />
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ResultScene.cpp" />
+    <ClCompile Include="GameClearScene.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="Shader.cpp" />
     <ClCompile Include="sound.cpp" />
@@ -340,6 +341,7 @@
     <ClInclude Include="PoolManager.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ResultScene.h" />
+    <ClInclude Include="GameClearScene.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="Shader.h" />
     <ClInclude Include="sound.h" />

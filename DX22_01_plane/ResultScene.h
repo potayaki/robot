@@ -37,6 +37,11 @@ public:
     ResultScene(const RunResult& result, std::unique_ptr<PlayerRobotModel> wreckage, LowHealthGlitch& glitch,
                 float glitchStartTime);
     ~ResultScene() override;
+
+    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override {
+        return DirectX::SimpleMath::Color(0.043f, 0.071f, 0.082f, 1.0f);
+    }
+
     void Update() override;
     void Draw(Camera* cam) override;
     void DrawUI() override;

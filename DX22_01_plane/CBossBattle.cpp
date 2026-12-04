@@ -245,11 +245,14 @@ void CBossBattle::OnBossDefeated(BossKind kind) {
     m_victoryNotice = 4.0f;
     m_roster.RecordDefeat(kind);
     for (auto forest : Game::GetInstance()->GetObjects<CForestStage>()) {
-        forest->OnBossDefeated(kind, m_battleArea);
-        m_stageBossKind = forest->NextBoss(m_battleArea);
-        if (forest->IsComplete()) {
+        const bool clearedStage = forest->OnBossDefeated(kind, m_battleArea);
+        if (clearedStage) {
             RemoveNormalEnemies();
+            // 撃破を伝えた攻撃とボスはまだ更新中なので、シーンの切り替えは次のフレームに予約する。
+            Game::GetInstance()->ChangeScene(GAME_CLEAR);
+            return;
         }
+        m_stageBossKind = forest->NextBoss(m_battleArea);
     }
     if (m_stageBossKind) {
         m_roster.SelectNext(*m_stageBossKind);
@@ -314,7 +317,6 @@ void CBossBattle::DrawUI() {
         }
     } else if (forest && forest->IsComplete()) {
         ImGui::TextColored(ImVec4(0.5f, 1, 0.7f, 1), "%s", Text(u8"砦を攻略した！ 全エリア制圧"));
-        ImGui::TextWrapped("%s", Text(u8"森から砦の最奥まで、自由に探索できます"));
     } else if (m_victoryNotice > 0) {
         ImGui::TextColored(ImVec4(0.5f, 1, 0.7f, 1), "%s", Text(u8"ボス撃破！ バリア解除"));
     } else if (forest && forest->IsAreaCleared(m_currentArea)) {
