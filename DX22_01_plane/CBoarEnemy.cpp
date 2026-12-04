@@ -3,7 +3,7 @@
 
 #include "CBoarEnemy.h"
 #include "Game.h"
-#include "CPlayer.h"
+#include "CombatEvents.h"
 #include "Ground.h"
 #include "GroundProjection.h"
 #include "CBossBattle.h"
@@ -95,14 +95,13 @@ void CBoarEnemy::Update() {
         return;
     }
     const float dt = GameTime::DeltaSeconds();
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (players.empty() || players[0]->GetHp() <= 0) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (!player || !player->alive) {
         m_model->Update(BoarMotion::Idle, dt);
         return;
     }
-    auto player = players[0];
     const Vector3 previousPosition = m_position;
-    auto movement = m_charge.Update(dt, m_position, player->GetPosition(), m_chargeStartRange);
+    auto movement = m_charge.Update(dt, m_position, player->position, m_chargeStartRange);
     for (auto forest : Game::GetInstance()->GetObjects<CForestStage>()) {
         m_position = forest->ConstrainMovement(previousPosition, m_position, m_collisionRadius);
         if (movement.charged) {
@@ -123,11 +122,11 @@ void CBoarEnemy::Update() {
         movement.start.y = standingHeight(movement.start);
         movement.end.y = standingHeight(movement.end);
         // 高速移動では移動後の点だけを調べるとすり抜けるため、通った区間全体で判定する。
-        const auto target = player->GetCollisionSphere();
+        const auto& target = player->sphere;
         const float radius = m_collisionRadius + target.radius;
         const Collision::Segment segment{movement.start, movement.end};
         if (Collision::DistanceSquaredPointToSegment(target.center, segment) <= radius * radius) {
-            player->TakeDamage(SupportedOutgoingDamage(m_chargeDamage));
+            CombatEvents::RequestDamage({player->id, SupportedOutgoingDamage(m_chargeDamage)});
             m_charge.MarkHit(); // 同じ突進で何フレームも連続ダメージを与えない。
         }
     }
@@ -199,17 +198,16 @@ void CBoarEnemy::DrawDebugUI() {
     if (!ImGui::CollapsingHeader(text(u8"Boarの確認"))) {
         return;
     }
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (players.empty()) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (!player) {
         return;
     }
-    const auto player = players[0];
     bool bossActive = false;
     for (auto battle : Game::GetInstance()->GetObjects<CBossBattle>()) {
         bossActive |= battle->IsBattleActive();
     }
 
-    ImGui::BeginDisabled(bossActive || player->GetHp() <= 0);
+    ImGui::BeginDisabled(bossActive || !player->alive);
     if (ImGui::Button(text(u8"Boarを正面に出す"))) {
         auto camera = Game::GetInstance()->GetCamera();
         camera->SetCamera();
@@ -221,7 +219,7 @@ void CBoarEnemy::DrawDebugUI() {
         }
         forward.Normalize();
         auto boar = Game::GetInstance()->AddObject<CBoarEnemy>();
-        Vector3 position = player->GetPosition() + forward * 150.0f;
+        Vector3 position = player->position + forward * 150.0f;
         const Ground* ground = Ground::Current();
         position.y = (ground ? ground->HeightAt(position.x, position.z) : ForestLayout::GroundY) +
                      boar->m_collisionRadius;
@@ -232,7 +230,7 @@ void CBoarEnemy::DrawDebugUI() {
     CBoarEnemy* nearest = nullptr;
     float nearestDistance = 1e20f;
     for (auto boar : Game::GetInstance()->GetObjects<CBoarEnemy>()) {
-        const float distance = (boar->GetPosition() - player->GetPosition()).LengthSquared();
+        const float distance = (boar->GetPosition() - player->position).LengthSquared();
         if (!boar->IsDead() && distance < nearestDistance) {
             nearest = boar;
             nearestDistance = distance;

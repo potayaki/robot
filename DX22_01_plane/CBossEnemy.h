@@ -11,7 +11,7 @@
 #include <array>
 #include <memory>
 
-class CPlayer;
+struct PlayerTarget;
 class GroundProjection;
 
 class CBossEnemy : public EnemyTarget {
@@ -124,13 +124,13 @@ private:
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_effectRasterizer;
     /// 攻撃エフェクトのGPU資源が使用できるか。
     bool m_effectsReady = false;
-    void EnterPhase(CPlayer* player);
-    void PrepareAttack(CPlayer* player);
+    void EnterPhase(const PlayerTarget& player);
+    void PrepareAttack(const PlayerTarget& player);
     void AimSpiritVolley();
     void EmitRushWake(float fromDistanceFraction, float toDistanceFraction);
     bool SpiritOutsideArena(const DirectX::SimpleMath::Vector3& position) const;
-    void UpdateMovement(CPlayer* player, float seconds, float previousProgress);
-    void UpdateShots(CPlayer* player, float seconds);
+    void UpdateMovement(const PlayerTarget& player, float seconds, float previousProgress);
+    void UpdateShots(const PlayerTarget& player, float seconds);
     void UpdateModel(float seconds);
     void InitAttackEffects();
     void ReleaseAttackEffects();

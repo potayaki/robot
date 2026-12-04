@@ -68,6 +68,16 @@ Tabキー、または右側の「効果の詳細を見る」で説明画面を�
 
 Debug版の「Game Debug」にある「Get / upgrade companion」と「Skill Debug」の自動砲台ボタンは、通常の取得・強化処理を通す。どちらから取得しても相棒は1体だけ。「Skill Debug」では相棒の数と実際の攻撃待ち時間を確認できる。
 
+## 戦闘コードの読み方
+
+スライムの体当たりは、次の3か所で追える。
+
+1. スライムが相手に近づき、距離と高さから体当たりが届くかを判定する。届いたら、相手の個体IDと攻撃力を渡す。[CEnemy.cpp](DX22_01_plane/CEnemy.cpp)
+2. `RequestDamage` が現在のプレイヤーと個体IDを照合し、その場で `TakeDamage` を呼ぶ。再挑戦するとプレイヤーのIDが変わるので、前の機体への攻撃は新しい機体に届かない。[CombatEvents.cpp](DX22_01_plane/CombatEvents.cpp)
+3. プレイヤーが無敵時間と装甲を確認し、HPを更新する。2体が同時に攻撃したときも、2発目の判定には1発目で始まった無敵時間が反映される。[SurvivorCombat.cpp](DX22_01_plane/SurvivorCombat.cpp)
+
+敵が倒れた場合は、`EnemyTarget::Defeat` が撃破を一度だけ確定する。通知先の `PlayDefeatEffects` は音・スロー・粒子を、`GrantDefeatRewards` は撃破数・経験値オーブ・アイテムを担当する。[撃破の確定](DX22_01_plane/EnemyTarget.cpp)・[演出と報酬](DX22_01_plane/EnemyDefeated.cpp)
+
 ## 敵の構成
 
 通常スライム、小型のダッシュ型、大型の高耐久型、飛行ドローン、突進するBoar、自爆キノコ、支援型Ghostの7タイプ。

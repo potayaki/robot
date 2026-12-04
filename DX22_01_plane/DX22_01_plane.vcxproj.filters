@@ -246,6 +246,15 @@
     <ClCompile Include="EnemyTarget.cpp">
       <Filter>ゲームプレイ\敵</Filter>
     </ClCompile>
+    <ClCompile Include="CombatEvents.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
+    <ClInclude Include="CombatEvents.h">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClInclude>
+    <ClCompile Include="EnemyDefeated.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
     <ClInclude Include="EnemyTarget.h">
       <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>

@@ -26,6 +26,11 @@ using namespace DirectX::SimpleMath;
 
 namespace {
 
+    PlayerId NextPlayerId() {
+        static std::uint64_t nextId = 1;
+        return PlayerId{nextId++};
+    }
+
     constexpr float AirControlRatio = 0.30f; // 歩行速度のうち、離陸後に操作できる割合。
     constexpr float AirControlRampSeconds = 0.30f; // 空中の操作速度がゼロから上限に達する秒数。
 
@@ -47,7 +52,7 @@ namespace {
     }
 } // namespace
 
-CPlayer::CPlayer() {
+CPlayer::CPlayer() : m_playerId(NextPlayerId()) {
     m_isGrounded = false;
     m_velocity = {0, 0, 0};
 }

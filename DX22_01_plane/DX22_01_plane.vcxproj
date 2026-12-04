@@ -185,6 +185,8 @@
     <ClCompile Include="CBullet.cpp" />
     <ClCompile Include="CEnemy.cpp" />
     <ClCompile Include="EnemyTarget.cpp" />
+    <ClCompile Include="CombatEvents.cpp" />
+    <ClCompile Include="EnemyDefeated.cpp" />
     <ClCompile Include="SurvivorProgression.cpp" />
     <ClCompile Include="SurvivorCombat.cpp" />
     <ClCompile Include="SurvivorUI.cpp" />
@@ -294,6 +296,7 @@
     <ClInclude Include="CEnemy.h" />
     <ClInclude Include="CFlyingEnemy.h" />
     <ClInclude Include="EnemyTarget.h" />
+    <ClInclude Include="CombatEvents.h" />
     <ClInclude Include="EnemyHitReaction.h" />
     <ClInclude Include="SurvivorProgression.h" />
     <ClInclude Include="CEnemySpawn.h" />

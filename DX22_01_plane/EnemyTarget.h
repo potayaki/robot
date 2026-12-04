@@ -1,5 +1,5 @@
 ﻿/// @file EnemyTarget.h
-/// @brief 敵の共通インターフェースと撃破時の経験値・ドロップ処理。
+/// @brief 敵の共通インターフェースと、被弾・撃破の処理。
 
 #pragma once
 
@@ -18,7 +18,7 @@ private:
 protected:
     /// プレイ時間に合わせた、現在フレームの被弾姿勢。
     EnemyHitPose HitPose();
-    // 敵ごとの10粒の抽選重みとプレゼントの抽選率から、撃破報酬を一度だけ生成する。
+    /// 死亡を確定し、撃破位置とレア度補正後の報酬を一度だけ通知する。
     void Defeat(int orbDropWeight, int presentChance);
     // 攻撃元の整数ダメージを変更せず、現在つながっているGhostの倍率を適用する。
     int SupportedIncomingDamage(int damage) const;

@@ -4,7 +4,7 @@
 #include "Ground.h"
 #include "CBossBattle.h"
 #include "CEmitter.h"
-#include "CPlayer.h"
+#include "CombatEvents.h"
 #include "Game.h"
 #include "GameSettings.h"
 #include <cmath>
@@ -121,7 +121,7 @@ Vector3 CBossEnemy::Constrain(const Vector3& position, float radius) const {
     return result;
 }
 
-void CBossEnemy::EnterPhase(CPlayer* player) {
+void CBossEnemy::EnterPhase(const PlayerTarget& player) {
     if (HasRush(m_kind)) {
         // 構えから突進終了まで引いた構図を保ち、予告された進路を回避中も見渡せるようにする。
         Game::GetInstance()->GetCamera()->SetBossRushFraming(GetPhase() == Phase::Windup ||
@@ -135,7 +135,7 @@ void CBossEnemy::EnterPhase(CPlayer* player) {
         case Phase::Charge:
             GameSettings::PlayBossAttackSound();
             m_rushPassPending = HasRush(m_kind) && m_rushPath.Length() > 0.001f &&
-                                (player->GetPosition() - m_position).Dot(m_chargeDirection) > 0;
+                                (player.position - m_position).Dot(m_chargeDirection) > 0;
             if (m_kind == BossKind::Ghost) {
                 for (const auto& direction :
                      SpiritDirections(m_attackStart, m_attackTarget, m_chargeDirection)) {
@@ -151,12 +151,12 @@ void CBossEnemy::EnterPhase(CPlayer* player) {
     }
 }
 
-void CBossEnemy::PrepareAttack(CPlayer* player) {
+void CBossEnemy::PrepareAttack(const PlayerTarget& player) {
     m_attackHit = false;
     m_attackStart = m_position;
-    m_chargeDirection = HorizontalDirection(m_position, player->GetPosition());
+    m_chargeDirection = HorizontalDirection(m_position, player.position);
     m_rotation.y = std::atan2(m_chargeDirection.x, m_chargeDirection.z);
-    m_attackTarget = player->GetCollisionSphere().center;
+    m_attackTarget = player.sphere.center;
     const Ground* ground = Ground::Current();
     const auto groundHeight = [&](float x, float z) { return ground ? ground->HeightAt(x, z) : m_groundY; };
 
@@ -229,12 +229,11 @@ void CBossEnemy::Update() {
     if (IsDead()) {
         return;
     }
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (players.empty() || players[0]->GetHp() <= 0) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (!player || !player->alive) {
         m_shots.clear();
         return;
     }
-    auto player = players[0];
     float remaining = GameTime::DeltaSeconds();
     if (Game::GetInstance()->GetCamera()->IsBossRevealActive()) {
         // 自機への復帰と最初の攻撃を同期させる。演出中もプレイヤーは動けるので、ボス側の接近と攻撃だけを待たせる。
@@ -244,32 +243,32 @@ void CBossEnemy::Update() {
         return;
     }
     // フェーズ境界をまたぐ時間を次の動作へ渡し、FPSで予告や突進時間が変わらないようにする。
-    while (remaining > 0.000001f && player->GetHp() > 0) {
+    while (remaining > 0.000001f && CombatEvents::IsPlayerAlive(player->id)) {
         const float previousProgress = m_attack.Progress();
         const float step = m_attack.Consume(remaining);
         remaining -= step;
         m_elapsed += step;
         GameTime::CountDown(m_damageCooldown, step);
-        UpdateMovement(player, step, previousProgress);
-        UpdateShots(player, step);
+        UpdateMovement(*player, step, previousProgress);
+        UpdateShots(*player, step);
         UpdateModel(step);
         if (m_attack.Advance()) {
-            EnterPhase(player);
+            EnterPhase(*player);
         }
     }
     // 境界直後の描画にも新しい予告姿勢を反映する。
     UpdateModel(0);
 }
 
-void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousProgress) {
+void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float previousProgress) {
     const Phase phase = GetPhase();
     const bool rushing = phase == Phase::Charge && HasRush(m_kind);
     // 同じ移動区間を位置、接触判定、通過エフェクトで使う。
     const float from = rushing ? BossRushPath::Travel(previousProgress) : 0.0f;
     const float to = rushing ? BossRushPath::Travel(m_attack.Progress()) : 0.0f;
     const Vector3 before = m_position;
-    const Vector3 direction = HorizontalDirection(m_position, player->GetPosition());
-    Vector3 offset = player->GetPosition() - m_position;
+    const Vector3 direction = HorizontalDirection(m_position, player.position);
+    Vector3 offset = player.position - m_position;
     offset.y = 0;
     const float distance = offset.Length();
     const Ground* ground = Ground::Current();
@@ -324,7 +323,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
         // 地上種の描画の足元も、進路上の判定球と同じ高さを使う。
         m_groundY = m_position.y - BossHeight(m_kind);
     }
-    const auto target = player->GetCollisionSphere();
+    const auto& target = player.sphere;
     const float hitRadius = BossRadius(m_kind) + target.radius;
     const bool striking = phase == Phase::Charge && (m_kind == BossKind::Fly || m_kind == BossKind::Boar);
     // この更新で通った区間の最近点を使い、高速で機体を横切ったときも接触とかすめを判別する。
@@ -343,7 +342,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
                                  : touchesPlayer(before, m_position);
     if (contact && m_damageCooldown <= 0 && (!striking || !m_attackHit)) {
         const int damage = phase == Phase::Charge ? ChargeDamage : ContactDamage;
-        player->TakeDamage(SupportedOutgoingDamage(damage));
+        CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(damage)});
         m_damageCooldown = 0.8f;
         m_attackHit = striking;
     }
@@ -372,7 +371,7 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
             const float reach = SporeRadius + target.radius;
             if (horizontal.LengthSquared() <= reach * reach &&
                 target.center.y - target.radius <= targetGround + SporeHeight) {
-                player->TakeDamage(SupportedOutgoingDamage(SporeDamage));
+                CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(SporeDamage)});
                 m_damageCooldown = 0.85f;
                 break;
             }
@@ -380,8 +379,8 @@ void CBossEnemy::UpdateMovement(CPlayer* player, float seconds, float previousPr
     }
 }
 
-void CBossEnemy::UpdateShots(CPlayer* player, float seconds) {
-    const auto target = player->GetCollisionSphere();
+void CBossEnemy::UpdateShots(const PlayerTarget& player, float seconds) {
+    const auto& target = player.sphere;
     const Ground* ground = m_shots.empty() ? nullptr : Ground::Current();
     for (auto& shot : m_shots) {
         const Vector3 before = shot.position;
@@ -396,7 +395,7 @@ void CBossEnemy::UpdateShots(CPlayer* player, float seconds) {
         const float radius = SpiritRadius + target.radius;
         if (Collision::DistanceSquaredPointToSegment(target.center, {before, shot.position}) <=
             radius * radius) {
-            player->TakeDamage(SupportedOutgoingDamage(SpiritDamage));
+            CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(SpiritDamage)});
             shot.remaining = 0;
         }
         if ((!ground && shot.position.y <= m_groundY + SpiritRadius) || SpiritOutsideArena(shot.position)) {

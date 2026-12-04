@@ -3,7 +3,7 @@
 #include "CGhostEnemy.h"
 #include "Game.h"
 #include "Ground.h"
-#include "CPlayer.h"
+#include "CombatEvents.h"
 #include "CEnemy.h"
 #include "CBossBattle.h"
 #include "CForestStage.h"
@@ -34,8 +34,8 @@ void CGhostEnemy::SetRarity(EnemyRarity rarity) {
 std::vector<EnemyTarget*> CGhostEnemy::GetSupportTargets() const {
     // ポインタを次フレームへ保持せず、その時点の生存者だけを参照する。
     // Ghost死亡直後の同一フレームでも、描画・与ダメージ・被ダメージすべてで支援が消える。
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (IsDead() || !GetActive() || players.empty() || players[0]->GetHp() <= 0) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (IsDead() || !GetActive() || !player || !player->alive) {
         return {};
     }
     const auto enemies = Game::GetInstance()->GetObjects<EnemyTarget>();
@@ -57,16 +57,15 @@ void CGhostEnemy::Update() {
     if (IsDead()) {
         return;
     }
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (players.empty() || players[0]->GetHp() <= 0) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (!player || !player->alive) {
         m_shots.clear();
         return;
     }
-    auto player = players[0];
     const float dt = GameTime::DeltaSeconds();
     const auto previousPosition = m_position;
     const auto forests = Game::GetInstance()->GetObjects<CForestStage>();
-    Vector3 direction = player->GetPosition() - m_position;
+    Vector3 direction = player->position - m_position;
     direction.y = 0;
     const float distance = direction.Length();
     if (distance > 0.0001f) {
@@ -85,7 +84,7 @@ void CGhostEnemy::Update() {
     const float groundY = ground ? ground->HeightAt(m_position.x, m_position.z) : ForestLayout::GroundY;
     m_position.y = groundY + HoverHeight + std::sin(m_elapsed * 2.5f) * 4.0f;
 
-    const auto playerSphere = player->GetCollisionSphere();
+    const auto& playerSphere = player->sphere;
     for (auto& shot : m_shots) {
         const Vector3 before = shot.position;
         shot.position += shot.velocity * (std::min)(dt, shot.remaining);
@@ -107,7 +106,7 @@ void CGhostEnemy::Update() {
         // 移動区間全体で判定し、低FPSでもプレイヤーを飛び越えない。
         if (Collision::DistanceSquaredPointToSegment(playerSphere.center, {before, shot.position}) <=
             radius * radius) {
-            player->TakeDamage(SupportedOutgoingDamage(m_shotDamage));
+            CombatEvents::RequestDamage({player->id, SupportedOutgoingDamage(m_shotDamage)});
             shot.remaining = 0;
         }
     }
@@ -118,7 +117,8 @@ void CGhostEnemy::Update() {
     }
     GameTime::CountDown(m_shotCooldown, dt);
     Vector3 aim = playerSphere.center - m_position;
-    if (player->GetHp() > 0 && m_shotCooldown <= 0 && aim.LengthSquared() <= m_shotRange * m_shotRange) {
+    if (m_shotCooldown <= 0 && aim.LengthSquared() <= m_shotRange * m_shotRange &&
+        CombatEvents::IsPlayerAlive(player->id)) {
         if (aim.LengthSquared() < 0.0001f) {
             aim = direction;
         }
@@ -190,21 +190,20 @@ void CGhostEnemy::DrawDebugUI() {
     if (ImGui::Button(text(u8"支援設定を初期値に戻す"))) {
         settings = GhostSupport::Settings{};
     }
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (players.empty()) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (!player) {
         return;
     }
-    auto player = players[0];
     bool bossActive = false;
     for (auto battle : Game::GetInstance()->GetObjects<CBossBattle>()) {
         bossActive |= battle->IsBattleActive();
     }
-    ImGui::BeginDisabled(bossActive || player->GetHp() <= 0);
+    ImGui::BeginDisabled(bossActive || !player->alive);
     const float angle = Game::GetInstance()->GetCamera()->GetCameraDirection();
     const Vector3 forward(-std::sin(angle), 0, -std::cos(angle));
     if (ImGui::Button(text(u8"Ghostを正面に出す"))) {
         auto ghost = Game::GetInstance()->AddObject<CGhostEnemy>();
-        const auto position = player->GetPosition() + forward * 220.0f;
+        const auto position = player->position + forward * 220.0f;
         const Ground* ground = Ground::Current();
         const float feet = ground ? ground->HeightAt(position.x, position.z) : ForestLayout::GroundY;
         ghost->SetPosition(position.x, feet + HoverHeight, position.z);
@@ -213,7 +212,7 @@ void CGhostEnemy::DrawDebugUI() {
         const Vector3 side(forward.z, 0, -forward.x);
         for (int i = 0; i < 4; ++i) {
             auto enemy = Game::GetInstance()->AddObject<CEnemy>();
-            const auto position = player->GetPosition() + forward * 250.0f + side * (float(i) - 1.5f) * 45.0f;
+            const auto position = player->position + forward * 250.0f + side * (float(i) - 1.5f) * 45.0f;
             const Ground* ground = Ground::Current();
             const float feet = ground ? ground->HeightAt(position.x, position.z) : ForestLayout::GroundY;
             enemy->SetPosition(position.x, feet + enemy->GetCollisionSphere().radius, position.z);
@@ -223,7 +222,7 @@ void CGhostEnemy::DrawDebugUI() {
     CGhostEnemy* nearest = nullptr;
     float nearestDistance = 1e20f;
     for (auto ghost : Game::GetInstance()->GetObjects<CGhostEnemy>()) {
-        const float distance = (ghost->GetPosition() - player->GetPosition()).LengthSquared();
+        const float distance = (ghost->GetPosition() - player->position).LengthSquared();
         if (!ghost->IsDead() && distance < nearestDistance) {
             nearest = ghost;
             nearestDistance = distance;

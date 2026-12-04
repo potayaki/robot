@@ -126,8 +126,7 @@ void Game::Update(double elapsedSeconds) {
         elapsedSeconds = 0.0;
     }
 
-    auto players = m_instance->GetObjects<CPlayer>();
-    CPlayer* player = players.empty() ? nullptr : players[0];
+    CPlayer* player = m_instance->FindPlayer();
     m_instance->CaptureGameOver(player);
     const bool paused = player && !m_instance->m_gameOver && player->IsGameplayPaused();
 
@@ -162,8 +161,7 @@ void Game::Update(double elapsedSeconds) {
         //シーン更新
         m_instance->m_scene->Update();
         // シーンが切り替わった場合は、破棄済みのプレイヤーを参照しない。
-        players = m_instance->GetObjects<CPlayer>();
-        player = players.empty() ? nullptr : players[0];
+        player = m_instance->FindPlayer();
         // 自機が照準を計算する前に、このステップの視点を確定する。以降で発生した射撃・着弾の反動は次の更新で反映する。
         m_instance->m_camera.Update();
 
@@ -424,13 +422,22 @@ void Game::Update(double elapsedSeconds) {
 #ifdef _DEBUG
     // ImGuiの入力先が確定してから、ゲーム進行とは独立して自由視点だけを動かす。
     // Skill Debugを折り畳んでも操作でき、シーン切替でPlayerが消えた場合も解除する。
-    players = m_instance->GetObjects<CPlayer>();
-    const bool debugPaused = !m_instance->m_gameOver && !players.empty() && players[0]->IsDebugPaused();
+    player = m_instance->FindPlayer();
+    const bool debugPaused = !m_instance->m_gameOver && player && player->IsDebugPaused();
     m_instance->m_camera.SetDebugFreeCamera(debugPaused);
     if (debugPaused) {
         m_instance->m_camera.UpdateDebugFreeCamera();
     }
 #endif
+}
+
+CPlayer* Game::FindPlayer() const {
+    for (const auto& object : m_objects) {
+        if (auto* player = dynamic_cast<CPlayer*>(object.get()); player && !player->IsDead()) {
+            return player;
+        }
+    }
+    return nullptr;
 }
 
 void Game::FlushObjects() {

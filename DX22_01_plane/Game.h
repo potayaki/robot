@@ -99,6 +99,9 @@ public:
 
     static Game* GetInstance();
 
+    /// 現在のシーンで更新対象になったプレイヤーを返す。生成待ち・破棄済みなら nullptr。
+    CPlayer* FindPlayer() const;
+
     Camera* GetCamera() {
         return &m_camera;
     }

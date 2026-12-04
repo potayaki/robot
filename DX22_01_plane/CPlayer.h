@@ -6,6 +6,7 @@
 プレイヤークラス
 */
 #include "Object.h"
+#include "CombatEvents.h"
 #include "TestCube.h"
 #include "GolfBall.h"
 #include "Bezier.h"
@@ -28,6 +29,8 @@ namespace AimCursor {
 
 class CPlayer : public Object {
 private:
+    /// 敵がこの機体にダメージを届けるための個体ID。
+    const PlayerId m_playerId;
     /// 射撃クリックで報酬を即決しないようにする入力待ち時間（秒）。
     float m_selectionInputDelay = 0.2f;
     /// 強化を取得した通知の表示時間（秒）。
@@ -159,6 +162,10 @@ public:
     CPlayer();
     ~CPlayer();
 
+    PlayerId GetPlayerId() const {
+        return m_playerId;
+    }
+
     /// 使用前の状態と必要な資源を初期化する。
     void Init() override;
     /// 経過時間と入力に合わせて状態を更新する。
@@ -206,7 +213,7 @@ public:
     // 当たり判定用（車体の位置を返す）
     //DirectX::SimpleMath::Vector3 GetPosition() { return m_Position; }
 
-    int GetHp() {
+    int GetHp() const {
         return m_hp;
     }
 

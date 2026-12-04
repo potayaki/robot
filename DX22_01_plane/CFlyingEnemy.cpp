@@ -5,7 +5,7 @@
 #include "EnemyTint.h"
 #include "Game.h"
 #include "Ground.h"
-#include "CPlayer.h"
+#include "CombatEvents.h"
 #include "CForestStage.h"
 #include "CPresentBox.h"
 #include <algorithm>
@@ -99,12 +99,10 @@ void CFlyingEnemy::Update() {
     m_hoverPhase += m_hoverAngularSpeed * deltaSeconds; // 上下運動・回転翼も経過秒数に合わせる。
     m_rotorAngle += m_rotorSpeed * deltaSeconds;
 
-    auto players = Game::GetInstance()->GetObjects<CPlayer>();
     const Ground* ground = Ground::Current();
-    if (!players.empty() && players[0] != nullptr) {
+    if (const auto player = CombatEvents::FindPlayerTarget()) {
         const Vector3 previousPosition = m_position;
-        CPlayer* player = players[0];
-        const Vector3 playerPos = player->GetPosition();
+        const Vector3 playerPos = player->position;
         Vector3 toPlayer = playerPos - m_position;
         toPlayer.y = 0.0f;
         const float horizontalDistance = toPlayer.Length();
@@ -149,9 +147,9 @@ void CFlyingEnemy::Update() {
         }
 
         // 急降下して触れた時だけダメージを与え、次の攻撃まで間隔を空ける。
-        const float hitRange = GetCollisionSphere().radius + player->GetCollisionSphere().radius;
+        const float hitRange = GetCollisionSphere().radius + player->sphere.radius;
         if (m_diveTimer > 0 && (m_position - playerPos).LengthSquared() < hitRange * hitRange) {
-            player->TakeDamage(SupportedOutgoingDamage(m_contactDamage));
+            CombatEvents::RequestDamage({player->id, SupportedOutgoingDamage(m_contactDamage)});
             m_diveTimer = 0;
         }
     }

@@ -4,12 +4,9 @@
 #include "CEnemy.h"
 #include "Ground.h"
 #include "Game.h"
-#include "CPlayer.h"
-#include "CPresentBox.h"
+#include "CombatEvents.h"
 #include "CForestStage.h"
 #include "EnemyCrowd.h"
-//ランダム
-#include <cstdlib>
 #include <cmath>
 
 namespace {
@@ -55,7 +52,6 @@ void CEnemy::Init() {
     m_rotation.x = m_modelPitch; // スライムの見た目に合わせた傾き
     m_body->SetRotation(
         DirectX::SimpleMath::Vector3(m_rotation.x, m_rotation.y + SlimeFacingOffset, m_rotation.z));
-    //m_body->SetMaterial(DirectX::SimpleMath::Vector4(1.0f, 1.0f, 1.0f, 1.0f)); // 白色のマテリアル
 }
 
 void CEnemy::Update() {
@@ -66,56 +62,63 @@ void CEnemy::Update() {
     // 攻撃待ちとダッシュの周期を、フレーム数ではなく秒で進める。
     m_moveTime = std::fmod(m_moveTime + deltaSeconds, m_dashPeriod);
     GameTime::AdvanceCooldown(m_attackTimer, deltaSeconds);
-    //移動-----------------------------------------------------------
-    const auto previousPosition = m_position;
+
     const float radius = GetCollisionSphere().radius;
     const Ground* ground = Ground::Current();
-    std::vector<CPlayer*> player = Game::GetInstance()->GetObjects<CPlayer>();
-    if (!player.empty() && player[0] != nullptr) {
-        const auto target = player[0]->GetCollisionSphere();
-
-        DirectX::SimpleMath::Vector3 dir = target.center - m_position;
-        dir.y = 0.0f;
-
-        if (dir.LengthSquared() > 0.0001f) {
-            m_rotation.y = atan2f(dir.x, dir.z);
-        }
-
-        std::vector<EnemyCrowd::Neighbor> neighbors;
-        const auto slimes = Game::GetInstance()->GetObjects<CEnemy>();
-        neighbors.reserve(slimes.size());
-        for (auto slime : slimes) {
-            if (slime != this && !slime->IsDead() && slime->GetActive()) {
-                const auto sphere = slime->GetCollisionSphere();
-                neighbors.push_back({sphere.center, sphere.radius, reinterpret_cast<std::uintptr_t>(slime)});
-            }
-        }
-        // 高速型のダッシュも含めて移動量を制限し、大型・小型の半径で互いを押し分ける。
-        const float dash =
-            m_variant == SlimeVariant::Runner && m_moveTime < m_dashDuration ? m_dashMultiplier : 1.0f;
-        const float speed = m_speed * EnemyVariants::Get(GetRarity()).speedMultiplier * dash;
-        m_position = EnemyCrowd::Move(m_position, target.center, radius, target.radius, speed, deltaSeconds,
-                                      neighbors, reinterpret_cast<std::uintptr_t>(this));
-
-        for (auto forest : Game::GetInstance()->GetObjects<CForestStage>()) {
-            m_position = forest->ConstrainMovement(previousPosition, m_position, radius);
-        }
-
-        auto separation = target.center - m_position;
-        separation.y = 0;
-        const float hitRange = radius + target.radius;
-        if (m_attackTimer <= 0.0f && separation.LengthSquared() < hitRange * hitRange) {
-            // 体当たりは体の中心の高さまで届く。斜面でもプレイヤーの足元の地表を基準にする。
-            const float floor = ground ? ground->HeightAt(target.center.x, target.center.z)
-                                       : m_position.y - radius;
-            if (target.center.y - target.radius <= floor + radius) {
-                player[0]->TakeDamage(SupportedOutgoingDamage(m_damage));
-                m_attackTimer += m_contactInterval;
-            }
-        }
+    if (const auto player = CombatEvents::FindPlayerTarget()) {
+        ChasePlayer(player->sphere, radius, deltaSeconds);
+        TryContactAttack(*player, radius, ground);
     }
     if (ground) {
         m_position.y = ground->HeightAt(m_position.x, m_position.z) + radius;
+    }
+}
+
+void CEnemy::ChasePlayer(const Collision::Sphere& target, float radius, float deltaSeconds) {
+    const auto previousPosition = m_position;
+    auto direction = target.center - m_position;
+    direction.y = 0.0f;
+    if (direction.LengthSquared() > 0.0001f) {
+        m_rotation.y = atan2f(direction.x, direction.z);
+    }
+
+    std::vector<EnemyCrowd::Neighbor> neighbors;
+    const auto slimes = Game::GetInstance()->GetObjects<CEnemy>();
+    neighbors.reserve(slimes.size());
+    for (auto slime : slimes) {
+        if (slime != this && !slime->IsDead() && slime->GetActive()) {
+            const auto sphere = slime->GetCollisionSphere();
+            neighbors.push_back({sphere.center, sphere.radius, reinterpret_cast<std::uintptr_t>(slime)});
+        }
+    }
+
+    // 高速型のダッシュも含めて移動量を制限し、大型・小型の半径で互いを押し分ける。
+    const float dash =
+        m_variant == SlimeVariant::Runner && m_moveTime < m_dashDuration ? m_dashMultiplier : 1.0f;
+    const float speed = m_speed * EnemyVariants::Get(GetRarity()).speedMultiplier * dash;
+    m_position = EnemyCrowd::Move(m_position, target.center, radius, target.radius, speed, deltaSeconds,
+                                  neighbors, reinterpret_cast<std::uintptr_t>(this));
+    for (auto forest : Game::GetInstance()->GetObjects<CForestStage>()) {
+        m_position = forest->ConstrainMovement(previousPosition, m_position, radius);
+    }
+}
+
+void CEnemy::TryContactAttack(const PlayerTarget& player, float radius, const Ground* ground) {
+    const auto& target = player.sphere;
+    auto separation = target.center - m_position;
+    separation.y = 0;
+    const float hitRange = radius + target.radius;
+    const bool attackReady = m_attackTimer <= 0.0f;
+    const bool inHorizontalRange = separation.LengthSquared() < hitRange * hitRange;
+    if (!attackReady || !inHorizontalRange) {
+        return;
+    }
+
+    // 体当たりは体の中心の高さまで届く。斜面でもプレイヤーの足元の地表を基準にする。
+    const float floor = ground ? ground->HeightAt(target.center.x, target.center.z) : m_position.y - radius;
+    if (target.center.y - target.radius <= floor + radius) {
+        CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(m_damage)});
+        m_attackTimer += m_contactInterval;
     }
 }
 

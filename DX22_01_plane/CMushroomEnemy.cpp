@@ -4,7 +4,7 @@
 #include "CMushroomEnemy.h"
 #include "Game.h"
 #include "Ground.h"
-#include "CPlayer.h"
+#include "CombatEvents.h"
 #include "ExplosionManager.h"
 #include "CForestStage.h"
 #include <cmath>
@@ -34,13 +34,12 @@ void CMushroomEnemy::Update() {
         return;
     }
     auto game = Game::GetInstance();
-    const auto players = game->GetObjects<CPlayer>();
-    if (players.empty() || players[0]->GetHp() <= 0) {
+    const auto player = CombatEvents::FindPlayerTarget();
+    if (!player || !player->alive) {
         return;
     }
-    auto player = players[0];
     const auto previousPosition = m_position;
-    Vector3 direction = player->GetPosition() - m_position;
+    Vector3 direction = player->position - m_position;
     direction.y = 0;
     const float distance = direction.Length();
     const float travel = m_fuse.Update(GameTime::DeltaSeconds(), distance);
@@ -66,10 +65,10 @@ void CMushroomEnemy::Update() {
     if (!effects.empty()) {
         effects[0]->CreateExplosion(m_position);
     }
-    const auto target = player->GetCollisionSphere();
+    const auto& target = player->sphere;
     const float reach = BlastRadius + target.radius;
     if ((target.center - m_position).LengthSquared() <= reach * reach) {
-        player->TakeDamage(blastDamage);
+        CombatEvents::RequestDamage({player->id, blastDamage});
     }
 }
 

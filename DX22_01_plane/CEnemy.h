@@ -2,12 +2,13 @@
 /// @brief 通常・高速・大型スライムの移動、接触攻撃、撃破報酬。
 
 #pragma once
-/*
-キャラクターの敵のクラス
-*/
-//#include "TestCube.h"
+
 #include "TestModel.h"
 #include "EnemyTarget.h"
+
+class Ground;
+struct PlayerTarget;
+
 // 同じモデルを使っても、体格・移動・攻撃性能で異なる役割を持たせる。
 enum class SlimeVariant {
     Normal,
@@ -38,8 +39,7 @@ private:
     /// 接触ダメージを与える間隔（秒）。
     float m_contactInterval = 1.0f;
 
-    //敵の体
-    /// キャラクターや弾の本体を描画するモデル。
+    /// スライムの本体を描画するモデル。
     TestModel* m_body;
 
     /// 現在の体力。0以下になると撃破報酬を渡す。
@@ -64,6 +64,11 @@ private:
     int m_orbDropWeight = 1;
     /// ダッシュ周期内の経過秒数。
     float m_moveTime = 0.0f;
+
+    /// 周りのスライムと押し分けながら追跡し、森の通行可能な範囲に収める。
+    void ChasePlayer(const Collision::Sphere& target, float radius, float deltaSeconds);
+    /// 攻撃待ちが終わり、水平距離と高さの両方が届いたときにダメージを送る。
+    void TryContactAttack(const PlayerTarget& player, float radius, const Ground* ground);
 
 public:
     CEnemy();
