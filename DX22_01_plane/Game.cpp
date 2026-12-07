@@ -104,7 +104,7 @@ void Game::Init() {
 
 #ifdef _DEBUG
     m_instance->m_collisionDebug.Init();
-    m_instance->m_scene = new Stage1Scene;
+    m_instance->m_scene = new TitleScene;
 #else
 
     m_instance->m_scene = new TitleScene;
