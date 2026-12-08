@@ -30,7 +30,7 @@ public:
     void Uninit() override;
     void OnHit(int& damage) override;
 
-    int GetHp() const {
+    int GetHp() const override {
         return (std::max)(0, m_hp);
     }
 

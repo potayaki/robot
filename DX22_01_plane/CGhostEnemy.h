@@ -14,6 +14,11 @@ public:
     void Update() override;
     void Draw(Camera* camera) override;
     void Uninit() override;
+
+    int GetHp() const override {
+        return (std::max)(0, m_hp);
+    }
+
     void OnHit(int& damage) override;
     /// 出現時の種別を設定し、その種の最大HPで初期化する。
     void SetRarity(EnemyRarity rarity) override;

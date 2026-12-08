@@ -16,12 +16,14 @@
 #include <vector>
 #include "COrbitalOrb.h"
 #include "SurvivorProgression.h"
+#include "RunWeaponStats.h"
 #include "PlayerRobotModel.h"
 #include "CEmitter.h"
 #include <string>
 
 class EnemyTarget;
 class Ground;
+struct ClearReport;
 
 namespace AimCursor {
     class Region;
@@ -105,6 +107,8 @@ private:
     // 成長状態はプレイヤーごとに保持し、新しいゲームではLv1から始める。
     /// このプレイヤーのレベル・経験値・所持スキル・選択待ち報酬。
     SurvivorProgression m_progression;
+    /// この出撃で武器ごとに敵のHPを削った量。
+    RunWeaponStats m_weaponStats;
     /// このプレイヤーが倒した敵の累計数。
     int m_kills = 0;
 
@@ -229,6 +233,13 @@ public:
     int GetKills() const {
         return m_kills;
     }
+
+    void RecordWeaponDamage(RunWeapon weapon, int damage) {
+        m_weaponStats.Record(weapon, damage);
+    }
+
+    /// 機体の破棄後も表示できるよう、クリア時の成績を値で渡す。
+    ClearReport CaptureClearReport() const;
 
     // 照準の表示と飛翔中の弾で、同じ現在レベルを参照する。
     int GetBulletHomingRank() const {

@@ -20,6 +20,10 @@ public:
         m_model.reset();
     }
 
+    int GetHp() const override {
+        return (std::max)(0, m_hp);
+    }
+
     void OnHit(int& damage) override;
     /// 出現時の種別を設定し、最大HPと接近速度を初期化する。自爆の予告時間は維持する。
     void SetRarity(EnemyRarity rarity) override;

@@ -83,6 +83,10 @@ public:
     /// 使用した資源を解放して終了する。
     void Uninit() override;
 
+    int GetHp() const override {
+        return (std::max)(0, m_hp);
+    }
+
     void OnHit(int& damage) override; //弾に当たったときの処理
     void SetVariant(SlimeVariant variant);
     /// 出現時の通常種・亜種・希少種を設定し、その種の最大HPで初期化する。

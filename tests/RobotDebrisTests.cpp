@@ -122,6 +122,15 @@ int main() {
     };
     checkRecording(debris);
 
+    // 即時遷移では、分解開始直後や演出の途中からでも同じ瞬間の破片を展示する。
+    for (const float elapsed : {0.0f, 0.18f, 2.0f}) {
+        RobotDebris direct;
+        direct.Start(rig, world, groundY);
+        direct.Update(elapsed);
+        direct.FinishRecording();
+        checkRecording(direct);
+    }
+
     RobotDebris slow, fast;
     slow.Start(rig, world, groundY);
     fast.Start(rig, world, groundY);

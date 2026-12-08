@@ -348,6 +348,21 @@ namespace {
         }
     } audio;
 
+    namespace Label {
+        constexpr auto Sound = u8"サウンド";
+        constexpr auto Volume = u8"音量";
+        constexpr auto TestSound = u8"音を確認";
+        constexpr auto NoSound = u8"音声出力を利用できません";
+        constexpr auto Graphics = u8"グラフィック";
+        constexpr auto Fullscreen = u8"フルスクリーン (F11)";
+        constexpr auto VSync = u8"垂直同期";
+        constexpr auto Antialiasing = u8"アンチエイリアス (4x MSAA)";
+        constexpr auto ApplyOnRestart = u8"次回起動時に反映";
+        constexpr auto UnsupportedMsaa = u8"この GPU は 4x MSAA 非対応です";
+        constexpr auto FrameLimit = u8"最大フレームレート";
+        constexpr auto SaveFailed = u8"設定を保存できませんでした。";
+    } // namespace Label
+
     const char* Text(const char8_t* text) {
         return reinterpret_cast<const char*>(text);
     }
@@ -433,9 +448,22 @@ void GameSettings::SetFullscreen(bool enabled) {
     SaveSettings();
 }
 
+void GameSettings::AddSettingsGlyphs(ImFontGlyphRangesBuilder& glyphs) {
+    for (const auto* label : {Label::Sound, Label::Volume, Label::TestSound, Label::NoSound, Label::Graphics,
+                              Label::Fullscreen, Label::VSync, Label::Antialiasing, Label::ApplyOnRestart,
+                              Label::UnsupportedMsaa, Label::FrameLimit, Label::SaveFailed}) {
+        glyphs.AddText(Text(label));
+    }
+    // タイトルの設定パネルで、本文の外側に表示する見出しとメニュー。
+    glyphs.AddText(Text(u8"設定 戻る"));
+#ifdef _DEBUG
+    glyphs.AddText(Text(u8"シーン移動 タイトル ステージ1 ゲームオーバー ゲームクリア"));
+#endif
+}
+
 void GameSettings::DrawControls() {
-    ImGui::SeparatorText(Text(u8"サウンド"));
-    ImGui::TextUnformatted(Text(u8"音量"));
+    ImGui::SeparatorText(Text(Label::Sound));
+    ImGui::TextUnformatted(Text(Label::Volume));
     ImGui::SetNextItemWidth(-1);
     if (ImGui::SliderInt("##volume", &options.volume, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp)) {
         audio.ApplyVolume();
@@ -446,35 +474,35 @@ void GameSettings::DrawControls() {
         PlayMenuSound();
     }
     ImGui::BeginDisabled(!audio.voices[GameAudio::Menu]);
-    if (GameMenuButton::Draw(Text(u8"音を確認"))) {
+    if (GameMenuButton::Draw(Text(Label::TestSound))) {
         PlayMenuSound();
     }
     ImGui::EndDisabled();
     if (!audio.voices[GameAudio::Menu]) {
-        ImGui::TextDisabled("%s", Text(u8"音声出力を利用できません"));
+        ImGui::TextDisabled("%s", Text(Label::NoSound));
     }
 
     ImGui::Spacing();
-    ImGui::SeparatorText(Text(u8"グラフィック"));
+    ImGui::SeparatorText(Text(Label::Graphics));
     bool full = options.fullscreen;
-    if (ImGui::Checkbox(Text(u8"フルスクリーン (F11)"), &full)) {
+    if (ImGui::Checkbox(Text(Label::Fullscreen), &full)) {
         SetFullscreen(full);
     }
-    if (ImGui::Checkbox(Text(u8"垂直同期"), &options.vsync)) {
+    if (ImGui::Checkbox(Text(Label::VSync), &options.vsync)) {
         dirty = true;
         SaveSettings();
     }
     const bool supported = Renderer::SupportsMsaa4x();
     bool msaa = supported && options.msaa4x;
     ImGui::BeginDisabled(!supported);
-    if (ImGui::Checkbox(Text(u8"アンチエイリアス (4x MSAA)"), &msaa)) {
+    if (ImGui::Checkbox(Text(Label::Antialiasing), &msaa)) {
         options.msaa4x = msaa;
         dirty = true;
         SaveSettings();
     }
     ImGui::EndDisabled();
-    ImGui::TextDisabled("%s", Text(supported ? u8"次回起動時に反映" : u8"この GPU は 4x MSAA 非対応です"));
-    ImGui::TextUnformatted(Text(u8"最大フレームレート"));
+    ImGui::TextDisabled("%s", Text(supported ? Label::ApplyOnRestart : Label::UnsupportedMsaa));
+    ImGui::TextUnformatted(Text(Label::FrameLimit));
     constexpr int limits[] = {30, 60, 120};
     const char* labels[] = {"30 FPS", "60 FPS", "120 FPS"};
     int index = options.frameLimit == 30 ? 0 : options.frameLimit == 120 ? 2 : 1;
@@ -485,6 +513,6 @@ void GameSettings::DrawControls() {
         SaveSettings();
     }
     if (saveError) {
-        ImGui::TextWrapped("%s", Text(u8"設定を保存できませんでした。"));
+        ImGui::TextWrapped("%s", Text(Label::SaveFailed));
     }
 }

@@ -119,7 +119,7 @@ void CMissile::Update() {
                     ++sample.outerHits;
                 }
 #endif
-                enemy->OnDirectionalHit(damage, enemy->GetPosition() - m_position);
+                enemy->OnWeaponHit(RunWeapon::Missile, damage, enemy->GetPosition() - m_position);
             }
         }
     }

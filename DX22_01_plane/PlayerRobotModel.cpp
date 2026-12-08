@@ -286,12 +286,17 @@ void PlayerRobotModel::DrawIKDebugUI() {
 }
 #endif
 
-void PlayerRobotModel::BeginBreakApart(float groundY) {
+void PlayerRobotModel::BeginBreakApart(const Vector3& position, float facingYaw) {
     if (!m_ready || m_debris.IsActive()) {
         return;
     }
 
     // 照準と歩行を含む「今の姿勢」を、ワールド座標の破片へ焼き付ける。
+    SetPosition(position);
+    SetRotation({0.0f, facingYaw, 0.0f});
+    const Ground* ground = Ground::Current();
+    const float groundY =
+        ground ? ground->HeightAt(position.x, position.z) : position.y - PlayerCollisionRadius;
     m_debris.Start(m_rig, ToAssimp(GetWorldMatrix()), groundY);
     if (!m_debris.IsActive()) {
         return;
@@ -312,6 +317,11 @@ void PlayerRobotModel::BeginBreakApart(float groundY) {
 
 void PlayerRobotModel::AdvanceBreakApart(float deltaSeconds) {
     m_debris.Update(deltaSeconds, CurrentGroundHeight());
+}
+
+void PlayerRobotModel::PrepareResultWreckage(const Vector3& position, float facingYaw) {
+    BeginBreakApart(position, facingYaw);
+    m_debris.FinishRecording(CurrentGroundHeight());
 }
 
 bool PlayerRobotModel::PlaceWreckageOnPlinth(float topY, float usableRadius) {

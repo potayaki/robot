@@ -191,6 +191,11 @@ int SurvivorProgression::Rank(UpgradeId id) const {
     return index < m_ranks.size() ? m_ranks[index] : 0;
 }
 
+int SurvivorProgression::SelectionCount(UpgradeId id) const {
+    const auto index = static_cast<size_t>(id);
+    return index < m_selectionCounts.size() ? m_selectionCounts[index] : 0;
+}
+
 std::vector<UpgradeId> SurvivorProgression::EligibleUpgrades() const {
     std::vector<UpgradeId> candidates;
 
@@ -262,6 +267,12 @@ bool SurvivorProgression::Select(size_t index, UpgradeId& granted) {
     // 1回の選択につき1つ強化し、続けて選ぶ報酬があれば候補を抽選し直す。
     granted = m_choices[index];
     Grant(granted);
+    if (granted != UpgradeId::Heal) {
+        const int count = ++m_selectionCounts[static_cast<size_t>(granted)];
+        if (!m_mostSelectedSkill || count > SelectionCount(*m_mostSelectedSkill)) {
+            m_mostSelectedSkill = granted;
+        }
+    }
     --m_pendingChoices;
     RefreshChoices();
     return true;

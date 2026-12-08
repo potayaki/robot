@@ -4,7 +4,7 @@
 #include "Application.h" //GetWindow()を使うために必要
 #include "Game.h"
 #include "GameClearScene.h"
-#include "GameRules.h"
+#include "GameUIFont.h"
 #include "Renderer.h"
 #include "input.h"
 #include "billboard.h"
@@ -25,7 +25,6 @@
 #include "CGhostEnemy.h"
 #include "PoolManager.h"
 #include "LowHealthGlitchStrength.h"
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "CPlayerUI.h"
@@ -38,6 +37,35 @@
 #include "ForestTerrain.h"
 #endif
 Game* Game::m_instance; //ゲームインスタンス
+
+#ifdef _DEBUG
+void Game::DrawDebugSceneMenu(bool insideModal) {
+    if (!ImGui::BeginMenu(reinterpret_cast<const char*>(u8"シーン移動"))) {
+        return;
+    }
+
+    struct Destination {
+        SceneName scene;
+        const char8_t* name;
+    };
+
+    constexpr Destination destinations[] = {{TITLE, u8"タイトル"},
+                                            {STAGE1, u8"ステージ1"},
+                                            {RESULT, u8"ゲームオーバー"},
+                                            {GAME_CLEAR, u8"ゲームクリア"}};
+    bool selected = false;
+    for (const auto& destination : destinations) {
+        if (ImGui::MenuItem(reinterpret_cast<const char*>(destination.name))) {
+            m_instance->ChangeScene(destination.scene);
+            selected = true;
+        }
+    }
+    ImGui::EndMenu();
+    if (selected && insideModal) {
+        ImGui::CloseCurrentPopup();
+    }
+}
+#endif
 
 // コンストラクタ
 Game::Game() {
@@ -61,30 +89,7 @@ void Game::Init() {
     // 成長UIはゲーム本体の機能なので、ReleaseでもImGuiを初期化する。
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    (void)io;
-    io.FontGlobalScale = 1.0f;
-    // UTF-8の武器名を表示できるようWindowsの日本語フォントを読み込む。
-    char windowsDirectory[MAX_PATH]{};
-    GetWindowsDirectoryA(windowsDirectory, MAX_PATH);
-    const std::string fontPath = std::string(windowsDirectory) + "/Fonts/meiryo.ttc";
-    if (std::filesystem::exists(fontPath)) {
-        // 標準の日本語セットにない「填」なども、スキル説明から必要な文字を追加する。
-        // フォント構築は後のフレームなので、範囲の配列をstaticで保持する。
-        static ImVector<ImWchar> skillGlyphRanges;
-        ImFontGlyphRangesBuilder glyphs;
-        glyphs.AddRanges(io.Fonts->GetGlyphRangesJapanese());
-        GameRules::AddGlyphs(glyphs);
-        for (int i = 0; i < static_cast<int>(UpgradeId::Count); ++i) {
-            const auto id = static_cast<UpgradeId>(i);
-            const auto& definition = GetUpgradeDefinition(id);
-            glyphs.AddText(reinterpret_cast<const char*>(definition.name));
-            glyphs.AddText(reinterpret_cast<const char*>(definition.description));
-            glyphs.AddText(GetUpgradeEffectText(id, definition.maxRank).c_str());
-        }
-        glyphs.BuildRanges(&skillGlyphRanges);
-        io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 18.0f, nullptr, skillGlyphRanges.Data);
-    }
+    GameUIFont::Load();
     ImGui::StyleColorsDark(); // ダークモードに設定
     // Win32とDX11用の初期化（既存の機能からWindowとDeviceをもらう）
     ImGui_ImplWin32_Init(Application::GetWindow());
@@ -219,6 +224,10 @@ void Game::Update(double elapsedSeconds) {
     ImGui::NewFrame();
 
 #ifdef _DEBUG
+    if (ImGui::BeginMainMenuBar()) {
+        DrawDebugSceneMenu();
+        ImGui::EndMainMenuBar();
+    }
     // 数字キー1～3は報酬選択に使用するため、以前のHPデバッグショートカットは廃止。
     std::vector<CPlayer*> GUIPlayer = GetInstance()->GetObjects<CPlayer>();
     // Debugの一時停止中もCollisionや各種数値を確認・変更できるように表示する。
@@ -687,6 +696,19 @@ void Game::ChangeScene(SceneName sName) {
     m_sceneChangePending = true;
 }
 
+namespace {
+    RunResult CaptureRunResult(Game& game, const CPlayer& player) {
+        RunResult result;
+        result.survivalSeconds = game.m_gameTime;
+        result.kills = player.GetKills();
+        result.level = player.GetLevel();
+        for (auto* battle : game.GetObjects<CBossBattle>()) {
+            result.defeatedBossTypes = battle->GetDefeatedBossTypes();
+        }
+        return result;
+    }
+} // namespace
+
 void Game::CaptureGameOver(CPlayer* player) {
     if (m_gameOver || !player || player->GetHp() > 0) {
         return;
@@ -704,22 +726,29 @@ void Game::CaptureGameOver(CPlayer* player) {
     }
     GameTime::ClearImpact();
     m_deathElapsed = 0.0f;
-    m_result.survivalSeconds = m_gameTime;
-    m_result.kills = player->GetKills();
-    m_result.level = player->GetLevel();
-    for (auto battle : GetObjects<CBossBattle>()) {
-        m_result.defeatedBossTypes = battle->GetDefeatedBossTypes();
-    }
+    m_result = CaptureRunResult(*this, *player);
 }
 
 void Game::ApplySceneChange() {
     GameTime::ClearImpact();
     m_sceneChangePending = false;
     std::unique_ptr<PlayerRobotModel> wreckage;
+    ClearReport clearReport;
     if (m_nextScene == RESULT) {
-        const auto players = GetObjects<CPlayer>();
-        if (!players.empty()) {
-            wreckage = players.front()->TakeWreckage();
+        if (auto* player = FindPlayer()) {
+            if (!m_gameOver) {
+                m_result = CaptureRunResult(*this, *player);
+                m_deathElapsed = 0.0f;
+            }
+            wreckage = player->TakeWreckage();
+        } else {
+            m_result = RunResult{};
+            m_deathElapsed = 0.0f;
+        }
+    } else if (m_nextScene == GAME_CLEAR) {
+        // 最終ボスを倒した攻撃のダメージまで記録してから、プレイヤーを破棄する。
+        if (const auto* player = FindPlayer()) {
+            clearReport = player->CaptureClearReport();
         }
     }
     delete m_scene;
@@ -743,7 +772,7 @@ void Game::ApplySceneChange() {
             break;
         }
         case GAME_CLEAR:
-            m_scene = new GameClearScene;
+            m_scene = new GameClearScene(clearReport);
             break;
     }
 }

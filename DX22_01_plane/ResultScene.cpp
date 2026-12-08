@@ -171,9 +171,13 @@ struct ResultScene::Display {
 ResultScene::ResultScene(const RunResult& result, std::unique_ptr<PlayerRobotModel> wreckage,
                          LowHealthGlitch& glitch, float glitchStartTime)
     : m_result(result), m_glitch(glitch), m_glitchStartTime(glitchStartTime) {
+    if (!wreckage) {
+        wreckage = std::make_unique<PlayerRobotModel>();
+        wreckage->Init();
+        wreckage->PrepareResultWreckage(Vector3::Zero, 0.0f);
+    }
     // 天板の外周には金属の縁が見えるだけの余白を残す。
-    if (wreckage &&
-        wreckage->PlaceWreckageOnPlinth(DisplayPlinthMesh::TopY, DisplayPlinthMesh::TopRadius * 0.88f)) {
+    if (wreckage->PlaceWreckageOnPlinth(DisplayPlinthMesh::TopY, DisplayPlinthMesh::TopRadius * 0.88f)) {
         m_display = std::make_unique<Display>(std::move(wreckage));
     }
 }

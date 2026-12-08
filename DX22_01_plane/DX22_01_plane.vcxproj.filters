@@ -670,6 +670,12 @@
     <ClInclude Include="GameClearScene.h">
       <Filter>画面\リザルト</Filter>
     </ClInclude>
+    <ClInclude Include="ClearReport.h">
+      <Filter>画面\リザルト</Filter>
+    </ClInclude>
+    <ClInclude Include="RunWeaponStats.h">
+      <Filter>画面\リザルト</Filter>
+    </ClInclude>
     <ClInclude Include="ResultScene.h">
       <Filter>画面\リザルト</Filter>
     </ClInclude>
@@ -699,6 +705,12 @@
       <Filter>画面</Filter>
     </ClCompile>
     <ClInclude Include="GameMenuButton.h">
+      <Filter>画面</Filter>
+    </ClInclude>
+    <ClCompile Include="GameUIFont.cpp">
+      <Filter>画面</Filter>
+    </ClCompile>
+    <ClInclude Include="GameUIFont.h">
       <Filter>画面</Filter>
     </ClInclude>
     <ClCompile Include="GameRules.cpp">

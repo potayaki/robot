@@ -6,6 +6,7 @@
 #include "Object.h"
 #include "EnemyRarity.h"
 #include "EnemyHitReaction.h"
+#include "RunWeaponStats.h"
 
 // スライム・飛行ドローン・Boarなどを、攻撃やロックオンから同じ「敵」として扱うための共通型。
 class EnemyTarget : public Object {
@@ -34,7 +35,9 @@ public:
         return m_rarity;
     }
 
+    /// 残りHP。撃破後は0を返す。
+    virtual int GetHp() const = 0;
     virtual void OnHit(int& damage) = 0;
-    /// 弾速や攻撃元からのベクトルで反応方向を決め、通常のダメージ処理を行う。
-    void OnDirectionalHit(int& damage, const DirectX::SimpleMath::Vector3& incoming);
+    /// 自機の攻撃方向に合わせて被弾反応を出し、その武器が削ったHPを記録する。
+    void OnWeaponHit(RunWeapon weapon, int damage, const DirectX::SimpleMath::Vector3& incoming);
 };

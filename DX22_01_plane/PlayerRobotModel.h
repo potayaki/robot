@@ -88,8 +88,10 @@ public:
                         DirectX::SimpleMath::Vector3& outward) const;
     /// 実際に撃った側だけ反動を開始し、次の通常射撃を反対側へ切り替える。
     void OnGunFired();
-    void BeginBreakApart(float groundY);
+    void BeginBreakApart(const DirectX::SimpleMath::Vector3& position, float facingYaw);
     void AdvanceBreakApart(float deltaSeconds);
+    /// 現在の姿勢から分解を始め、展示に使う瞬間の破片を記録する。
+    void PrepareResultWreckage(const DirectX::SimpleMath::Vector3& position, float facingYaw);
     /// 記録した破片を台座ローカル座標へ移し、各部品を指定高さの天板に置く。
     bool PlaceWreckageOnPlinth(float topY, float usableRadius);
     /// 結果の構図に使う全破片の範囲。台座への配置後は台座ローカル座標。

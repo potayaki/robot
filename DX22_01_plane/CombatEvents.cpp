@@ -31,6 +31,12 @@ bool CombatEvents::IsPlayerAlive(PlayerId id) {
     return player && player->GetHp() > 0;
 }
 
+void CombatEvents::RecordWeaponDamage(RunWeapon weapon, int damage) {
+    if (CPlayer* player = Game::GetInstance()->FindPlayer()) {
+        player->RecordWeaponDamage(weapon, damage);
+    }
+}
+
 void CombatEvents::RequestDamage(const DamageRequested& request) {
     if (CPlayer* player = FindPlayerById(request.targetId)) {
         // この呼び出し中に被弾処理が終わるため、同じフレームの次の攻撃には、ここで始まった無敵時間が効く。

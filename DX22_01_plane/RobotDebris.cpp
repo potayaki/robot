@@ -183,6 +183,12 @@ void RobotDebris::WriteMatrices(std::vector<aiMatrix4x4>& pose) const {
     }
 }
 
+void RobotDebris::FinishRecording(const HeightAt& heightAt) {
+    if (m_recordedMatrices.empty()) {
+        Update(static_cast<float>(RecordedPoseSeconds), heightAt);
+    }
+}
+
 bool RobotDebris::PlaceOnPlinth(float topY, float usableRadius) {
     aiVector3D low, high;
     if (!std::isfinite(topY) || !std::isfinite(usableRadius) || usableRadius <= 0.0f ||

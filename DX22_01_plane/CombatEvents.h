@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <optional>
 
+enum class RunWeapon;
+
 /// 1回のプレイに登場したプレイヤー個体のID。再挑戦で作られた機体には新しいIDを割り当てる。
 struct PlayerId {
     std::uint64_t value;
@@ -53,6 +55,8 @@ namespace CombatEvents {
     bool IsPlayerAlive(PlayerId id);
     /// 指定された個体に、その場で届ける。装甲・無敵時間・HPは受け手が判定する。
     void RequestDamage(const DamageRequested& request);
+    /// 敵が実際に失ったHPを、命中させた自機の武器へ加算する。
+    void RecordWeaponDamage(RunWeapon weapon, int damage);
     /// 撃破が確定した時点で演出と報酬に伝える。配送順は EnemyDefeated.cpp にある。
     void NotifyEnemyDefeated(const EnemyDefeated& event);
 } // namespace CombatEvents

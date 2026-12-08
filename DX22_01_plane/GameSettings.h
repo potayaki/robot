@@ -1,10 +1,13 @@
 ﻿#pragma once
 
+struct ImFontGlyphRangesBuilder;
+
 // ユーザーごとの設定。描画・入力側にも、画面に表示する値と同じ値を渡す。
 namespace GameSettings {
     void Load();
     void Shutdown();
     void DrawControls();
+    void AddSettingsGlyphs(ImFontGlyphRangesBuilder& glyphs);
     void PlayMenuSound();
     void PlayShotSound();
     void PlayImpactSound();

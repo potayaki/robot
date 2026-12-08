@@ -229,8 +229,7 @@ void CPlayer::ApplyLandingImpact(const Ground& ground) {
         // 地表を伝う衝撃なので、斜面でも敵自身の足元で高さを測る。
         if (target.center.y - target.radius <=
             ground.HeightAt(target.center.x, target.center.z) + impactHeight) {
-            int damage = impactDamage;
-            enemy->OnDirectionalHit(damage, offset);
+            enemy->OnWeaponHit(RunWeapon::Landing, impactDamage, offset);
         }
     }
 }
@@ -260,7 +259,7 @@ void CPlayer::UpdateAutoWeapons() {
     if (shockRank > 0 && m_shockwaveTimer <= 0) {
         const float radius = static_cast<float>(UpgradeBalance::ShockwaveBaseRadius +
                                                 UpgradeBalance::ShockwaveRadiusPerRank * shockRank);
-        int damage = UpgradeBalance::BaseAutoWeaponDamage + shockRank;
+        const int damage = UpgradeBalance::BaseAutoWeaponDamage + shockRank;
 
         // 敵の中心だけでなく当たり判定半径も含め、大型の敵の端にも命中させる。
         for (auto enemy : Game::GetInstance()->GetObjects<EnemyTarget>()) {
@@ -270,7 +269,7 @@ void CPlayer::UpdateAutoWeapons() {
             const auto sphere = enemy->GetCollisionSphere();
             const float reach = radius + sphere.radius;
             if ((sphere.center - m_position).LengthSquared() <= reach * reach) {
-                enemy->OnDirectionalHit(damage, sphere.center - m_position);
+                enemy->OnWeaponHit(RunWeapon::Shockwave, damage, sphere.center - m_position);
             }
         }
 
@@ -323,8 +322,8 @@ void CPlayer::UpdateAutoWeapons() {
                 SparkAt(Vector3::Lerp(from, to, i / static_cast<float>(LightningSegments)),
                         Color(0.7f, 0.9f, 1.0f, 1.0f));
             }
-            int damage = UpgradeBalance::BaseAutoWeaponDamage + lightningRank;
-            nearest->OnDirectionalHit(damage, to - from);
+            const int damage = UpgradeBalance::BaseAutoWeaponDamage + lightningRank;
+            nearest->OnWeaponHit(RunWeapon::Lightning, damage, to - from);
 
             // 次の検索の起点を、今命中した敵の位置へ移す。
             from = to;

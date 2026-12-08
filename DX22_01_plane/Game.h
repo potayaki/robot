@@ -109,6 +109,11 @@ public:
 
     void ChangeScene(SceneName sName); //シーンの変更
 
+#ifdef _DEBUG
+    /// デバッグ用のシーン移動メニュー。モーダル内で選択した場合は元のポップアップも閉じる。
+    static void DrawDebugSceneMenu(bool insideModal = false);
+#endif
+
     void DeleteAllObject(); //オブジェクトをすべて削除
 
     //オブジェクトを追加する(テンプレート関数

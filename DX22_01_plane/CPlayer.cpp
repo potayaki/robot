@@ -2,6 +2,7 @@
 /// @brief プレイヤーの移動、照準、射撃、ロボットの姿勢更新。
 
 #include "CPlayer.h"
+#include "ClearReport.h"
 #include "GameSettings.h"
 #include "LowHealthGlitchStrength.h"
 #include "Ground.h"
@@ -62,6 +63,10 @@ CPlayer::~CPlayer() {
     Uninit();
 }
 
+ClearReport CPlayer::CaptureClearReport() const {
+    return ClearReport::Capture(m_weaponStats, m_progression);
+}
+
 void CPlayer::Init() {
     m_landingImpactArmed = false;
     m_body = std::make_unique<PlayerRobotModel>();
@@ -80,12 +85,7 @@ void CPlayer::Update() {
         m_landingImpactArmed = false;
         m_leakCharge = 1.0f;
         // 操作は止めても死亡演出は更新する。開始処理はモデル側で1回だけ実行される。
-        m_body->SetPosition(m_position);
-        m_body->SetRotation(Vector3(0.0f, m_lowerBodyYaw, 0.0f));
-        const Ground* ground = Ground::Current();
-        const float groundY = ground ? ground->HeightAt(m_position.x, m_position.z)
-                                     : m_position.y - GetCollisionSphere().radius;
-        m_body->BeginBreakApart(groundY);
+        m_body->BeginBreakApart(m_position, m_lowerBodyYaw);
         m_body->AdvanceBreakApart(deltaSeconds);
         m_velocity = Vector3::Zero;
         m_airControlVelocity = Vector3::Zero;
@@ -210,6 +210,9 @@ void CPlayer::CreateOrbs(int count) {
 }
 
 std::unique_ptr<PlayerRobotModel> CPlayer::TakeWreckage() {
+    if (m_body) {
+        m_body->PrepareResultWreckage(m_position, m_lowerBodyYaw);
+    }
     return std::move(m_body);
 }
 

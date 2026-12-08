@@ -50,6 +50,8 @@ public:
     void Start(const RobotAnimationRig& rig, const aiMatrix4x4& modelToWorld, float groundY);
     /// 経過時間と入力に合わせて状態を更新する。
     void Update(float deltaSeconds, const HeightAt& heightAt = {});
+    /// 直接結果へ移るときも、通常の死亡演出と同じ固定ステップの姿勢を残す。
+    void FinishRecording(const HeightAt& heightAt = {});
     void Reset();
 
     bool IsActive() const {

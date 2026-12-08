@@ -4,6 +4,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <random>
 #include <vector>
 #include <string>
@@ -169,6 +170,10 @@ class SurvivorProgression {
     // 撃破で前者が上がり、報酬を選択・取得した時点で後者が上がる。
     /// 強化の種類ごとに現在の取得レベルを保持する配列。
     std::array<int, static_cast<size_t>(UpgradeId::Count)> m_ranks{};
+    /// プレゼントを除き、レベルアップ時に自分で選んだ回数。
+    std::array<int, static_cast<size_t>(UpgradeId::Count)> m_selectionCounts{};
+    /// 最多の選択回数に先に到達したスキル。まだ選んでいなければ空。
+    std::optional<UpgradeId> m_mostSelectedSkill;
     /// 抽選を行う乱数生成器。
     std::mt19937 m_random;
     /// プレイヤーの現在のレベル。
@@ -190,6 +195,13 @@ public:
     explicit SurvivorProgression(unsigned seed = std::random_device{}()) : m_random(seed) {}
 
     int Rank(UpgradeId id) const;
+    /// レベルアップ時にこのスキルを選んだ回数。回復報酬は数えない。
+    int SelectionCount(UpgradeId id) const;
+
+    /// 今回の機体レポートで紹介する、最も多く選んだスキル。
+    std::optional<UpgradeId> MostSelectedSkill() const {
+        return m_mostSelectedSkill;
+    }
 
     int Level() const {
         return m_level;

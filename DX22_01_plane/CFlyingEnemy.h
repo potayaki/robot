@@ -100,6 +100,11 @@ public:
     void Draw(Camera* cam) override;
     /// 使用した資源を解放して終了する。
     void Uninit() override;
+
+    int GetHp() const override {
+        return (std::max)(0, m_hp);
+    }
+
     void OnHit(int& damage) override;
     /// 出現時の種別を設定し、最大HPと簡易モデルの配色を初期化する。
     void SetRarity(EnemyRarity rarity) override;

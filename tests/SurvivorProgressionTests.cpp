@@ -11,6 +11,33 @@
 #include <set>
 
 namespace {
+    void CheckMostSelectedSkill() {
+        SurvivorProgression growth(64);
+        growth.AddExperience(UpgradeBalance::InitialRequiredExperience);
+        UpgradeId first;
+        assert(!growth.Select(growth.Choices().size(), first) && !growth.MostSelectedSkill());
+        assert(growth.Select(0, first));
+        assert(growth.MostSelectedSkill() == first && growth.SelectionCount(first) == 1);
+
+        // 最初のスキルをもう選ばずに進める。同数では最初のスキルが残り、2回選んだものが追い越す。
+        std::set<UpgradeId> others;
+        for (int i = 0; i < static_cast<int>(UpgradeId::Count); ++i) {
+            growth.AddExperience(growth.RequiredExperience() / UpgradeBalance::ExperienceUnit);
+            const auto& choices = growth.Choices();
+            const auto next =
+                std::find_if(choices.begin(), choices.end(), [first](UpgradeId id) { return id != first; });
+            UpgradeId granted;
+            assert(next != choices.end() && growth.Select(next - choices.begin(), granted));
+            if (others.insert(granted).second) {
+                assert(growth.MostSelectedSkill() == first && growth.SelectionCount(granted) == 1);
+            } else {
+                assert(growth.MostSelectedSkill() == granted && growth.SelectionCount(granted) == 2);
+                return;
+            }
+        }
+        assert(false); // 種類数より多く選べば、必ずどれかが2回選ばれる。
+    }
+
     void CheckOrbMagnetRewards() {
         SurvivorProgression growth(124);
         const auto id = UpgradeId::OrbMagnet;
@@ -53,6 +80,7 @@ namespace {
 } // namespace
 
 int main() {
+    CheckMostSelectedSkill();
     CheckOrbMagnetRewards();
     CheckEmergencyShield();
     // 全レベルで攻撃力・射程が上昇し、攻撃間隔が短縮される。表示文も単体追従仕様。
@@ -95,6 +123,7 @@ int main() {
         }
     }
     assert(debugGrowth.Choices().size() == 1 && debugGrowth.Choices()[0] == UpgradeId::Heal);
+    assert(!debugGrowth.MostSelectedSkill());
 
     // 下げる操作も通常の下限を守り、報酬・経験値を巻き戻さない。
     const auto maxedChoices = debugGrowth.Choices();
@@ -201,6 +230,7 @@ int main() {
     assert(GetUpgradeEffectText(UpgradeId::RapidFire, 1).find("0.085") != std::string::npos);
     assert(chest.Choices().size() == 1 && chest.Choices()[0] == UpgradeId::Heal);
     assert(chest.Select(0, reward) && reward == UpgradeId::Heal);
+    assert(!chest.MostSelectedSkill() && chest.SelectionCount(UpgradeId::Heal) == 0);
 
     // Fractional XP bonuses must accumulate even when each kill awards only one XP.
     SurvivorProgression bonus(91);
@@ -212,6 +242,7 @@ int main() {
 
     // A new run has no upgrades or pending rewards, even after a maxed-out previous run.
     SurvivorProgression fresh(1);
+    assert(!fresh.MostSelectedSkill());
     assert(fresh.Level() == 1 && fresh.Experience() == 0 && !fresh.IsChoosing());
     for (int i = 0; i < static_cast<int>(UpgradeId::Count); ++i) {
         assert(fresh.Rank(static_cast<UpgradeId>(i)) == 0);

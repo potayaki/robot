@@ -49,6 +49,7 @@ $cases = @(
     @{ Name = 'EyeTurretTests'; Sources = @() },
     @{ Name = 'MissileFlightTests'; Sources = @('Bezier.cpp') },
     @{ Name = 'SurvivorProgressionTests'; Sources = @('SurvivorProgression.cpp') },
+    @{ Name = 'ClearReportTests'; Sources = @('SurvivorProgression.cpp') },
     @{ Name = 'BoarAnimationTests'; Sources = @('BoarAnimationRig.cpp') },
     @{ Name = 'RobotAnimationTests'; Sources = @('RobotAnimationRig.cpp') },
     @{ Name = 'FbxOrientationTests'; Sources = @('RobotAnimationRig.cpp') },

@@ -19,11 +19,14 @@ namespace {
     }
 } // namespace
 
-void EnemyTarget::OnDirectionalHit(int& damage, const DirectX::SimpleMath::Vector3& incoming) {
-    if (!IsDead() && damage > 0) {
-        m_hitReaction.Start(Game::GetInstance()->m_gameTime, incoming);
-        OnHit(damage);
+void EnemyTarget::OnWeaponHit(RunWeapon weapon, int damage, const DirectX::SimpleMath::Vector3& incoming) {
+    if (IsDead() || damage <= 0) {
+        return;
     }
+    const int previousHp = GetHp();
+    m_hitReaction.Start(Game::GetInstance()->m_gameTime, incoming);
+    OnHit(damage);
+    CombatEvents::RecordWeaponDamage(weapon, previousHp - GetHp());
 }
 
 EnemyHitPose EnemyTarget::HitPose() {

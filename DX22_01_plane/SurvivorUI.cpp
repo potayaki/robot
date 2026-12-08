@@ -460,6 +460,9 @@ void CPlayer::DrawSurvivorUI() {
         if (!m_showLoadout) {
             ImGui::CloseCurrentPopup();
         }
+#ifdef _DEBUG
+        Game::DrawDebugSceneMenu(true);
+#endif
         ImGui::TextColored(ImVec4(0.5f, 0.85f, 1, 1), "%s",
                            Text(u8"ゲーム停止中 / Tab または下のボタンで戻る"));
         ImGui::TextUnformatted(
@@ -540,6 +543,9 @@ void CPlayer::DrawSurvivorUI() {
     if (ImGui::BeginPopupModal("SurvivorLevelUp", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar)) {
+#ifdef _DEBUG
+        Game::DrawDebugSceneMenu(true);
+#endif
         ImGui::TextColored(ImVec4(0.5f, 0.85f, 1, 1), "%s  Lv.%d", Text(u8"レベルアップ！"),
                            m_progression.Level());
         ImGui::TextUnformatted(Text(u8"武器・スキルを1つ選択。クリック、または数字キー 1 / 2 / 3"));

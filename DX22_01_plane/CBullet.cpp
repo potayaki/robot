@@ -147,7 +147,7 @@ void CBullet::Update() {
     // ----- 5. 最初に接触した相手にだけ命中させる -----
     // 同じフレームで敵と地面の両方を通っても、手前にある方だけに命中させる。
     if (firstEnemy != nullptr && enemyHitFraction <= groundHitFraction) {
-        firstEnemy->OnDirectionalHit(m_damage, m_velocity);
+        firstEnemy->OnWeaponHit(RunWeapon::Bullet, m_damage, m_velocity);
         if (!firstEnemy->IsDead()) {
             GameSettings::PlayImpactSound();
             if (!particleManagers.empty()) {

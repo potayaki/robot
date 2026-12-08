@@ -27,6 +27,11 @@ public:
     void DrawTelegraph(Camera* camera);
     /// 使用した資源を解放して終了する。
     void Uninit() override;
+
+    int GetHp() const override {
+        return (std::max)(0, m_hp);
+    }
+
     void OnHit(int& damage) override;
     /// 出現時の種別を設定し、最大HP・移動速度を初期化する。予備動作の秒数は維持する。
     void SetRarity(EnemyRarity rarity) override;

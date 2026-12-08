@@ -6,6 +6,7 @@
 #include "GameRules.h"
 #include "GameSettings.h"
 #include "GameTime.h"
+#include "GameUIFont.h"
 #include "DisplayPlinthMesh.h"
 #include "FbxImportSettings.h"
 #include "MeshRenderer.h"
@@ -654,11 +655,21 @@ void TitleScene::DrawUI() {
         ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.05f, 0.078f, 0.09f, 0.97f));
         ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0, 0, 0, 0));
         if (ImGui::BeginPopupModal("##TitlePanel", nullptr, flags)) {
+            const bool settings = !m_inspectedEnemy && m_diorama->m_page == Diorama::MenuPage::Settings;
             ImGui::SetWindowFontScale(scale);
+            if (settings) {
+                ImGui::PushFont(GameUIFont::ForSize(ImGui::GetFontSize()));
+            }
+#ifdef _DEBUG
+            Game::DrawDebugSceneMenu(true);
+#endif
             if (m_inspectedEnemy) {
                 DrawEnemyInspector();
             } else {
                 DrawMenuPanel();
+            }
+            if (settings) {
+                ImGui::PopFont();
             }
             ImGui::EndPopup();
         }
@@ -689,7 +700,9 @@ void TitleScene::DrawMenuPanel() {
     ImGui::Separator();
     if (settings) {
         if (ImGui::BeginChild("SettingsBody")) {
+            ImGui::PushFont(GameUIFont::ForSize(ImGui::GetFontSize()));
             GameSettings::DrawControls();
+            ImGui::PopFont();
         }
         ImGui::EndChild();
     } else if (const auto enemy = m_diorama->m_rules.Draw()) {
