@@ -76,7 +76,7 @@ namespace {
     };
 } // namespace
 
-bool ForestModel::Load(const char* path, const char* texturePath, bool windAffected) {
+bool ForestModel::Load(const char* path, const char* texturePath, Surface surface) {
     ForestMesh source;
     if (!source.Load(path)) {
         return false;
@@ -105,9 +105,24 @@ bool ForestModel::Load(const char* path, const char* texturePath, bool windAffec
     m_material = std::move(material);
     m_texture = std::move(texture);
     m_rasterizer = std::move(state);
-    m_shader.Create(windAffected ? "shader/forestFoliageVS.hlsl" : "shader/groundSkyVS.hlsl",
-                    "shader/forestSceneryPS.hlsl");
+    const char* vertexShader = "shader/groundSkyVS.hlsl";
+    const char* pixelShader = "shader/forestSceneryPS.hlsl";
+    if (surface == Surface::Bush) {
+        pixelShader = "shader/forestUnderbrushPS.hlsl";
+    } else if (surface == Surface::GroundCover) {
+        vertexShader = "shader/forestFoliageVS.hlsl";
+        pixelShader = "shader/forestGroundCoverPS.hlsl";
+    }
+    m_shader.Create(vertexShader, pixelShader);
     m_indexCount = static_cast<unsigned int>(source.GetIndices().size());
+    if (surface == Surface::Solid) {
+        std::vector<Vector3> positions;
+        positions.reserve(source.GetVertices().size());
+        for (const auto& vertex : source.GetVertices()) {
+            positions.push_back(vertex.position);
+        }
+        m_cameraMesh.Build(positions, source.GetIndices());
+    }
     return true;
 }
 

@@ -11,7 +11,6 @@ namespace AimCursor {
     constexpr float MissileDiameter = 256.0f;
     // crosshair1310.pngは128px画像の中心から約60pxの位置に円の外周がある。
     constexpr float MissileRadius = MissileDiameter * (60.0f / 128.0f);
-    constexpr float FieldOfView = DirectX::XM_PI / 4.0f;
 
     // 現在のカメラとカーソルから作る、ミサイル・誘導弾共通の探索範囲。
     // 描画済みの行列には依存しないため、HUDが2Dカメラを使った後でも正しく判定できる。
@@ -36,9 +35,12 @@ namespace AimCursor {
         bool m_valid = false;
 
     public:
-        Region(const Vector3& origin, const Vector3& target, const Vector2& cursor, float screenHeight)
+        /// verticalFov は3D描画に使うカメラの縦画角（ラジアン）。
+        Region(const Vector3& origin, const Vector3& target, const Vector2& cursor, float screenHeight,
+               float verticalFov)
             : m_origin(origin), m_forward(target - origin), m_cursor(cursor) {
-            if (screenHeight <= 0 || m_forward.LengthSquared() < 0.000001f) {
+            if (screenHeight <= 0 || !(verticalFov > 0 && verticalFov < DirectX::XM_PI) ||
+                m_forward.LengthSquared() < 0.000001f) {
                 return;
             }
             m_forward.Normalize();
@@ -48,7 +50,7 @@ namespace AimCursor {
             }
             m_right.Normalize();
             m_up = m_forward.Cross(m_right);
-            m_focalLength = screenHeight * 0.5f / std::tan(FieldOfView * 0.5f);
+            m_focalLength = screenHeight * 0.5f / std::tan(verticalFov * 0.5f);
             m_cursorRay = m_forward * m_focalLength + m_right * cursor.x + m_up * cursor.y;
             m_cursorRay.Normalize();
             m_valid = true;

@@ -1,5 +1,6 @@
 ﻿/// @brief ボスの攻撃時計と、直線突進の加速・接触・境界を検証。
 #include "../DX22_01_plane/BossAttackRules.h"
+#include "../DX22_01_plane/BossRangedAim.h"
 #include "../DX22_01_plane/BossBattleRules.h"
 #include "../DX22_01_plane/BossRushPath.h"
 #include "../DX22_01_plane/ForestCraterField.h"
@@ -166,7 +167,114 @@ void CheckGroundRushAfterImpact() {
     }));
 }
 
+void CheckRangedAim() {
+    const Vector3 start(0, 55, 0), player(0, 10, 180);
+    const Vector3 velocity(60, 0, 0);
+    for (int fps : {30, 60, 144}) {
+        BossRangedAim::PlayerMotion motion;
+        const float dt = 1.0f / fps;
+        motion.Observe(player, dt);
+        assert(motion.Velocity() == Vector3::Zero);
+        for (int i = 1; i <= fps * 2; ++i) {
+            // 上下に跳びながら歩いても水平の実移動だけを先読みする。
+            motion.Observe(player + (velocity + Vector3(0, 5, 0)) * (i * dt), dt);
+        }
+        assert(Vector3::Distance(motion.Velocity(), velocity) < 0.01f);
+        motion.Observe(player + Vector3(400, 0, 0), dt);
+        assert(motion.Velocity() == Vector3::Zero);
+        motion.Observe(player, 0);
+        motion.Observe(player, dt);
+        assert(motion.Velocity() == Vector3::Zero);
+    }
+    BossAttackCycle cycle;
+    cycle.Reset(BossKind::Mushroom);
+    const float warning = cycle.Duration(BossAttackPhase::Windup);
+    for (float sign : {-1.f, 1.f}) {
+        const auto spores = BossRangedAim::SporeCenters(player, velocity, Vector3::UnitZ, warning, sign);
+        assert(spores[0] == player);
+        const auto covered = [&](Vector3 point) {
+            return std::ranges::any_of(
+                spores, [&](Vector3 spore) { return Vector3::Distance(spore, point) <= 55 + 10; });
+        };
+        // 同じ方向に歩くと発動時に胞子の中。円を見て逆へ移動すれば無強化でも抜けられる。
+        assert(covered(player + velocity * warning));
+        assert(!covered(player - velocity * warning));
+    }
+    cycle.Reset(BossKind::Ghost);
+    const float firstWarning = cycle.Duration(BossAttackPhase::Windup);
+    const Vector3 aim = BossRangedAim::SpiritTarget(start, player, velocity, firstWarning);
+    const float flight = Vector3::Distance(start, aim) / BossRangedAim::SpiritSpeed;
+    assert(Vector3::Distance(aim, player + velocity * (firstWarning + flight)) < 17.0f);
+    assert(Vector3::Distance(aim, player - velocity * (firstWarning + flight)) > 17.0f);
+    assert(BossRangedAim::SpiritTarget(start, player, Vector3::Zero, firstWarning) == player);
+    const Vector3 distant = player * 100;
+    assert(Vector3::Distance(distant, BossRangedAim::SpiritTarget(start, distant, velocity, firstWarning)) <
+           206);
+}
+
+void CheckGhostVolley() {
+    BossAttackCycle cycle;
+    cycle.Reset(BossKind::Ghost);
+    auto advance = [&](bool belowHalf) {
+        cycle.Consume(cycle.Remaining());
+        assert(cycle.Advance(belowHalf));
+        return cycle.Phase();
+    };
+    using P = BossAttackPhase;
+    // 予告の途中でHPが半分になっても、予告済みの単発を2連射に変えない。
+    assert(advance(false) == P::Windup && cycle.AttacksPerCycle() == 1);
+    assert(advance(true) == P::Charge);
+    assert(advance(true) == P::Recover);
+    const float counter = cycle.Duration();
+    assert(advance(true) == P::Approach);
+    assert(advance(true) == P::Windup && cycle.AttacksPerCycle() == 2);
+    assert(advance(true) == P::Charge && cycle.ChargeCount() == 1);
+    assert(advance(true) == P::Windup && cycle.Remaining() >= 0.9f);
+    cycle.Consume(cycle.Remaining() - 0.01f);
+    assert(!cycle.Advance(true));
+    assert(advance(true) == P::Charge && cycle.ChargeCount() == 2);
+    assert(advance(true) == P::Recover && cycle.Remaining() == counter);
+    assert(advance(true) == P::Approach);
+}
+
+void CheckSporeExitAtWalls() {
+    using namespace DirectX;
+    const auto clamp = [](Vector3 p, float radius) {
+        // 円形バリアの北西部分に部屋の角が重なる配置。
+        p.x = (std::max)(p.x, radius);
+        p.z = (std::max)(p.z, radius);
+        return BossArena::ClampPosition(p, Vector3(240, 0, 200), 350, radius);
+    };
+    for (float x : {10.f, 40.f, 85.f, 400.f}) {
+        for (float z : {10.f, 40.f, 85.f, 475.f}) {
+            const Vector3 player = clamp(Vector3(x, 0, z), 10);
+            for (int heading = 0; heading < 16; ++heading) {
+                const float angle = heading * XM_2PI / 16;
+                const Vector3 direction(std::sin(angle), 0, std::cos(angle));
+                for (float sign : {-1.f, 1.f}) {
+                    auto fields = BossRangedAim::SporeCenters(player, direction * 60, direction, 1.5f, sign);
+                    for (auto& field : fields) {
+                        field = clamp(field, 55);
+                    }
+                    BossRangedAim::LeaveSporeExit(fields, player, 10, 55, clamp);
+                    bool canEscape = false;
+                    for (int i = 0; i < 24; ++i) {
+                        const float a = i * XM_2PI / 24;
+                        const Vector3 exit = clamp(player + Vector3(std::sin(a), 0, std::cos(a)) * 79, 10);
+                        canEscape |= std::ranges::none_of(
+                            fields, [&](Vector3 field) { return Vector3::Distance(exit, field) <= 65; });
+                    }
+                    assert(canEscape);
+                }
+            }
+        }
+    }
+}
+
 int main() {
+    CheckRangedAim();
+    CheckGhostVolley();
+    CheckSporeExitAtWalls();
     for (const auto kind : {BossKind::Slime, BossKind::Fly, BossKind::Boar}) {
         CheckRush(kind);
     }

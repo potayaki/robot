@@ -8,6 +8,8 @@
 #include "CPlayer.h"
 #include "Game.h"
 #include "AimCursor.h"
+#include "BossFraming.h"
+#include "CForestStage.h"
 #include "Ground.h"
 #include <algorithm>
 #include <cmath>
@@ -17,10 +19,16 @@
 using namespace DirectX::SimpleMath;
 
 namespace {
+    constexpr float FollowFieldOfView = DirectX::XMConvertToRadians(52.0f);
+    constexpr float PresentationFieldOfView = DirectX::XM_PIDIV4;
+    // 注視点を機体中心より上に置き、前方の敵が機体に隠れにくい構図にする。
+    constexpr float FollowTargetHeight = 20.0f;
     // ボス登場の時間配分（ゲーム内秒）。中央の0.30秒がボスを正面に捉えておく時間。
     constexpr float RevealEnter = 0.32f;
     constexpr float RevealReturn = 0.48f;
     constexpr float RevealTotal = RevealEnter + 0.30f + RevealReturn;
+    constexpr float WallLookAhead = 0.28f;
+    constexpr float WallHoldTime = 0.18f;
 
     float Smooth01(float value) {
         const float t = std::clamp(value, 0.0f, 1.0f);
@@ -32,7 +40,8 @@ namespace {
             return;
         }
         const Vector3 offset = eye - anchor;
-        const int samples = std::clamp(static_cast<int>(std::ceil(std::hypot(offset.x, offset.z) / 16.0f)), 6, 64);
+        const int samples =
+            std::clamp(static_cast<int>(std::ceil(std::hypot(offset.x, offset.z) / 16.0f)), 6, 64);
         for (int i = 1; i <= samples; ++i) {
             const float t = static_cast<float>(i) / samples;
             const Vector3 point = anchor + offset * t;
@@ -41,7 +50,62 @@ namespace {
             eye.y = (std::max)(eye.y, anchor.y + (minY - anchor.y) / t);
         }
     }
-}
+
+    // 家屋や門を避ける構図では、機体・ボスに加え、足元の回避経路も同じ透視投影で収める。
+    Vector3 FitSubjects(Vector3& eye, Vector3& target, std::span<Collision::Sphere> subjects, float fov,
+                        float aspect, const Vector3& previous = {}, float seconds = 0, float weight = 1) {
+        Vector3 forward = target - eye;
+        if (forward.x * forward.x + forward.z * forward.z < 0.0001f) {
+            return previous;
+        }
+        forward.Normalize();
+        Vector3 right = Vector3::Up.Cross(forward);
+        right.Normalize();
+        const Vector3 up = forward.Cross(right);
+        for (auto& subject : subjects) {
+            const Vector3 offset = subject.center - eye;
+            subject.center = {offset.Dot(right), offset.Dot(up), offset.Dot(forward)};
+        }
+        const Vector3 shift = BossFraming::Fit(subjects, fov, aspect, previous, seconds);
+        const Vector3 pan = (right * shift.x + up * shift.y) * weight;
+        eye += pan - forward * (shift.z * weight);
+        target += pan;
+        return shift;
+    }
+
+    float ViewAspect() {
+        return static_cast<float>((std::max)(1u, Application::GetWidth())) /
+               static_cast<float>((std::max)(1u, Application::GetHeight()));
+    }
+
+    // 壁を回る途中のレンズで、両者の球に引いた接線から必要な首振りだけを求める。
+    Vector3 KeepActorsInView(const Vector3& eye, Vector3 forward, const Collision::Sphere& player,
+                             const Collision::Sphere& boss, float fov) {
+        Vector3 right = Vector3::Up.Cross(forward);
+        right.Normalize();
+        const Vector3 up = forward.Cross(right);
+        const auto correction = [&](const Vector3& axis, float tangent) {
+            const float limit = std::atan(tangent);
+            float low = -DirectX::XM_PI, high = DirectX::XM_PI;
+            for (const auto& subject : {player, boss}) {
+                const Vector3 offset = subject.center - eye;
+                const float side = offset.Dot(axis), depth = offset.Dot(forward);
+                const float distance = (std::max)(subject.radius, std::hypot(side, depth));
+                const float edge = std::asin(subject.radius / distance);
+                const float center = std::atan2(side, depth);
+                low = (std::max)(low, center + edge - limit);
+                high = (std::min)(high, center - edge + limit);
+            }
+            const float angle = low <= high ? std::clamp(0.0f, low, high) : (low + high) * 0.5f;
+            return std::tan(std::clamp(angle, -0.5f, 0.5f));
+        };
+        const float tangent = std::tan(fov * 0.5f);
+        forward +=
+            right * correction(right, tangent * ViewAspect() * 0.8f) + up * correction(up, tangent * 0.68f);
+        forward.Normalize();
+        return forward;
+    }
+} // namespace
 
 //=======================================
 //初期化処理
@@ -52,7 +116,12 @@ void Camera::Init() {
     m_cameraDirection = 3.14f;
     m_shotKickPending = false;
     m_shotRecoilTime = 0.0f;
+    m_sceneryActive = false;
+    m_hasSceneryPose = false;
+    m_sceneryOrbit = -1;
+    m_bossModel = {};
     EndBossCamera();
+    m_verticalFieldOfView = PresentationFieldOfView;
 
     m_width = Application::GetWidth();
 }
@@ -99,6 +168,7 @@ void Camera::Update() {
             return;
         }
     }
+    m_verticalFieldOfView = PresentationFieldOfView;
     m_position = m_target + Vector3(std::sin(m_cameraDirection) * m_previewRadius, m_previewHeight,
                                     std::cos(m_cameraDirection) * m_previewRadius);
 }
@@ -107,8 +177,8 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
     const Ground* ground = Ground::Current();
     const Vector3 orbit(std::sin(m_cameraDirection), 0, std::cos(m_cameraDirection));
     const float radius = std::hypot(m_followOffset.x, m_followOffset.z);
-    // 毎ステップ、自機の少し上を狙って画面下寄りに映す。この追従位置が登場演出の戻り先にもなる。
-    m_target = player + Vector3::Up * 8.0f;
+    m_verticalFieldOfView = FollowFieldOfView;
+    m_target = player + Vector3::Up * FollowTargetHeight;
     m_position = player + orbit * radius + Vector3::Up * m_followOffset.y;
     ClearTerrain(ground, player, m_position);
 
@@ -135,27 +205,36 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
         m_impactTravel = outward * maxTravel;
         m_impactVelocity -= outward * (std::max)(0.0f, m_impactVelocity.Dot(outward));
     }
-    if (!IsBossRevealActive() && m_rushBlend == 0.0f && m_impactTravel.LengthSquared() < 0.000001f) {
-        m_combatOffset = {};
+    ViewPose pose{m_position, m_target};
+    if (m_bossModel.radius == 0.0f && m_rushBlend == 0.0f && m_impactTravel.LengthSquared() < 0.000001f) {
+        AvoidScenery(pose, player, ground, seconds);
+        m_combatOffset = {pose.eye - m_position, pose.target - m_target};
         return;
     }
 
-    ViewPose pose{m_position, m_target};
     // 突進の予告からカメラを最大14%引き、自機の周囲に進路と回避先を映す。
     const float pull = Smooth01(m_rushBlend) * 0.14f;
     pose.eye += (m_position - m_target) * pull;
+    if (m_bossModel.radius > 0.0f) {
+        // 通常視点から徐々に引き、登場の寄りからは自機とボスの双方が入る構図へ戻す。
+        const float weight = Smooth01((RevealTotal - m_revealRemaining) / RevealEnter);
+        m_bossFrameShift = FrameBoss(pose, player, m_bossFrameShift, seconds, weight);
+    }
 
     if (IsBossRevealActive()) {
         const float elapsed = RevealTotal - m_revealRemaining;
         // blend は自機で0、ボスで1。寄り切ったら1を保ち、最後に移動中の自機へ滑らかに戻す。
         const float blend = Smooth01(elapsed / RevealEnter) * Smooth01(m_revealRemaining / RevealReturn);
+        m_verticalFieldOfView = std::lerp(FollowFieldOfView, PresentationFieldOfView, blend);
         const float yaw = m_cameraDirection + m_revealYawOffset * blend;
-        const float distanceToBoss = std::hypot(player.x - m_revealCenter.x, player.z - m_revealCenter.z);
+        const float distanceToBoss =
+            std::hypot(player.x - m_revealBounds.center.x, player.z - m_revealBounds.center.z);
         // 近い大型ボスは全身を入れ、遠くのボスに対してはカメラの踏み込みすぎを防ぐ。
-        const float shotRadius = (std::max)(m_revealRadius * 4.8f, distanceToBoss + radius - 255.0f);
-        const float orbitRadius = std::lerp(radius * (1.0f + pull), shotRadius, blend);
-        const float eyeHeight = std::lerp(pose.eye.y - m_target.y, 8.0f + 0.58f * m_revealRadius, blend);
-        pose.target = Vector3::Lerp(m_target, m_revealCenter, blend);
+        const float shotRadius = (std::max)(m_revealBounds.radius * 4.8f, distanceToBoss + radius - 255.0f);
+        const Vector3 followArm = pose.eye - pose.target;
+        const float orbitRadius = std::lerp(std::hypot(followArm.x, followArm.z), shotRadius, blend);
+        const float eyeHeight = std::lerp(followArm.y, 8.0f + 0.58f * m_revealBounds.radius, blend);
+        pose.target = Vector3::Lerp(pose.target, m_revealBounds.center, blend);
         if (ground) {
             pose.target.y = (std::max)(pose.target.y, ground->HeightAt(pose.target.x, pose.target.z) + 9.0f);
         }
@@ -164,15 +243,249 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
     pose.eye += m_impactTravel;
     // 注視点も衝撃の一部に追従させ、カメラが押されても照準の振れを抑える。
     pose.target += m_impactTravel * 0.45f;
-    ClearTerrain(ground, pose.target, pose.eye);
+    if (m_bossModel.radius > 0.0f && !IsBossRevealActive()) {
+        // 尾根を越すため視点が上がると、手前のボスが画面下へ切れる場合がある。
+        // 補正後の画角で再度2体を収め、各段階で実際の2本の視線を地表から離す。
+        constexpr int maxTerrainRefits = 5;
+        for (int pass = 0;; ++pass) {
+            const float previousHeight = pose.eye.y;
+            ClearTerrain(ground, player, pose.eye);
+            ClearTerrain(ground, m_bossModel.center, pose.eye);
+            if (pose.eye.y <= previousHeight + 0.01f || pass >= maxTerrainRefits) {
+                break;
+            }
+            FrameBoss(pose, player, Vector3::Zero, 0.0f, 1.0f);
+        }
+    } else {
+        ClearTerrain(ground, pose.target, pose.eye);
+    }
+    AvoidScenery(pose, player, ground, seconds);
     m_combatOffset = {pose.eye - m_position, pose.target - m_target};
 }
 
-void Camera::BeginBossReveal(const Vector3& center, float bossRadius) {
+Vector3 Camera::FrameBoss(ViewPose& pose, const Vector3& player, const Vector3& previousShift, float seconds,
+                          float weight) const {
+    std::array<Collision::Sphere, 2> subjects{{{player, 23}, m_bossModel}};
+    return FitSubjects(pose.eye, pose.target, subjects, FollowFieldOfView, ViewAspect(), previousShift,
+                       seconds, weight);
+}
+
+void Camera::AvoidScenery(ViewPose& pose, const Vector3& player, const Ground* ground, float seconds) {
+    const CForestStage* forest = CForestStage::Current();
+    if (!forest) {
+        m_sceneryActive = false;
+        m_hasSceneryPose = false;
+        m_sceneryOrbit = -1;
+        return;
+    }
+    const bool reveal = IsBossRevealActive();
+    const bool returningToFight = reveal && m_revealRemaining <= RevealReturn;
+    const float revealBlend = reveal ? Smooth01((RevealTotal - m_revealRemaining) / RevealEnter) *
+                                           Smooth01(m_revealRemaining / RevealReturn)
+                                     : 0.0f;
+    // 登場の寄りでは実際に映している主役を守り、開けた場所でのアップはそのまま使う。
+    const Collision::Sphere lead{Vector3::Lerp(player, m_revealBounds.center, revealBlend),
+                                 std::lerp(23.0f, m_revealBounds.radius, revealBlend)};
+    const Collision::Sphere boss =
+        reveal && !returningToFight ? Collision::Sphere{lead.center, 0} : m_bossModel;
+    const bool continuous =
+        m_hasSceneryPose && Vector3::DistanceSquared(m_lastSceneryPlayer, player) < 40.0f * 40.0f;
+    const auto forecast = [&](Vector3 delta) {
+        if (!continuous || seconds <= 0.0f || (reveal && !returningToFight)) {
+            return Vector3::Zero;
+        }
+        delta *= WallLookAhead / seconds;
+        const float extent = delta.Length();
+        return extent > 65.0f ? delta * (65.0f / extent) : delta;
+    };
+    const Vector3 playerTravel = forecast(player - m_lastSceneryPlayer);
+    const Vector3 eyeTravel = forecast(pose.eye - m_lastDesiredEye);
+    m_lastSceneryPlayer = player;
+    m_lastDesiredEye = pose.eye;
+    const bool moving = eyeTravel.LengthSquared() + playerTravel.LengthSquared() > 0.25f;
+    const auto obstruction = [&](const ViewPose& shot, bool ahead = false) {
+        return forest->ScoreCameraObstruction(shot.eye + (ahead ? eyeTravel : Vector3::Zero),
+                                              lead.center + (ahead ? playerTravel : Vector3::Zero),
+                                              lead.radius, boss.center, boss.radius, ground);
+    };
+    const float initialScore = obstruction(pose);
+    bool clear = initialScore == 0 && (!moving || obstruction(pose, true) == 0);
+    if (returningToFight && clear) {
+        // 演出がまだ見通せても、復帰先に門があればボスのアップから直接、壁手前の戦闘構図へ戻す。
+        ViewPose combat{m_position, m_target};
+        FrameBoss(combat, player, m_bossFrameShift, 0.0f, 1.0f);
+        clear =
+            forest->ScoreCameraObstruction(combat.eye, player, 23.0f, boss.center, boss.radius, ground) == 0;
+    }
+    if (clear && !m_sceneryActive) {
+        m_sceneryPose = pose;
+        m_hasSceneryPose = true;
+        return;
+    }
+    const ViewPose previous = continuous ? m_sceneryPose : pose;
+    // レンズ位置と視線角を別々に制限し、壁の左右の構図が入れ替わっても1ステップで飛び越えない。
+    const auto advance = [&](const ViewPose& goal) {
+        if (!continuous) {
+            return goal;
+        }
+        const float follow = 1.0f - std::exp(-9.0f * seconds);
+        const Vector3 offset = goal.eye - previous.eye;
+        const float move = (returningToFight ? 1250.0f : reveal ? 760.0f : 330.0f) * seconds;
+        const Vector3 eye =
+            previous.eye + offset * (std::min)(follow, move / (std::max)(0.001f, offset.Length()));
+        Vector3 from = previous.target - previous.eye, to = goal.target - goal.eye;
+        const float focus = std::lerp(from.Length(), to.Length(), follow);
+        from.Normalize();
+        to.Normalize();
+        const float maxTurn = DirectX::XMConvertToRadians(reveal ? 155.0f : 105.0f) * seconds;
+        const auto turnToward = [&](const Vector3& direction, float fraction) {
+            Vector3 axis = from.Cross(direction);
+            if (axis.LengthSquared() < 0.00000001f) {
+                return from;
+            }
+            axis.Normalize();
+            const float angle = std::acos(std::clamp(from.Dot(direction), -1.0f, 1.0f));
+            return Vector3::TransformNormal(
+                from, Matrix::CreateFromAxisAngle(axis, (std::min)(angle * fraction, maxTurn)));
+        };
+        Vector3 direction = turnToward(to, follow);
+        if (!reveal && boss.radius > 0.0f) {
+            direction = turnToward(
+                KeepActorsInView(eye, direction, {player, 23.0f}, boss, m_verticalFieldOfView), 1.0f);
+        }
+        return ViewPose{eye, eye + direction * focus};
+    };
+    const auto save = [&](const ViewPose& shot) {
+        pose = shot;
+        m_sceneryPose = shot;
+        m_hasSceneryPose = true;
+        m_sceneryActive = true;
+    };
+    m_sceneryClearTime = clear ? m_sceneryClearTime + seconds : 0.0f;
+    if (clear && (m_sceneryClearTime >= WallHoldTime || m_sceneryOrbit < 0)) {
+        const auto returning = advance(pose);
+        if (obstruction(returning) == 0) {
+            if (Vector3::DistanceSquared(returning.eye, pose.eye) +
+                    Vector3::DistanceSquared(returning.target, pose.target) <
+                0.25f) {
+                m_sceneryActive = false;
+                m_sceneryOrbit = -1;
+                m_sceneryPose = pose;
+                m_hasSceneryPose = true;
+            } else {
+                save(returning);
+            }
+            return;
+        }
+    }
+
+    const Vector3 arm = pose.eye - pose.target;
+    const float yaw = returningToFight ? m_cameraDirection : std::atan2(arm.x, arm.z);
+    const Vector3 back(std::sin(yaw), 0, std::cos(yaw));
+    const Vector3 side(back.z, 0, -back.x);
+    std::array<Collision::Sphere, 8> world{};
+    size_t count = 0;
+    const Collision::Sphere focus = returningToFight ? Collision::Sphere{player, 23.0f} : lead;
+    world[count++] = focus;
+    if (boss.radius > 0.0f) {
+        world[count++] = boss;
+    }
+    if (!reveal || returningToFight) {
+        // 前後の斜め移動も含めて、実際に歩ける地面が画面内に入る位置から見渡す。
+        constexpr std::array<Vector2, 6> lanes{
+            {{-75, 0}, {75, 0}, {-50, 65}, {50, 65}, {-50, -65}, {50, -65}}};
+        for (const auto& lane : lanes) {
+            Vector3 point = forest->ConstrainMovement(player, player + side * lane.x + back * lane.y, 10.0f);
+            point.y = (ground ? ground->HeightAt(point.x, point.z) : player.y - 10.0f) + 8.0f;
+            // 前方には敵が立つ高さも残し、クエスト表示の下から接近を見分けられるようにする。
+            const bool forwardLane = lane.y < 0.0f;
+            world[count++] = {point + Vector3::Up * (forwardLane ? 17.0f : 0.0f), forwardLane ? 23.0f : 6.0f};
+        }
+    }
+    const float aspect = ViewAspect();
+
+    struct Orbit {
+        float yaw, pitch;
+    };
+
+    // まず入力の方位に沿った斜め上の視点を試す。壁際・角では左右にも回り込める。
+    constexpr std::array<Orbit, 20> orbits{{{0, 32},   {0, 44},   {0, 56},   {26, 35},  {-26, 35},
+                                            {26, 48},  {-26, 48}, {48, 36},  {-48, 36}, {48, 50},
+                                            {-48, 50}, {66, 38},  {-66, 38}, {66, 54},  {-66, 54},
+                                            {82, 44},  {-82, 44}, {0, 69},   {42, 66},  {-42, 66}}};
+    const auto candidate = [&](int index) {
+        const auto& orbit = orbits[index];
+        const float heading = yaw + DirectX::XMConvertToRadians(orbit.yaw);
+        const float pitch = DirectX::XMConvertToRadians(orbit.pitch);
+        const Vector3 boom(std::sin(heading) * std::cos(pitch), std::sin(pitch),
+                           std::cos(heading) * std::cos(pitch));
+        const float distance = reveal && !returningToFight ? (std::max)(175.0f, focus.radius * 4.8f) : 175.0f;
+        ViewPose shot{focus.center + boom * distance, focus.center};
+        for (int pass = 0; pass < 3; ++pass) {
+            auto subjects = world;
+            const Vector3 headroom =
+                pass == 0 && !reveal && boss.radius == 0 ? Vector3(0, 12, 0) : Vector3::Zero;
+            FitSubjects(shot.eye, shot.target, std::span(subjects).first(count),
+                        returningToFight ? FollowFieldOfView : m_verticalFieldOfView, aspect, headroom);
+            const float y = shot.eye.y;
+            ClearTerrain(ground, focus.center, shot.eye);
+            if (boss.radius > 0) {
+                ClearTerrain(ground, boss.center, shot.eye);
+            }
+            if (shot.eye.y - y < 0.02f) {
+                break;
+            }
+        }
+        return shot;
+    };
+    m_sceneryReselect -= seconds;
+    int selected = m_sceneryOrbit;
+    const ViewPose retained = selected >= 0 ? candidate(selected) : pose;
+    const float retainedScore = selected >= 0 ? obstruction(retained) : initialScore;
+    ViewPose best = retained;
+    float bestScore = retainedScore;
+    // 同等の候補が左右にある場合は直前の側を優先する。遮られた場合は待たずに選び直す。
+    if (selected < 0 || bestScore > 0 || m_sceneryReselect <= 0.0f) {
+        float lowestCost = FLT_MAX;
+        for (int index = 0; index < static_cast<int>(orbits.size()); ++index) {
+            const ViewPose shot = index == m_sceneryOrbit ? retained : candidate(index);
+            const float blocked = index == m_sceneryOrbit ? retainedScore : obstruction(shot);
+            const float ahead = moving ? obstruction(shot, true) : blocked;
+            const ViewPose passage{Vector3::Lerp(previous.eye, shot.eye, 0.35f), shot.target};
+            const float via = continuous ? obstruction(passage) : 0.0f;
+            const float cost =
+                blocked * 1000.0f + ahead * 35.0f + via * 14.0f +
+                Vector3::Distance(lead.center, shot.eye) / 280.0f +
+                Vector3::Distance(previous.eye, shot.eye) / 420.0f + std::abs(orbits[index].yaw) / 70.0f +
+                std::abs(orbits[index].pitch - 41.0f) / 80.0f - (index == m_sceneryOrbit ? 0.35f : 0.0f);
+            if (cost < lowestCost) {
+                lowestCost = cost;
+                selected = index;
+                best = shot;
+                bestScore = blocked;
+            }
+        }
+        m_sceneryReselect = WallHoldTime;
+    }
+    m_sceneryOrbit = selected;
+    auto next = advance(best);
+    if (continuous && obstruction(next) > obstruction(previous)) {
+        // 候補への直線が柱を横切るときは、その場で視線を変えながら少し上へ逃がす。
+        ViewPose above = best;
+        above.eye = previous.eye + Vector3::Up * 90.0f;
+        const auto rising = advance(above);
+        if (obstruction(rising) < obstruction(next)) {
+            next = rising;
+        }
+    }
+    save(next);
+}
+
+void Camera::BeginBossReveal(const Collision::Sphere& revealBounds, const Collision::Sphere& modelBounds) {
     EndBossCamera();
-    m_revealCenter = center;
-    m_revealRadius = bossRadius;
-    const Vector3 towardPlayer = m_target - center;
+    m_revealBounds = revealBounds;
+    m_bossModel = modelBounds;
+    const Vector3 towardPlayer = m_target - revealBounds.center;
     const float angle = std::atan2(towardPlayer.x, towardPlayer.z);
     // 角度差を半周以内に収め、背後のボスへ振り向くときにカメラが大回りするのを防ぐ。
     m_revealYawOffset = std::remainder(angle - m_cameraDirection, DirectX::XM_2PI);
@@ -180,11 +493,26 @@ void Camera::BeginBossReveal(const Vector3& center, float bossRadius) {
 }
 
 void Camera::EndBossCamera() {
+    // 生存中の撃破では最後の戦闘構図から追従へ戻す。死亡・シーン切替時は即座に解除する。
+    const auto* player =
+        (m_bossModel.radius > 0.0f || m_sceneryActive) ? Game::GetInstance()->FindPlayer() : nullptr;
+    if (player && player->GetHp() > 0) {
+        m_sceneryPose = {m_position + m_combatOffset.eye, m_target + m_combatOffset.target};
+        m_hasSceneryPose = true;
+        m_sceneryActive = true;
+        m_sceneryClearTime = 0.25f;
+    } else {
+        m_sceneryActive = false;
+        m_sceneryOrbit = -1;
+        m_combatOffset = {};
+    }
+    m_verticalFieldOfView = FollowFieldOfView;
     m_revealRemaining = 0;
     m_rushFraming = false;
     m_rushBlend = 0;
+    m_bossModel = {};
+    m_bossFrameShift = Vector3::Zero;
     m_pendingImpulse = m_impactVelocity = m_impactTravel = Vector3::Zero;
-    m_combatOffset = {};
 }
 
 void Camera::QueueImpulse(const Vector3& impulse) {
@@ -363,9 +691,6 @@ void Camera::SetCamera(int mode) {
 
         Renderer::SetViewMatrix(&m_viewMatrix);
 
-        //プロジェクション行列の生成
-        constexpr float fieldOfView = AimCursor::FieldOfView; // 照準判定と共通の視野角。
-
         float aspectRatio = static_cast<float>(Application::GetWidth()) /
                             static_cast<float>(Application::GetHeight()); // アスペクト比
         const float nearPlane = m_nearPlane; // ニアクリップ
@@ -374,7 +699,7 @@ void Camera::SetCamera(int mode) {
         //プロジェクション行列の生成
         Matrix projectionMatrix;
         projectionMatrix =
-            DirectX::XMMatrixPerspectiveFovLH(fieldOfView, aspectRatio, nearPlane, farPlane); //左手系
+            DirectX::XMMatrixPerspectiveFovLH(m_verticalFieldOfView, aspectRatio, nearPlane, farPlane); //左手系
 
         Renderer::SetProjectionMatrix(&projectionMatrix);
     } else if (mode == 1) { //2D
@@ -446,7 +771,7 @@ AimCursor::Region Camera::GetAimCursor() const {
     const auto mouse = Input::GetMousePosition();
     const auto pose = GetViewPose();
     return AimCursor::Region(pose.eye, pose.target, Vector2(mouse.x, mouse.y),
-                             static_cast<float>(Application::GetHeight()));
+                             static_cast<float>(Application::GetHeight()), m_verticalFieldOfView);
 }
 
 bool Camera::GetMouseRay(DirectX::SimpleMath::Vector3& rayOrigin,
@@ -462,11 +787,10 @@ bool Camera::GetMouseRay(DirectX::SimpleMath::Vector3& rayOrigin,
     const float ndcY = mouse.y / halfHeight;
 
     // 3D空間での視野角とアスペクト比を考慮して、レイの方向を計算する
-    constexpr float fov = AimCursor::FieldOfView;
     const float aspect =
         static_cast<float>(Application::GetWidth()) / static_cast<float>(Application::GetHeight());
 
-    const float tanHalfFov = tanf(fov * 0.5f);
+    const float tanHalfFov = tanf(m_verticalFieldOfView * 0.5f);
 
     const auto pose = GetViewPose();
     Vector3 forward = pose.target - pose.eye;

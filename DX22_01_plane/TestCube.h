@@ -47,6 +47,9 @@ public:
     void Draw(Camera* cam) override;
     /// 簡易ドローンの部品を、一時的な被弾色で描画する。
     void Draw(Camera* cam, const std::shared_ptr<EnemyTint>& tintResources, float hitFlash);
+    /// 複数の部品に共通のバンク・落下を適用したワールド姿勢で描く。
+    void DrawWorld(Camera* cam, DirectX::SimpleMath::Matrix world,
+                   const std::shared_ptr<EnemyTint>& tintResources, float hitFlash);
     /// 使用した資源を解放して終了する。
     void Uninit() override;
     void SetMaterial(DirectX::SimpleMath::Color col);

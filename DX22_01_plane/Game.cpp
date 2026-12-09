@@ -4,11 +4,15 @@
 #include "Application.h" //GetWindow()を使うために必要
 #include "Game.h"
 #include "GameClearScene.h"
+#include "GameSettings.h"
+#include "FinalVictoryOverlay.h"
 #include "GameUIFont.h"
 #include "Renderer.h"
 #include "input.h"
 #include "billboard.h"
 #include "ExplosionManager.h"
+#include "ChainLightningEffect.h"
+#include "EnemyDeath.h"
 #include "CParticle.h"
 #include "CExperienceOrbManager.h"
 #include "CBullet.h"
@@ -134,7 +138,8 @@ void Game::Update(double elapsedSeconds) {
 
     CPlayer* player = m_instance->FindPlayer();
     m_instance->CaptureGameOver(player);
-    const bool paused = player && !m_instance->m_gameOver && player->IsGameplayPaused();
+    const bool paused =
+        player && !m_instance->m_gameOver && !m_instance->IsFinishingStage() && player->IsGameplayPaused();
 
     // メニューでは矢印と決定キーで選べる。戦闘中のSpaceは自機のジャンプに使う。
     ImGuiIO& io = ImGui::GetIO();
@@ -147,12 +152,41 @@ void Game::Update(double elapsedSeconds) {
     // スロー再生はフレームを間引かず、ゲーム内で進む秒数を小さくする。
     // 一時停止中も毎フレーム計測し、再開時に停止時間を加算しない。
     GameTime::BeginFrame(elapsedSeconds, 1.0f / slowMoLevel, paused);
+    if (m_instance->m_finalVictory.AdvanceBanner(GameTime::UnscaledDeltaSeconds())) {
+        m_instance->ChangeScene(GAME_CLEAR);
+    }
+    // 低FPSで戦闘を複数回更新しても、今回の被弾は最初の描画で明るく見せる。
+    if (player) {
+        player->AdvanceHitFlash(GameTime::UnscaledDeltaSeconds());
+    }
     Input::Update();
     if (sceneChanged) {
         Input::ConsumeTriggers();
     }
 
     while (GameTime::NextStep()) {
+        if (m_instance->IsFinishingStage()) {
+            // 撃破時の視点と戦績を保つ。残っている爆発・粒子・電撃だけは最後まで動かす。
+            auto* death = m_instance->m_finalVictory.Death();
+            if (death) {
+                death->Update();
+            }
+            for (auto& object : m_instance->m_objects) {
+                if (!object->IsDead() && (dynamic_cast<ParticleManager*>(object.get()) ||
+                                          dynamic_cast<ExplosionManager*>(object.get()) ||
+                                          dynamic_cast<ChainLightningEffect*>(object.get()))) {
+                    object->Update();
+                }
+            }
+            if (death && death->IsDead()) {
+                m_instance->AnnounceFinalVictory();
+                break;
+            }
+            if (m_instance->m_sceneChangePending) {
+                break;
+            }
+            continue;
+        }
         if (m_instance->m_gameOver && player) {
             // 死亡後は残骸だけを動かす。時間・敵・報酬は確定時から進めない。
             player->Update();
@@ -185,14 +219,13 @@ void Game::Update(double elapsedSeconds) {
                 a->Update();
             }
             // 更新途中でレベルアップした場合も、それ以降の敵から被弾させない。
-            if (m_instance->m_sceneChangePending ||
+            if (m_instance->m_sceneChangePending || m_instance->IsFinishingStage() ||
                 (player && (player->GetHp() <= 0 || player->IsGameplayPaused()))) {
                 break;
             }
         }
 
-        // 最後のボスの撃破が確定したら戦闘をここで終え、次フレームの先頭でクリア画面へ移る。
-        if (m_instance->m_sceneChangePending) {
+        if (m_instance->m_sceneChangePending || m_instance->IsFinishingStage()) {
             break;
         }
 
@@ -228,6 +261,15 @@ void Game::Update(double elapsedSeconds) {
         DrawDebugSceneMenu();
         ImGui::EndMainMenuBar();
     }
+#endif
+    // 撃破したボスの予告や次の目標を出さず、勝利表示中は戦闘用UIの入力も受け取らない。
+    if (m_instance->IsFinishingStage()) {
+        if (m_instance->m_finalVictory.ShowingBanner()) {
+            DrawFinalVictoryOverlay(m_instance->m_finalVictory.BannerElapsed());
+        }
+        return;
+    }
+#ifdef _DEBUG
     // 数字キー1～3は報酬選択に使用するため、以前のHPデバッグショートカットは廃止。
     std::vector<CPlayer*> GUIPlayer = GetInstance()->GetObjects<CPlayer>();
     // Debugの一時停止中もCollisionや各種数値を確認・変更できるように表示する。
@@ -501,6 +543,7 @@ void Game::Draw() {
     // 透明な爆発と粒子は、生成された順番に関係なく本体の後で描く。
     const auto isEffect = [](Object* object) {
         return dynamic_cast<ParticleManager*>(object) != nullptr ||
+               dynamic_cast<ChainLightningEffect*>(object) != nullptr ||
                dynamic_cast<CExperienceOrbManager*>(object) != nullptr ||
                dynamic_cast<ExplosionManager*>(object) != nullptr ||
                dynamic_cast<billboard*>(object) != nullptr ||
@@ -537,9 +580,11 @@ void Game::Draw() {
 
     // 不透明な地形・敵を描いた後で、砲台のレーザーを重ねる。
     // 後から出現した敵に光線が不自然に上書きされることを防ぐ。
-    for (auto manager : m_instance->GetObjects<AutoTurretManager>()) {
-        for (auto turret : manager->GetPool()) {
-            turret->DrawLaser(&m_instance->m_camera);
+    if (!m_instance->IsFinishingStage()) {
+        for (auto manager : m_instance->GetObjects<AutoTurretManager>()) {
+            for (auto turret : manager->GetPool()) {
+                turret->DrawLaser(&m_instance->m_camera);
+            }
         }
     }
 
@@ -637,7 +682,7 @@ void Game::Draw() {
     m_instance->m_collisionDebug.Draw(&m_instance->m_camera, markers);
 #endif // _DEBUG
 
-    if (!players.empty()) {
+    if (!players.empty() && !m_instance->IsFinishingStage()) {
         auto player = players.front();
         const float glitchTime = static_cast<float>(m_instance->m_gameTime) + m_instance->m_deathElapsed;
         m_instance->m_lowHealthGlitch.Draw(LowHealthGlitchStrength(player->GetHp(), player->GetMaxHp()),
@@ -645,8 +690,10 @@ void Game::Draw() {
     }
     // Collisionの線でHP・クロスヘア・ミニマップを隠さないよう、HUDは最後に重ねる。
     Renderer::SetDepthEnable(false);
-    for (auto& a : m_instance->m_uis) {
-        a->Draw(&m_instance->m_camera);
+    if (!m_instance->IsFinishingStage()) {
+        for (auto& a : m_instance->m_uis) {
+            a->Draw(&m_instance->m_camera);
+        }
     }
     Renderer::SetDepthEnable(true);
     ImGui::Render();
@@ -696,6 +743,34 @@ void Game::ChangeScene(SceneName sName) {
     m_sceneChangePending = true;
 }
 
+void Game::FinishStageAfterDefeat(EnemyDeath* death) {
+    if (IsFinishingStage() || m_sceneChangePending) {
+        return;
+    }
+    if (death && !death->IsDead()) {
+        m_finalVictory.WatchDeath(*death);
+    } else {
+        AnnounceFinalVictory();
+    }
+}
+
+void Game::AnnounceFinalVictory() {
+    if (m_finalVictory.Announce()) {
+        // 戦闘更新を止めているため、飛びかけの弾を勝利プレートの後ろに浮かせない。
+        for (auto* pool : GetObjects<BulletManager>()) {
+            for (auto* bullet : pool->GetPool()) {
+                bullet->SetActive(false);
+            }
+        }
+        for (auto* pool : GetObjects<MissileManager>()) {
+            for (auto* missile : pool->GetPool()) {
+                missile->SetActive(false);
+            }
+        }
+        GameSettings::PlayStageVictorySound();
+    }
+}
+
 namespace {
     RunResult CaptureRunResult(Game& game, const CPlayer& player) {
         RunResult result;
@@ -710,12 +785,16 @@ namespace {
 } // namespace
 
 void Game::CaptureGameOver(CPlayer* player) {
-    if (m_gameOver || !player || player->GetHp() > 0) {
+    if (m_gameOver || IsFinishingStage() || !player || player->GetHp() > 0) {
         return;
     }
     m_gameOver = true;
     // 死亡後は通常のカメラ更新が止まるので、ここでボス注視や突進の引きを解除して自機を映す。
     m_camera.EndBossCamera();
+    // 死亡演出中は戦闘時間が止まるため、連鎖中の稲妻を空中に残さない。
+    for (auto* lightning : GetObjects<ChainLightningEffect>()) {
+        lightning->Destroy();
+    }
     // 死亡演出では粒子プールの時間が止まる。分解前の放電を空中に残さない。
     for (auto pool : GetObjects<ParticleManager>()) {
         for (auto particle : pool->GetPool()) {
@@ -778,6 +857,7 @@ void Game::ApplySceneChange() {
 }
 
 void Game::DeleteAllObject() {
+    m_finalVictory = {};
     // 子UIを参照するオブジェクトがあるため、先に全Uninitを済ませてからメモリを解放する。
     for (auto& o : m_instance->m_objects) {
         o->Uninit();

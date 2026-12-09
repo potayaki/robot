@@ -1,5 +1,6 @@
 ﻿/// @brief 森の移動境界、ボス戦との交差領域、実素材の向きと材質色を検証する。
 #include "../DX22_01_plane/ForestLayout.h"
+#include "../DX22_01_plane/ForestCameraMesh.h"
 #include "../DX22_01_plane/ForestMeadow.h"
 #include "../DX22_01_plane/ForestCraterField.h"
 #include "../DX22_01_plane/BossBattleRules.h"
@@ -14,6 +15,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using DirectX::SimpleMath::Vector3;
 
@@ -210,7 +212,53 @@ namespace {
         Require(dimension(16) > 0 && dimension(20) > 0, std::string(path) + ": empty palette");
     }
 
+    void CheckCameraInsideWall() {
+        ForestCameraMesh mesh;
+        mesh.Build({{-1, -1, -1},
+                    {1, -1, -1},
+                    {1, 1, -1},
+                    {-1, 1, -1},
+                    {-1, -1, 1},
+                    {1, -1, 1},
+                    {1, 1, 1},
+                    {-1, 1, 1}},
+                   {0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4,
+                    3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5});
+        // 壁の内側と、視錐台の手前が壁に触れる距離をともに避ける。
+        assert(mesh.ObstructsEye({0, 0, 0}, 0.02f));
+        assert(mesh.ObstructsEye({0, 0, 1.01f}, 0.02f));
+        assert(!mesh.ObstructsEye({0, 0, 1.1f}, 0.02f));
+    }
+
     void CheckArchOpening(const aiScene& scene, const aiVector3D& low, const aiVector3D& high) {
+        // 描画と同じく、全サブメッシュを高さ1・底面中央原点へ変換する。
+        std::vector<Vector3> vertices;
+        std::vector<unsigned> indices;
+        const aiVector3D bottom((low.x + high.x) * 0.5f, low.y, (low.z + high.z) * 0.5f);
+        for (unsigned i = 0; i < scene.mNumMeshes; ++i) {
+            const auto& mesh = *scene.mMeshes[i];
+            const auto base = static_cast<unsigned>(vertices.size());
+            for (unsigned v = 0; v < mesh.mNumVertices; ++v) {
+                const auto p = (mesh.mVertices[v] - bottom) / (high.y - low.y);
+                vertices.emplace_back(p.x, p.y, p.z);
+            }
+            for (unsigned f = 0; f < mesh.mNumFaces; ++f) {
+                const auto& face = mesh.mFaces[f];
+                for (unsigned c = 0; c < face.mNumIndices; ++c) {
+                    indices.push_back(base + face.mIndices[c]);
+                }
+            }
+        }
+        ForestCameraMesh cameraMesh;
+        cameraMesh.Build(vertices, indices);
+        // 門の通路は前後から見通せる。門柱の裏に回った場合だけ視線が遮られる。
+        assert(!cameraMesh.BlocksSegment({0, 0.2f, -1}, {0, 0.2f, 1}));
+        assert(!cameraMesh.ObstructsEye({0, 0.2f, 0}, 0.02f));
+        for (float x : {-0.42f, 0.42f}) {
+            assert(cameraMesh.BlocksSegment({x, 0.2f, -1}, {x, 0.2f, 1}));
+            assert(cameraMesh.BlocksSegment({x, 0.2f, 1}, {x, 0.2f, -1}));
+            assert(!cameraMesh.BlocksSegment({x, 0.2f, -1}, {x, 0.2f, -0.25f}));
+        }
         const float scale = 456.4f / (high.y - low.y);
         const float centerX = (low.x + high.x) * 0.5f;
         Require((high.z - low.z) * scale <= ForestLayout::GateHalfDepth * 2,
@@ -342,6 +390,7 @@ int main() {
         CheckMissileCraters();
         CheckForestBounds();
         CheckBossBoundaries();
+        CheckCameraInsideWall();
         for (const auto name :
              {"CommonTree_1", "CommonTree_3", "PineTree_1", "BirchTree_1", "Rock_Moss_2", "Rock_1", "Bush_1",
               "Grass_Short", "Flowers", "TreeStump_Moss", "WoodLog_Moss", "Plant_1"}) {

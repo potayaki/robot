@@ -27,6 +27,7 @@
 #include "CSpanner.h"
 #include "CExperienceOrbManager.h"
 #include "ExplosionManager.h"
+#include "ChainLightningEffect.h"
 #include "CAutoturret.h"
 #include "CBossBattle.h"
 #include "AimCursor.h"
@@ -146,6 +147,7 @@ void Stage1Scene::Init() {
     m_mySceneObjects.push_back(Game::GetInstance()->AddObject<MissileManager>());
     m_mySceneObjects.push_back(Game::GetInstance()->AddObject<ParticleManager>());
     m_mySceneObjects.push_back(Game::GetInstance()->AddObject<CExperienceOrbManager>());
+    m_mySceneObjects.push_back(Game::GetInstance()->AddObject<ChainLightningEffect>());
 
     //--------------------
     //　UI　ミニマップ
@@ -182,6 +184,9 @@ void Stage1Scene::Update() {
 }
 
 void Stage1Scene::Draw(Camera* cam) {
+    if (Game::GetInstance()->IsFinishingStage()) {
+        return;
+    }
     const auto players = Game::GetInstance()->GetObjects<CPlayer>();
     auto* player = players.empty() ? nullptr : players.front();
     UpdateCrosshairs(player ? player->GetBulletHomingRank() : 0);

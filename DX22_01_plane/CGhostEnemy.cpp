@@ -1,6 +1,7 @@
 ﻿/// @file CGhostEnemy.cpp
 /// @brief 支援線と強化効果を同じ対象選択で処理し、孤立時は霊弾で攻撃する。
 #include "CGhostEnemy.h"
+#include "MushroomGhostDeath.h"
 #include "Game.h"
 #include "Ground.h"
 #include "CombatEvents.h"
@@ -137,6 +138,8 @@ void CGhostEnemy::OnHit(int& damage) {
     m_hp -= damage;
     if (m_hp <= 0) {
         m_shots.clear();
+        MushroomGhostDeath::SpawnGhost(std::move(m_model), m_position, m_rotation.y, 1,
+                                       EnemyVariants::Tint(EnemySpecies::Ghost, GetRarity()));
         constexpr int GhostOrbDropWeight = 3;
         Defeat(GhostOrbDropWeight, 2);
     }

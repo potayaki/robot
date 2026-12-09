@@ -7,6 +7,11 @@
 #include "BoarCharge.h"
 #include "BoarModel.h"
 
+class EnemyDeath;
+/// 生前のモデルを引き継いで、通常敵・ボス共通の死亡モーションを再生する。
+EnemyDeath* SpawnBoarDeath(std::unique_ptr<BoarModel> model, DirectX::SimpleMath::Vector3 feet, float yaw,
+                           float scale, DirectX::SimpleMath::Color tint);
+
 // 地上を追いかけ、赤い予測線で方向を知らせてから一直線に突進する敵。
 class CBoarEnemy : public EnemyTarget {
 public:

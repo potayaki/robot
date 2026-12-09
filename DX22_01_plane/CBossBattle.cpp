@@ -9,6 +9,7 @@
 #include "Game.h"
 #include "Ground.h"
 #include "GroundProjection.h"
+#include "EnemyDeath.h"
 #include "imgui.h"
 #include <cmath>
 
@@ -118,6 +119,9 @@ void CBossBattle::BeginBattle(CPlayer* player) {
     const Ground* ground = Ground::Current();
     m_position.y = ground ? ground->HeightAt(m_position.x, m_position.z) : ForestLayout::GroundY;
     RemoveNormalEnemies();
+    for (auto* death : Game::GetInstance()->GetObjects<EnemyDeath>(true)) {
+        death->Destroy();
+    }
 
     // カメラの前方に出す。開始直後からプレイヤーと接触しない距離を確保する。
     // View行列は直前のUI描画で2D用になり得るため、移動と同じカメラ角度を使う。
@@ -156,10 +160,11 @@ void CBossBattle::BeginBattle(CPlayer* player) {
     auto boss = Game::GetInstance()->AddObject<CBossEnemy>();
     const Vector3 facing = player->GetPosition() - position;
     boss->SetRotation(Vector3(0, std::atan2(facing.x, facing.z), 0));
-    boss->Configure(m_bossHp, position, m_activeKind);
+    boss->Configure(m_bossHp[static_cast<size_t>(m_activeKind)], position, m_activeKind);
     // 登場演出は生成時に一度だけ始める。壁際では出現位置が補正されるので、確定した座標をカメラに渡す。
     if (!boss->IsDead()) {
-        Game::GetInstance()->GetCamera()->BeginBossReveal(position, BossRadius(m_activeKind));
+        Game::GetInstance()->GetCamera()->BeginBossReveal(boss->GetCollisionSphere(),
+                                                          boss->GetVisualBounds());
     }
     if (m_stageBossKind) {
         m_roster.SelectNext(*m_stageBossKind);
@@ -234,12 +239,10 @@ void CBossBattle::Update() {
     }
 }
 
-void CBossBattle::OnBossDefeated(BossKind kind) {
+void CBossBattle::OnBossDefeated(BossKind kind, EnemyDeath* death) {
     if (!IsBattleActive() || kind != m_activeKind) {
         return;
     }
-    // 登場中もボスに弾は当たる。倒された瞬間に注視を終え、視点を自機へ戻す。
-    Game::GetInstance()->GetCamera()->EndBossCamera();
     const auto players = Game::GetInstance()->GetObjects<CPlayer>();
     m_progress.Finish(players.empty() ? 0 : players[0]->GetKills());
     m_victoryNotice = 4.0f;
@@ -248,12 +251,12 @@ void CBossBattle::OnBossDefeated(BossKind kind) {
         const bool clearedStage = forest->OnBossDefeated(kind, m_battleArea);
         if (clearedStage) {
             RemoveNormalEnemies();
-            // 撃破を伝えた攻撃とボスはまだ更新中なので、シーンの切り替えは次のフレームに予約する。
-            Game::GetInstance()->ChangeScene(GAME_CLEAR);
+            Game::GetInstance()->FinishStageAfterDefeat(death);
             return;
         }
         m_stageBossKind = forest->NextBoss(m_battleArea);
     }
+    Game::GetInstance()->GetCamera()->EndBossCamera();
     if (m_stageBossKind) {
         m_roster.SelectNext(*m_stageBossKind);
     }
@@ -348,7 +351,8 @@ void CBossBattle::DrawDebugUI() {
     }
     // 戦闘中にバリアや最大HPが飛び変わらないよう、設定は次の戦闘前だけ編集する。
     ImGui::BeginDisabled(IsBattleActive());
-    if (ImGui::BeginCombo(Text(u8"次に出すボス"), Text(BossName(m_roster.Next())))) {
+    if (ImGui::BeginCombo(Text(u8"次に出すボス"),
+                          Text(BossName(IsBattleActive() ? m_activeKind : m_roster.Next())))) {
         for (int index = 0; index < BossTypeCount; ++index) {
             const auto kind = static_cast<BossKind>(index);
             if (ImGui::Selectable(Text(BossName(kind)), kind == m_roster.Next())) {
@@ -360,7 +364,11 @@ void CBossBattle::DrawDebugUI() {
     }
     ImGui::SliderInt(Text(u8"出現までの撃破数"), &m_progress.m_killsPerBoss, 1, 500, "%d",
                      ImGuiSliderFlags_AlwaysClamp);
-    ImGui::SliderInt(Text(u8"ボス最大HP"), &m_bossHp, 1, 5000, "%d", ImGuiSliderFlags_AlwaysClamp);
+    const auto hpIndex = static_cast<size_t>(IsBattleActive() ? m_activeKind : m_roster.Next());
+    ImGui::SliderInt(Text(u8"ボス最大HP"), &m_bossHp[hpIndex], 1, 5000, "%d", ImGuiSliderFlags_AlwaysClamp);
+    if (m_bossHp[hpIndex] != BossDefaultMaxHp[hpIndex] && ImGui::Button(Text(u8"このボスの標準HPに戻す"))) {
+        m_bossHp[hpIndex] = BossDefaultMaxHp[hpIndex];
+    }
     ImGui::SliderFloat(Text(u8"バリア半径"), &m_arenaRadius, 140.0f, 800.0f, "%.0f",
                        ImGuiSliderFlags_AlwaysClamp);
     ImGui::SliderFloat(Text(u8"ボス開始距離"), &m_bossSpawnDistance, 70.0f, 750.0f, "%.0f",

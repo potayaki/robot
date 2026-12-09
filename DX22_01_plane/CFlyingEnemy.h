@@ -4,6 +4,7 @@
 #pragma once
 
 #include "EnemyTarget.h"
+#include "SlimeFlyDeath.h"
 #include "TestCube.h"
 #include "TestModel.h"
 #include <array>
@@ -67,12 +68,12 @@ private:
     int m_orbDropWeight = 2;
 
     /// 簡易ドローンを構成する部品数。
-    static constexpr size_t PartCount = 9;
+    static constexpr size_t PartCount = std::tuple_size_v<SlimeFlyDeath::DroneParts>;
     // FBX が未配置の間だけ、従来の簡易ドローンを表示する。
     /// このオブジェクトの見た目を描画するモデル。
     std::unique_ptr<TestModel> m_model;
     /// モデルを構成する各パーツ。
-    std::array<std::unique_ptr<TestCube>, PartCount> m_parts;
+    SlimeFlyDeath::DroneParts m_parts;
     /// FBXを利用できないときに簡易モデルの被弾色を描く資源。
     std::shared_ptr<EnemyTint> m_partTint;
     /// 通常種の最大HP。亜種・希少種の初期HPもこの値から計算する。
@@ -89,6 +90,8 @@ private:
     float m_rotorAngle = 0.0f;
     /// プレゼントのドロップ率
     int m_dropPercent = 2;
+    /// 回転翼の角度も含めた各部品のワールド姿勢。生存中と撃破時で共有する。
+    SlimeFlyDeath::PartWorlds PartWorlds(const DirectX::SimpleMath::Vector3& center) const;
 
 public:
     ~CFlyingEnemy() override;

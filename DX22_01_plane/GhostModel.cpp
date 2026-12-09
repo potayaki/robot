@@ -18,6 +18,10 @@ namespace {
     constexpr size_t BossSpiritSegments = 20;
     constexpr size_t BossSpiritVertexCount = BossSpiritSegments * (3 + 3 * 6) + 6;
     constexpr float BossSpiritTrailSeconds = 0.19f;
+    /// ほどける3本の光の筋。各区間は中心線の両側の四角形で描く。
+    constexpr int UnravelStrands = 3;
+    constexpr int UnravelSegments = 10;
+    constexpr size_t UnravelVertexCount = UnravelStrands * UnravelSegments * 12;
 
     class GhostMesh : public Mesh {
     public:
@@ -94,9 +98,17 @@ bool GhostModel::Init() {
     m_mesh.Init(mesh);
     m_indexCount = static_cast<unsigned>(mesh.GetIndices().size());
     m_shader.Create("shader/unlitTextureVS.hlsl", "shader/unlitTexturePS.hlsl");
+    m_unravelShader.Create("shader/ghostUnravelVS.hlsl", "shader/ghostUnravelPS.hlsl");
+    D3D11_BUFFER_DESC desc{};
+    desc.ByteWidth = sizeof(float) * 8;
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    if (FAILED(Renderer::GetDevice()->CreateBuffer(&desc, nullptr, m_unravelParameters.GetAddressOf()))) {
+        return false;
+    }
     m_tint = EnemyTint::Acquire();
     m_spiritShader.Create("shader/unlitTextureVS.hlsl", "shader/ghostSpiritPS.hlsl");
-    m_vertices.resize((std::max)({BeamVertexCount, GhostSupportAura::VertexCount, BossSpiritVertexCount}));
+    m_vertices.resize((std::max)(
+        {BeamVertexCount, GhostSupportAura::VertexCount, BossSpiritVertexCount, UnravelVertexCount}));
     m_buffer.Create(m_vertices);
     D3D11_RASTERIZER_DESC rasterizer{};
     rasterizer.FillMode = D3D11_FILL_SOLID;
@@ -120,6 +132,74 @@ void GhostModel::Draw(Camera* camera, Vector3 center, float yaw, float scale, co
     m_white.SetGPU();
     m_mesh.BeforeDraw();
     m_mesh.DrawSubset(m_indexCount, 0, 0);
+}
+
+void GhostModel::DrawUnravel(Camera* camera, Vector3 center, float yaw, float scale, const Color& tint,
+                             float progress) {
+    if (!camera) {
+        return;
+    }
+    camera->SetCamera();
+    auto* context = Renderer::GetDeviceContext();
+    Microsoft::WRL::ComPtr<ID3D11Buffer> previous;
+    context->VSGetConstantBuffers(8, 1, previous.GetAddressOf());
+    const float parameters[]{tint.x, tint.y, tint.z, tint.w, progress, 0, 0, 0};
+    context->UpdateSubresource(m_unravelParameters.Get(), 0, nullptr, parameters, 0, 0);
+    context->VSSetConstantBuffers(8, 1, m_unravelParameters.GetAddressOf());
+    Matrix world = Matrix::CreateScale(scale) * Matrix::CreateRotationY(yaw + DirectX::XM_PI) *
+                   Matrix::CreateTranslation(center);
+    Renderer::SetWorldMatrix(&world);
+    m_unravelShader.SetGPU();
+    m_mesh.BeforeDraw();
+    m_mesh.DrawSubset(m_indexCount, 0, 0);
+    context->VSSetConstantBuffers(8, 1, previous.GetAddressOf());
+
+    // 足元の布端に始まる、太さ・巻き方の異なる3筋。消えた布の上を遅れて昇る。
+    if (progress <= 0.12f || progress >= 1) {
+        return;
+    }
+    const float strandAge = (progress - 0.12f) / 0.88f;
+    const float envelope = std::sin(DirectX::XM_PI * strandAge);
+    const Vector3 right = camera->GetViewMatrix().Invert().Right();
+    const Color base(0.56f, 0.39f, 0.96f, 1);
+    const Color hue = Color::Lerp(base, tint, tint.w * 0.65f);
+    m_vertices.clear();
+    for (int strand = 0; strand < UnravelStrands; ++strand) {
+        // 描画用の帯は中心が明るく縁が透明。各端でも幅と不透明度を滑らかに0へ戻す。
+        const auto knot = [&](float u) {
+            const float phase =
+                yaw + strand * 2.17f + strandAge * (3.4f + strand * 0.44f) + u * (2.7f + 0.28f * strand);
+            const float radius = (7.8f - 3.6f * u + 4.2f * envelope) * (1.0f - 0.72f * strandAge);
+            const float length = (13.0f + 2.8f * strand) * (0.65f + envelope * 0.35f);
+            const Vector3 line =
+                center + Vector3(radius * std::cos(phase), -15.0f + strandAge * 21.0f + length * u,
+                                 radius * std::sin(phase)) *
+                             scale;
+            const float taper = std::sin(DirectX::XM_PI * u);
+            const auto span = right * ((1.05f + 0.26f * strand) * scale * envelope * taper);
+            const auto vertex = [](Vector3 pos, Color color) {
+                VERTEX_3D v{};
+                v.position = pos;
+                v.color = color;
+                v.uv = {0.5f, 0.5f};
+                return v;
+            };
+            return std::array{vertex(line - span, Color(hue.x, hue.y, hue.z, 0)),
+                              vertex(line, Color(0.68f + hue.x * 0.28f, 0.73f + hue.y * 0.22f, 0.99f,
+                                                 envelope * taper * 0.94f)),
+                              vertex(line + span, Color(hue.x, hue.y, hue.z, 0))};
+        };
+        auto a = knot(0);
+        for (int j = 1; j <= UnravelSegments; ++j) {
+            auto b = knot(static_cast<float>(j) / UnravelSegments);
+            for (int side = 0; side < 2; ++side) {
+                m_vertices.insert(m_vertices.end(),
+                                  {a[side], b[side], a[side + 1], a[side + 1], b[side], b[side + 1]});
+            }
+            a = b;
+        }
+    }
+    DrawEffectVertices(m_shader, BS_ALPHABLEND);
 }
 
 void GhostModel::DrawBeam(Camera* cam, Vector3 start, Vector3 end, float width, Color color, bool spirit) {

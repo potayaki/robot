@@ -1,5 +1,5 @@
 ﻿/// @file CMiniMap.h
-/// @brief プレイヤーと敵の位置を表示するミニマップ。
+/// @brief 自機、敵、未回収の経験値を表示するミニマップ。
 
 #pragma once
 #include "Object.h"
@@ -10,12 +10,12 @@
 
 class CMiniMap : public Object {
 private:
-    /// 描画に使用する頂点の配列。
-    std::vector<VERTEX_3D> m_vertices;
+    /// そのフレームの経験値マーカーをまとめたHUD座標の頂点列。
+    std::vector<VERTEX_3D> m_orbVertices;
     /// 三角形を構成する頂点番号の配列。
     std::vector<unsigned int> m_indices;
-    /// 描画頂点を保持するGPUバッファ。
-    VertexBuffer<VERTEX_3D> m_vertexBuffer;
+    /// 経験値マーカーを一度に転送する動的頂点バッファ。
+    VertexBuffer<VERTEX_3D> m_orbBuffer;
     /// 描画する頂点の順番を保持するGPUバッファ。
     IndexBuffer m_indexBuffer;
 
@@ -35,8 +35,8 @@ private:
     /// 敵の点用
     Texture m_texEnemy;
 
-    /// このオブジェクトの描画に使用するシェーダー。
-    Shader m_shader;
+    /// 敵の光点を赤の濃淡に応じた不透明度で重ねるシェーダー。
+    Shader m_enemyShader;
     /// 描画時に使用する色・反射・テクスチャ有効状態。
     std::unique_ptr<Material> m_material;
 

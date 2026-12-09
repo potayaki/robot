@@ -7,6 +7,7 @@
 #include "CombatEvents.h"
 #include "CForestStage.h"
 #include "EnemyCrowd.h"
+#include "SlimeFlyDeath.h"
 #include <cmath>
 
 namespace {
@@ -35,16 +36,12 @@ namespace {
     constexpr float SlimeModelBottomY = -0.5f;
 } // namespace
 
-CEnemy::CEnemy() {
-    m_body = nullptr;
-}
-
 CEnemy::~CEnemy() {
     Uninit();
 }
 
 void CEnemy::Init() {
-    m_body = new TestModel();
+    m_body = std::make_unique<TestModel>();
     m_body->Init();
     // FBX が参照する元の Albedo.png は無いため、同梱の albedo.tga を使う。
     m_body->Load("assets/model/slime/Slime.fbx", "assets/model/slime", "assets/model/slime/albedo.tga", true);
@@ -145,21 +142,24 @@ void CEnemy::SetRarity(EnemyRarity rarity) {
     SetVariant(m_variant);
 }
 
+DirectX::SimpleMath::Matrix CEnemy::BodyWorld(const EnemyHitPose& hit,
+                                              DirectX::SimpleMath::Vector3& feet) const {
+    using namespace DirectX::SimpleMath;
+    feet = m_position - Vector3(0, m_collisionRadius * m_size, 0) + hit.offset;
+    const float width = 1.0f + 0.12f * hit.recoil;
+    const float height = 1.0f - 0.22f * hit.recoil;
+    // 素材の傾きを補正してから足元を原点に押しつぶす。体格・向きに関わらず接地を保つ。
+    return Matrix::CreateScale(m_modelScale * m_size) *
+           Matrix::CreateFromYawPitchRoll(m_rotation.y + SlimeFacingOffset, m_rotation.x, m_rotation.z) *
+           Matrix::CreateTranslation(0, -SlimeModelBottomY * m_size, 0) *
+           Matrix::CreateScale(width, height, width) * Matrix::CreateTranslation(feet);
+}
+
 void CEnemy::Draw(Camera* cam) {
     if (m_body) {
-        // 生成直後はまだUpdateされていないため、モデルに保存した古い位置は使わない。
-        // 当たり判定の中心からモデル底面を下げ、既存の接地位置を維持する。
-        using namespace DirectX::SimpleMath;
         const auto hit = HitPose();
-        const Vector3 feet = m_position - Vector3(0, GetCollisionSphere().radius, 0) + hit.offset;
-        const float width = 1.0f + 0.12f * hit.recoil;
-        const float height = 1.0f - 0.22f * hit.recoil;
-        // 素材の傾きを補正してから足元を原点に押しつぶす。体格・向きに関わらず接地を保つ。
-        const Matrix world =
-            Matrix::CreateScale(m_modelScale * m_size) *
-            Matrix::CreateFromYawPitchRoll(m_rotation.y + SlimeFacingOffset, m_rotation.x, m_rotation.z) *
-            Matrix::CreateTranslation(0, -SlimeModelBottomY * m_size, 0) *
-            Matrix::CreateScale(width, height, width) * Matrix::CreateTranslation(feet);
+        DirectX::SimpleMath::Vector3 feet;
+        const auto world = BodyWorld(hit, feet);
         m_body->DrawWorld(cam, world, EnemyVariants::Tint(EnemySpecies::Slime, GetRarity()), hit.flash);
     }
 }
@@ -167,8 +167,7 @@ void CEnemy::Draw(Camera* cam) {
 void CEnemy::Uninit() {
     if (m_body) {
         m_body->Uninit();
-        delete m_body;
-        m_body = nullptr;
+        m_body.reset();
     }
 }
 
@@ -179,6 +178,11 @@ void CEnemy::OnHit(int& damage) {
     // 共通の被弾処理ではダメージだけを扱い、爆発と画面揺れはミサイルの命中処理に任せる。
     m_hp -= SupportedIncomingDamage(damage); // 攻撃元のダメージ値は変更しない。
     if (m_hp <= 0) {
+        const auto hit = HitPose();
+        DirectX::SimpleMath::Vector3 feet;
+        const auto world = BodyWorld(hit, feet);
+        SlimeFlyDeath::StartSlime(std::move(m_body), world, feet,
+                                  EnemyVariants::Tint(EnemySpecies::Slime, GetRarity()), hit.flash);
         Defeat(m_orbDropWeight, m_dropPercent);
     }
 }

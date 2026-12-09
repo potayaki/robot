@@ -15,6 +15,7 @@
 class Ground;
 
 class CForestStage : public Object {
+    inline static CForestStage* s_current = nullptr;
     struct Prop {
         /// 共有モデル配列の番号。
         size_t model;
@@ -30,6 +31,17 @@ class CForestStage : public Object {
     std::vector<std::unique_ptr<ForestModel>> m_models;
     /// 固定シードで配置する樹木・岩・草花。
     std::vector<Prop> m_props;
+    struct CameraBlocker {
+        const ForestCameraMesh* mesh;
+        DirectX::BoundingBox bounds;
+        DirectX::SimpleMath::Matrix toLocal;
+        DirectX::SimpleMath::Vector3 feet;
+        float height;
+        size_t gate; // 固定物には GateCount を使う。
+    };
+    std::vector<CameraBlocker> m_cameraBlockers;
+    void BuildCameraBlockers();
+    float GateLiftAt(size_t index) const;
     /// 外周の土手、草地、土の道、石畳を頂点色で描く地表メッシュ。
     VertexBuffer<VERTEX_3D> m_groundVertices;
     /// 地表面の三角形インデックス。
@@ -70,6 +82,9 @@ class CForestStage : public Object {
     void UpdateGrassFires(float seconds);
 
 public:
+    static CForestStage* Current() {
+        return s_current;
+    }
     ~CForestStage() override {
         Uninit();
     }
@@ -77,6 +92,12 @@ public:
     void Init() override;
 
     void Update() override;
+
+    /// 視点から機体・ボス・回避経路への遮蔽率。ボス半径0は通常追従。
+    float ScoreCameraObstruction(const DirectX::SimpleMath::Vector3& eye,
+                                 const DirectX::SimpleMath::Vector3& playerCenter, float playerRadius,
+                                 const DirectX::SimpleMath::Vector3& bossCenter, float bossRadius,
+                                 const Ground* ground = nullptr) const;
 
     /// 着弾前の草に着火し、地表に届いた爆発で土を掘る。
     void OnMissileImpact(const DirectX::SimpleMath::Vector3& center, float radius);

@@ -16,6 +16,9 @@ public:
     void Draw(Camera* camera, DirectX::SimpleMath::Vector3 center, float yaw, float scale = 1.0f,
               const DirectX::SimpleMath::Color& tint = DirectX::SimpleMath::Color(1, 1, 1, 0),
               float hitFlash = 0.0f);
+    /// 裾が細くねじれて消える姿と、輪郭からほどける光の筋を描く。progressは個体ごとの0～1。
+    void DrawUnravel(Camera* camera, DirectX::SimpleMath::Vector3 center, float yaw, float scale,
+                     const DirectX::SimpleMath::Color& tint, float progress);
     void DrawBeam(Camera* camera, DirectX::SimpleMath::Vector3 start, DirectX::SimpleMath::Vector3 end,
                   float width, DirectX::SimpleMath::Color color, bool spirit = false);
     /// ボス霊弾の判定球を縁取る発光と、速度（ワールド単位/秒）に沿う尾を描く。
@@ -35,6 +38,10 @@ private:
     unsigned int m_indexCount = 0;
     /// 頂点色をそのまま表示するシェーダー。
     Shader m_shader;
+    /// 撃破時だけ使用する、布のねじれと侵食面の専用シェーダー。
+    Shader m_unravelShader;
+    /// 描画する撃破個体の色・進行率を頂点シェーダーへ送る定数バッファ。
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_unravelParameters;
     /// 霊弾の四角い板を丸い発光として表示するシェーダー。
     Shader m_spiritShader;
     /// 線とモデルの頂点色を表示するための白い画像。

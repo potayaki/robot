@@ -1,14 +1,110 @@
 ﻿/// @file CMiniMap.cpp
-/// @brief プレイヤーと敵の位置を表示するミニマップ。
+/// @brief 自機、敵、未回収の経験値を表示するミニマップ。
 
 #include "CMiniMap.h"
 #include "Renderer.h"
-#include "Application.h"
 #include "Game.h"
 #include "CPlayer.h"
+#include "CExperienceOrbManager.h"
 #include "EnemyTarget.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
 
 using namespace DirectX::SimpleMath;
+
+namespace {
+    // 150単位幅のマップ上で約5単位。判別できないほど近い粒だけをひとまとめにする。
+    constexpr int OrbCellsPerAxis = 30;
+    constexpr float OrbMarkerRadius = 3.0f;
+    constexpr size_t MaxOrbVertices = OrbCellsPerAxis * OrbCellsPerAxis * 6;
+
+    struct Radar {
+        Vector3 origin;
+        Vector2 right;
+        Vector2 forward;
+        float range;
+        Vector2 halfSize;
+
+        Vector2 Project(const Vector3& position) const {
+            const Vector2 delta(position.x - origin.x, position.z - origin.z);
+            return Vector2(delta.Dot(right), delta.Dot(forward)) / range;
+        }
+
+        Vector2 MapPoint(const Vector2& normalized) const {
+            return {normalized.x * halfSize.x, normalized.y * halfSize.y};
+        }
+    };
+
+    void MakeOrbMarkers(const Radar& radar, std::span<const ExperienceOrb> orbs,
+                        std::vector<VERTEX_3D>& vertices) {
+        vertices.clear();
+        if (orbs.empty()) {
+            return;
+        }
+
+        struct Cell {
+            Vector2 sum{};
+            unsigned count = 0;
+        };
+
+        std::array<Cell, OrbCellsPerAxis * OrbCellsPerAxis> cells{};
+        const auto bin = [](float axis) {
+            return std::clamp(static_cast<int>((axis + 1.0f) * (0.5f * OrbCellsPerAxis)), 0,
+                              OrbCellsPerAxis - 1);
+        };
+        const float rangeSquared = radar.range * radar.range;
+        for (const auto& orb : orbs) {
+            const Vector2 offset(orb.position.x - radar.origin.x, orb.position.z - radar.origin.z);
+            if (offset.LengthSquared() > rangeSquared) {
+                continue;
+            }
+            const Vector2 point = radar.Project(orb.position);
+            auto& cell = cells[bin(point.y) * OrbCellsPerAxis + bin(point.x)];
+            cell.sum += point;
+            ++cell.count;
+        }
+        const Color lime(0.75f, 1.0f, 0.35f, 1.0f), green(0.16f, 0.88f, 0.36f, 1.0f);
+        const Vector2 inset = radar.halfSize * 0.98f - Vector2(OrbMarkerRadius);
+        for (int index = 0; index < static_cast<int>(cells.size()); ++index) {
+            auto& cell = cells[index];
+            if (cell.count == 0) {
+                continue;
+            }
+            // 同じ山がセル境界をまたいでも、ひし形ひとつの直径内なら一つの重心を描く。
+            const Vector2 anchor = radar.MapPoint(cell.sum / static_cast<float>(cell.count));
+            const int column = index % OrbCellsPerAxis;
+            const int row = index / OrbCellsPerAxis;
+            constexpr POINT neighbors[] = {{1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+            for (const auto& step : neighbors) {
+                const auto x = column + step.x, y = row + step.y;
+                if (x < 0 || x >= OrbCellsPerAxis || y >= OrbCellsPerAxis) {
+                    continue;
+                }
+                auto& other = cells[y * OrbCellsPerAxis + x];
+                if (other.count == 0) {
+                    continue;
+                }
+                const Vector2 offset = radar.MapPoint(other.sum / static_cast<float>(other.count)) - anchor;
+                if (offset.LengthSquared() <= 4.0f * OrbMarkerRadius * OrbMarkerRadius) {
+                    cell.sum += other.sum;
+                    cell.count += other.count;
+                    other.count = 0;
+                }
+            }
+            Vector2 center = radar.MapPoint(cell.sum / static_cast<float>(cell.count));
+            center = Vector2::Min(Vector2::Max(center, -inset), inset);
+            const auto vertex = [&](Vector2 offset, const Color& color) {
+                return VERTEX_3D{{center.x + offset.x, center.y + offset.y, 0}, {}, color, {0.5f, 0.5f}};
+            };
+            const auto top = vertex({0, OrbMarkerRadius}, lime);
+            const auto left = vertex({-OrbMarkerRadius, 0}, green);
+            const auto right = vertex({OrbMarkerRadius, 0}, lime);
+            const auto bottom = vertex({0, -OrbMarkerRadius}, green);
+            vertices.insert(vertices.end(), {top, right, left, left, right, bottom});
+        }
+    }
+} // namespace
 
 CMiniMap::CMiniMap() {}
 
@@ -18,37 +114,41 @@ CMiniMap::~CMiniMap() {
 
 void CMiniMap::Init() {
     // 頂点の作成（中心基準の四角形）
-    m_vertices.resize(4);
-    m_vertices[0].position = Vector3(-0.5f, 0.5f, 0);
-    m_vertices[1].position = Vector3(0.5f, 0.5f, 0);
-    m_vertices[2].position = Vector3(-0.5f, -0.5f, 0);
-    m_vertices[3].position = Vector3(0.5f, -0.5f, 0);
-    m_vertices[0].uv = Vector2(0, 0);
-    m_vertices[1].uv = Vector2(1, 0);
-    m_vertices[2].uv = Vector2(0, 1);
-    m_vertices[3].uv = Vector2(1, 1);
+    std::vector<VERTEX_3D> quad(4);
+    quad[0].position = Vector3(-0.5f, 0.5f, 0);
+    quad[1].position = Vector3(0.5f, 0.5f, 0);
+    quad[2].position = Vector3(-0.5f, -0.5f, 0);
+    quad[3].position = Vector3(0.5f, -0.5f, 0);
+    quad[0].uv = Vector2(0, 0);
+    quad[1].uv = Vector2(1, 0);
+    quad[2].uv = Vector2(0, 1);
+    quad[3].uv = Vector2(1, 1);
 
     // 外枠の色にする。
     for (int i = 0; i < 4; i++) {
-        m_vertices[i].color = Color(1.0f, 1.0f, 1.0f, 1.0f);
+        quad[i].color = Color(1.0f, 1.0f, 1.0f, 1.0f);
     }
-    m_vertexBufferBg.Create(m_vertices);
+    m_vertexBufferBg.Create(quad);
 
     // 敵の点用の頂点は「赤色」で作る
     for (int i = 0; i < 4; i++) {
-        m_vertices[i].color = Color(1.0f, 0.0f, 0.0f, 1.0f);
+        quad[i].color = Color(1.0f, 0.0f, 0.0f, 1.0f);
     }
-    m_vertexBufferEnemy.Create(m_vertices);
+    m_vertexBufferEnemy.Create(quad);
 
     for (int i = 0; i < 4; i++) {
-        m_vertices[i].color = Color(1.0f, 1.0f, 1.0f, 1.0f);
+        quad[i].color = Color(1.0f, 1.0f, 1.0f, 1.0f);
     }
-    m_vertexBufferPlayer.Create(m_vertices);
+    m_vertexBufferPlayer.Create(quad);
+    m_orbVertices.resize(MaxOrbVertices);
+    m_orbBuffer.Create(m_orbVertices);
+    m_orbVertices.clear();
 
     m_indices = {0, 1, 2, 3};
     m_indexBuffer.Create(m_indices);
 
     m_shader.Create("shader/unlitTextureVS.hlsl", "shader/unlitTexturePS.hlsl");
+    m_enemyShader.Create("shader/unlitTextureVS.hlsl", "shader/minimapEnemyPS.hlsl");
 
     m_texBackground.Load("assets/texture/black.png");
     m_texFrame.Load("assets/texture/white.png");
@@ -105,11 +205,30 @@ void CMiniMap::Draw(Camera* cam) {
     Renderer::SetWorldMatrix(&worldMtxInner);
     dc->DrawIndexed(4, 0, 0);
 
-    // ==========================================
-    // 2. 敵の点の描画
-    // ==========================================
-    // spark.png は黒背景付きなので、敵の点だけ加算合成して黒い四角を描かない。
-    Renderer::SetBlendState(BS_ADDITIVE);
+    const float yaw = cam->GetCameraDirection();
+    const float sine = std::sin(yaw), cosine = std::cos(yaw);
+    const Radar radar{players.front()->GetPosition(),
+                      {-cosine, sine},
+                      {-sine, -cosine},
+                      m_radarRange,
+                      {m_scale.x * 0.5f, m_scale.y * 0.5f}};
+
+    // 拾う場所を先に描き、重なったときは敵と自機の印が上に出るようにする。
+    Matrix mapOrigin = Matrix::CreateTranslation(m_position);
+    Renderer::SetWorldMatrix(&mapOrigin);
+    m_texFrame.SetGPU();
+    m_orbBuffer.SetGPU();
+    dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    for (const auto* manager : Game::GetInstance()->GetObjects<CExperienceOrbManager>()) {
+        MakeOrbMarkers(radar, manager->GetOrbs(), m_orbVertices);
+        if (!m_orbVertices.empty()) {
+            m_orbBuffer.Modify(m_orbVertices);
+            dc->Draw(static_cast<UINT>(m_orbVertices.size()), 0);
+        }
+    }
+
+    dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    m_enemyShader.SetGPU();
     m_vertexBufferEnemy.SetGPU();
     m_texEnemy.SetGPU();
 
@@ -118,49 +237,19 @@ void CMiniMap::Draw(Camera* cam) {
     mtrlEnemy.TextureEnable = true;
     Renderer::SetMaterial(mtrlEnemy);
 
-    Vector3 playerPos = players[0]->GetPosition();
     // 飛行ドローンも既存の敵マーカーとして表示する。
     std::vector<EnemyTarget*> enemies = Game::GetInstance()->GetObjects<EnemyTarget>();
-
-    // CPlayerのMoveと同じ計算式で「カメラの前と右」を取得する！
-    float angle = cam->GetCameraDirection();
-    float fwdX = -sinf(angle);
-    float fwdZ = -cosf(angle);
-    float rightX = -cosf(angle);
-    float rightZ = sinf(angle);
 
     for (auto& enemy : enemies) {
         if (enemy == nullptr || enemy->IsDead()) {
             continue;
         }
-        Vector3 diff = enemy->GetPosition() - playerPos;
-
-        // 内積を使って、敵が「プレイヤーの前方向に何m」「右方向に何m」いるか直接測る
-        float distFront = diff.x * fwdX + diff.z * fwdZ;
-        float distRight = diff.x * rightX + diff.z * rightZ;
-
-        // 画面上では Y軸のマイナス方向が「上」なので、前方向(Front)を反転させる
-        Vector3 localPt;
-        localPt.x = distRight;
-        localPt.y = distFront;
-        localPt.z = 0.0f;
-
-        // レーダーの範囲内に収める（範囲外ならフチに張り付かせる）
-        float dist = sqrtf(localPt.x * localPt.x + localPt.y * localPt.y);
-        if (dist > m_radarRange) {
-            localPt.x = (localPt.x / dist) * m_radarRange;
-            localPt.y = (localPt.y / dist) * m_radarRange;
+        Vector2 point = radar.Project(enemy->GetPosition());
+        if (point.LengthSquared() > 1.0f) {
+            point.Normalize();
         }
-
-        // -1.0 ～ 1.0 の割合に変換
-        float mapX = localPt.x / m_radarRange;
-        float mapY = localPt.y / m_radarRange;
-
-        // レーダー上の最終的な画面座標
-        Vector3 pointPos;
-        pointPos.x = m_position.x + (mapX * (m_scale.x * 0.5f));
-        pointPos.y = m_position.y + (mapY * (m_scale.y * 0.5f));
-        pointPos.z = 0.0f;
+        const Vector2 offset = radar.MapPoint(point);
+        const Vector3 pointPos = m_position + Vector3(offset.x, offset.y, 0);
 
         // 敵の点を配置して描画
         Matrix pt = Matrix::CreateTranslation(pointPos);
@@ -170,8 +259,7 @@ void CMiniMap::Draw(Camera* cam) {
         Renderer::SetWorldMatrix(&pWorld);
         dc->DrawIndexed(4, 0, 0);
     }
-    // プレイヤーの画像は通常の透明合成で描くため、加算合成をここで解除する。
-    Renderer::SetBlendState(BS_ALPHABLEND);
+    m_shader.SetGPU();
     // ==========================================
     //3.Player
     // ==========================================

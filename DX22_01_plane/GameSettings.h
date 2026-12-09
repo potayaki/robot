@@ -11,11 +11,15 @@ namespace GameSettings {
     void PlayMenuSound();
     void PlayShotSound();
     void PlayImpactSound();
+    /// 自機の装甲にダメージが通ったときに鳴らす短い打撃音。
+    void PlayPlayerHitSound();
     void PlayDefeatSound();
     void PlayExperienceSound();
     void PlayExplosionSound();
     void PlayBossWarningSound();
     void PlayBossAttackSound();
+    /// 最後のボスの消滅後、勝利表示に合わせて鳴らす短い完了音。
+    void PlayStageVictorySound();
     void PlayStartSound();
     void PlayStartShotSound();
     bool VSync();

@@ -18,6 +18,7 @@
 #include "SurvivorProgression.h"
 #include "RunWeaponStats.h"
 #include "PlayerRobotModel.h"
+#include "PlayerHitFlash.h"
 #include "CEmitter.h"
 #include <string>
 
@@ -121,6 +122,8 @@ private:
     float m_lightningTimer = 0.0f;
     /// 被弾後の無敵時間の残り秒数。
     float m_damageCooldown = 0.0f;
+    /// 今回の被弾による装甲の発光。新しい機体は消灯した状態で始まる。
+    PlayerHitFlash m_hitFlash;
 
     // 選択直前の射撃入力が、報酬の選択へそのまま使われることを防ぐ待ち時間。
     /// 射撃入力が報酬選択へ持ち越されるのを防ぐ待ち時間（秒）。
@@ -320,4 +323,9 @@ public:
     }
 
     void TakeDamage(int damage);
+
+    /// 戦闘更新に先立ち、表示フレームにつき一度だけ装甲の発光を進める。
+    void AdvanceHitFlash(float elapsedSeconds) {
+        m_hitFlash.Advance(elapsedSeconds);
+    }
 };

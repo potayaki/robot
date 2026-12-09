@@ -4,7 +4,11 @@
 #include "MushroomModel.h"
 #include "FbxImportSettings.h"
 #include "EnemyTint.h"
+#include "Ground.h"
 #include <algorithm>
+#include <array>
+#include <cfloat>
+#include <cmath>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -83,6 +87,8 @@ namespace {
 } // namespace
 
 struct MushroomModel::Resources {
+    /// 足裏・傘の張り出しを表すローカル座標。撃破時の地面へのめり込みを抑える。
+    std::vector<Vector3> m_contactPoints;
     /// キノコモデルの頂点とインデックス。
     MeshRenderer m_mesh;
     /// 通常の照明付き描画シェーダー。
@@ -111,6 +117,24 @@ bool MushroomModel::Init() {
         return false;
     }
     resources->m_mesh.Init(mesh);
+    // 放射状に実頂点を拾い、茎を支点に倒すと傘の縁へ自然に接地点が移るようにする。
+    const auto& vertices = mesh.GetVertices();
+    constexpr int Directions = 16;
+    constexpr std::array elevations{-1000.0f, -3.8f, -1.9f, -1.15f, -0.67f, -0.35f, 0.0f, 0.45f, 1.0f};
+    auto& contacts = resources->m_contactPoints;
+    for (int i = 0; i < Directions; ++i) {
+        const float angle = i * DirectX::XM_2PI / Directions;
+        for (float elevation : elevations) {
+            const Vector3 direction(std::cos(angle), elevation, std::sin(angle));
+            const auto point =
+                std::max_element(vertices.begin(), vertices.end(), [&](const auto& a, const auto& b) {
+                    return direction.Dot(a.position) < direction.Dot(b.position);
+                });
+            if (std::find(contacts.begin(), contacts.end(), point->position) == contacts.end()) {
+                contacts.push_back(point->position);
+            }
+        }
+    }
     resources->m_subsets = mesh.m_subsets;
     const bool textured = resources->m_texture.Load("assets/model/mushroom/albedo.tga");
     {
@@ -134,13 +158,30 @@ bool MushroomModel::Init() {
 
 void MushroomModel::Draw(Camera* camera, Vector3 feet, float yaw, bool red, float scale, const Color& tint,
                          float hitFlash) {
+    // The upright model faces -Z; movement yaw uses +Z as its forward direction.
+    const Matrix world = Matrix::CreateScale(scale) * Matrix::CreateRotationY(yaw + DirectX::XM_PI) *
+                         Matrix::CreateTranslation(feet);
+    DrawPose(camera, world, red, tint, hitFlash);
+}
+
+float MushroomModel::ContactHeight(const Matrix& pose, const Ground* ground, float fallback) const {
+    if (!m_resources) {
+        return fallback;
+    }
+    float contact = -FLT_MAX;
+    for (const auto& local : m_resources->m_contactPoints) {
+        const auto p = Vector3::Transform(local, pose);
+        const float floor = ground ? ground->HeightAt(p.x, p.z) : fallback;
+        contact = (std::max)(contact, floor - (p.y - pose._42));
+    }
+    return contact;
+}
+
+void MushroomModel::DrawPose(Camera* camera, Matrix world, bool red, const Color& tint, float hitFlash) {
     if (!m_resources || !camera) {
         return;
     }
     camera->SetCamera();
-    // The upright model faces -Z; movement yaw uses +Z as its forward direction.
-    Matrix world = Matrix::CreateScale(scale) * Matrix::CreateRotationY(yaw + DirectX::XM_PI) *
-                   Matrix::CreateTranslation(feet);
     Renderer::SetWorldMatrix(&world);
     (red ? m_resources->m_redShader : m_resources->m_normalShader).SetGPU();
     // 赤点滅は亜種・希少種でも優先し、自爆の予備動作を識別できるようにする。

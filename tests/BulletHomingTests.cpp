@@ -18,25 +18,31 @@ namespace {
         return std::atan2(a.Cross(b).Length(), a.Dot(b)) * 180.0f / 3.14159265f;
     }
 
-    void CheckMissileMarkerProjection() {
+    void CheckMissileMarkerProjection(float verticalFov) {
         // −Xを向くカメラ。ワールドの+Zが画面右、+Yが画面上になる。
         const Vector3 eye(100, 25, 40);
         const Vector3 forward(-1, 0, 0);
-        const float focalLength = 360.0f / std::tan(AimCursor::FieldOfView * 0.5f);
-        const Vector2 mouse(0.20f * focalLength, 0.05f * focalLength);
-        const AimCursor::Region cursor(eye, eye + forward, mouse, 720);
-        const Vector3 nearOffset(-200, 10, 40);
+        constexpr float width = 1280.0f, height = 720.0f;
+        const DirectX::SimpleMath::Matrix view =
+            DirectX::XMMatrixLookAtLH(eye, eye + forward, Vector3::UnitY);
+        const DirectX::SimpleMath::Matrix projection =
+            DirectX::XMMatrixPerspectiveFovLH(verticalFov, width / height, 1.0f, 10000.0f);
+        // 画面右上の敵を描画と同じ行列で投影し、照準マーカーが重なるか調べる。
+        const Vector3 nearOffset(-200, 40, 110);
+        const Vector3 ndc = Vector3::Transform(eye + nearOffset, view * projection);
+        const Vector2 mouse(ndc.x * width * 0.5f, ndc.y * height * 0.5f);
+        const AimCursor::Region cursor(eye, eye + forward, mouse, height, verticalFov);
         Vector2 nearHud, farHud;
         float nearScale, farScale;
         assert(cursor.TryProject(eye + nearOffset, nearHud, nearScale));
         assert(cursor.TryProject(eye + nearOffset * 2, farHud, farScale));
         assert((nearHud - mouse).Length() < 0.001f && (nearHud - farHud).Length() < 0.001f);
-        assert(std::abs(nearScale - focalLength / 200.0f) < 0.001f);
+        assert(std::abs(nearScale - height * 0.5f * projection._22 / 200.0f) < 0.001f);
         assert(std::abs(farScale * 2 - nearScale) < 0.001f);
         assert(!cursor.TryProject(eye - nearOffset, farHud, farScale));
 
         // 近距離で枠の端にいる敵より、同じ照準の中央に重なる遠方の敵を優先する。
-        const Vector3 edge = eye + Vector3(-100, 5, 28);
+        const Vector3 edge = eye + Vector3(-100, 20, 63);
         float centerScore, edgeScore;
         assert(cursor.TryGetMissileScore(eye + nearOffset * 2, 1, centerScore));
         assert(cursor.TryGetMissileScore(edge, 1, edgeScore));
@@ -46,7 +52,9 @@ namespace {
 } // namespace
 
 int main() {
-    CheckMissileMarkerProjection();
+    constexpr float verticalFov = DirectX::XM_PIDIV4;
+    CheckMissileMarkerProjection(verticalFov);
+    CheckMissileMarkerProjection(DirectX::XMConvertToRadians(52.0f));
     const Vector3 zero(0, 0, 0);
     const Vector3 velocity(0, 0, 25);
     const Vector3 target(100, 60, 200);
@@ -83,7 +91,7 @@ int main() {
     assert(search.Offset() == Vector3(5, 0, 130));
 
     // 回帰確認：近い横の敵より、画面上で照準の中心に近い奥の敵へ曲がる。
-    const AimCursor::Region cursor(Vector3(0, 0, -100), zero, Vector2(0, 0), 720);
+    const AimCursor::Region cursor(Vector3(0, 0, -100), zero, Vector2(0, 0), 720, verticalFov);
     const Vector3 outside(-30, 0, 30);
     const Vector3 insideNear(5, 0, 150);
     const Vector3 insideFar(-2, 0, 350);
@@ -109,15 +117,15 @@ int main() {
     assert(passed.Found() && passed.Offset() == insideFar - passedPosition);
 
     // 現在のカーソルが別方向へ動いたら、以前の敵への固定ロックを残さない。
-    const AimCursor::Region movedCursor(Vector3(0, 0, -100), zero, Vector2(500, 200), 720);
+    const AimCursor::Region movedCursor(Vector3(0, 0, -100), zero, Vector2(500, 200), 720, verticalFov);
     assert(!selectInCursor(movedCursor, zero).Found());
 
     // 画面端でも、水平・垂直の境界が表示円と一致する（円外の四隅も除く）。
-    const float focalLength = 360.0f / std::tan(AimCursor::FieldOfView * 0.5f);
+    const float focalLength = 360.0f / std::tan(verticalFov * 0.5f);
     const auto screenPoint = [&](float x, float y) {
         return Vector3(x * 500.0f / focalLength, y * 500.0f / focalLength, 500.0f);
     };
-    const AimCursor::Region edgeCursor(zero, Vector3(0, 0, 1), Vector2(500, 200), 720);
+    const AimCursor::Region edgeCursor(zero, Vector3(0, 0, 1), Vector2(500, 200), 720, verticalFov);
     // Lv0は中心を狙っても誘導なし。Lv1～5では表示サイズと枠内判定が同じ比率で広がる。
     float score = 0;
     assert(!edgeCursor.TryGetBulletScore(screenPoint(500, 200), 0, score));
@@ -144,12 +152,13 @@ int main() {
     assert(!edgeCursor.Contains(screenPoint(500 + radius, 200 + radius), 0));
 
     // 大型ボスの体を直接狙う補助と、カメラ背後・無効なカメラの除外。
-    const AimCursor::Region centerCursor(zero, Vector3(0, 0, 1), Vector2(0, 0), 720);
+    const AimCursor::Region centerCursor(zero, Vector3(0, 0, 1), Vector2(0, 0), 720, verticalFov);
     assert(centerCursor.Contains(Vector3(100, 0, 300), 101));
     assert(!centerCursor.Contains(Vector3(100, 0, 300), 99));
     assert(!centerCursor.Contains(Vector3(0, 0, -10), 20));
-    assert(!AimCursor::Region(zero, zero, Vector2(0, 0), 720).Contains(Vector3(0, 0, 10), 1));
-    const AimCursor::Region rotatedCursor(Vector3(100, 25, 40), Vector3(0, 25, 40), Vector2(0, 0), 720);
+    assert(!AimCursor::Region(zero, zero, Vector2(0, 0), 720, verticalFov).Contains(Vector3(0, 0, 10), 1));
+    const AimCursor::Region rotatedCursor(Vector3(100, 25, 40), Vector3(0, 25, 40), Vector2(0, 0), 720,
+                                          verticalFov);
     assert(rotatedCursor.Contains(Vector3(-200, 25, 40), 1));
     assert(!rotatedCursor.Contains(Vector3(200, 25, 40), 1));
 

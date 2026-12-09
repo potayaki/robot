@@ -2,6 +2,7 @@
 /// @brief 動作と境界条件を検証する GameTimeTests の自動テスト。
 
 #include "../DX22_01_plane/GameTime.h"
+#include "../DX22_01_plane/PlayerHitFlash.h"
 #include <cassert>
 #include <iostream>
 #include <limits>
@@ -53,6 +54,32 @@ namespace {
 } // namespace
 
 int main() {
+    // 装甲は実時間で一度だけ発光する。停止やスローでも明るいまま残らない。
+    for (int fps : {30, 60, 120}) {
+        PlayerHitFlash flash;
+        assert(flash.Strength() == 0.0f);
+        flash.Trigger();
+        assert(flash.Strength() == 1.0f);
+        float previous = flash.Strength();
+        for (int frame = 1; frame <= fps; ++frame) {
+            GameTime::BeginFrame(1.0 / fps, 0.1f, true);
+            flash.Advance(GameTime::UnscaledDeltaSeconds());
+            const float strength = flash.Strength();
+            const double age = static_cast<double>(frame) / fps;
+            assert(strength <= previous);
+            if (age <= 0.03) {
+                assert(strength == 1.0f);
+            } else if (age < 0.12) {
+                assert(strength > 0.0f && strength < 1.0f);
+            } else {
+                assert(strength == 0.0f);
+            }
+            previous = strength;
+        }
+        flash.Trigger();
+        assert(flash.Strength() == 1.0f);
+    }
+
     for (int fps : {15, 30, 60, 120, 144}) {
         const auto result = Simulate(std::vector<double>(fps * 20, 1.0 / fps));
         assert(std::abs(result.elapsed - 20.0) < 0.0001);

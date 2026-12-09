@@ -7,6 +7,7 @@
 #include "EnemyRarity.h"
 #include "EnemyHitReaction.h"
 #include "RunWeaponStats.h"
+#include <cstdint>
 
 // スライム・飛行ドローン・Boarなどを、攻撃やロックオンから同じ「敵」として扱うための共通型。
 class EnemyTarget : public Object {
@@ -15,8 +16,14 @@ private:
     EnemyRarity m_rarity = EnemyRarity::Normal;
     /// この個体で最後に発生した命中の時刻と方向。
     EnemyHitReaction m_hitReaction;
+    /// 連鎖雷を受けて初めて割り当てる個体ID。0は追従対象外。
+    std::uint64_t m_lightningTrackingId = 0;
 
 protected:
+    EnemyTarget() = default;
+    EnemyTarget(const EnemyTarget&) = delete;
+    EnemyTarget& operator=(const EnemyTarget&) = delete;
+
     /// プレイ時間に合わせた、現在フレームの被弾姿勢。
     EnemyHitPose HitPose();
     /// 死亡を確定し、撃破位置とレア度補正後の報酬を一度だけ通知する。
@@ -38,6 +45,11 @@ public:
     /// 残りHP。撃破後は0を返す。
     virtual int GetHp() const = 0;
     virtual void OnHit(int& damage) = 0;
-    /// 自機の攻撃方向に合わせて被弾反応を出し、その武器が削ったHPを記録する。
-    void OnWeaponHit(RunWeapon weapon, int damage, const DirectX::SimpleMath::Vector3& incoming);
+    /// 自機の攻撃方向に合わせて被弾反応を出し、その武器が実際に削ったHPを記録して返す。
+    int OnWeaponHit(RunWeapon weapon, int damage, const DirectX::SimpleMath::Vector3& incoming);
+    std::uint64_t GetOrCreateLightningTrackingId();
+
+    std::uint64_t GetLightningTrackingId() const {
+        return m_lightningTrackingId;
+    }
 };

@@ -389,8 +389,53 @@ float4 PS() : SV_Target { return color; }
         }
         ghost->DrawSupportAura(&camera, Vector3(std::numeric_limits<float>::quiet_NaN(), 0, 0.5f), 0.2f, 0);
         assert(pixels() == blank);
+
+        // 実FBXの下半身からほどけ、顔側が遅れて消える。浮上移動と区別するため中心は固定する。
+        constexpr float ghostScale = 0.030f;
+        const Color rareTint(0.36f, 0.88f, 0.52f, 0.84f);
+        const auto ghostFrame = [&](float progress) {
+            begin();
+            solid(0.96f, Color(0, 0, 0, 1));
+            if (progress < 0) {
+                ghost->Draw(&camera, center, 0, ghostScale, rareTint);
+            } else {
+                ghost->DrawUnravel(&camera, center, 0, ghostScale, rareTint, progress);
+            }
+            return pixels();
+        };
+        const auto litHalves = [&](const std::vector<unsigned char>& frame) {
+            std::array<int, 2> result{};
+            for (UINT y = 0; y < size; ++y) {
+                for (UINT x = 0; x < size; ++x) {
+                    const size_t i = (y * size + x) * 4;
+                    if ((std::max)({frame[i], frame[i + 1], frame[i + 2]}) > 65) {
+                        ++result[y >= size / 2];
+                    }
+                }
+            }
+            return result;
+        };
+        const auto living = ghostFrame(-1);
+        const auto intact = ghostFrame(0);
+        assert(living == intact); // 希少種の材質色、目と口を最初のフレームまで保つ。
+        const auto before = litHalves(intact);
+        assert(before[0] > 100 && before[1] > 100);
+        context->VSSetConstantBuffers(8, 1, geometry.GetAddressOf());
+        const auto midway = ghostFrame(0.56f);
+        ComPtr<ID3D11Buffer> restoredGhostParameters;
+        context->VSGetConstantBuffers(8, 1, &restoredGhostParameters);
+        assert(restoredGhostParameters.Get() == geometry.Get());
+        const auto during = litHalves(midway);
+        assert(during[0] > before[0] / 3 && during[1] < before[1] / 3);
+        assert(ghostFrame(0.56f) == midway); // 一時停止の再描画で霊の筋がちらつかない。
+        assert(ghostFrame(1) == blank);
+        assert(ghostFrame(-1) == living); // 同じ共有モデルを使う生存個体には変形・色を残さない。
+        begin();
+        solid(0.02f, Color(1, 0, 0, 1));
+        const auto frontWall = pixels();
+        ghost->DrawUnravel(&camera, center, 0, ghostScale, rareTint, 0.56f);
+        assert(pixels() == frontWall);
     }
     Renderer::Uninit();
-    std::cout << "Ghost aura: purple animation, depth safety, occlusion, state restoration and shared beam "
-                 "buffer passed.\n";
+    std::cout << "Ghost aura, shared beam buffer, bottom-up dissolution, rarity and depth checks passed.\n";
 }

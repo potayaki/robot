@@ -209,7 +209,12 @@ void GameClearScene::DrawUI() {
     ImGui::Begin("GameClearMenu", nullptr, flags);
     ImGui::SetWindowFontScale(scale * 1.2f);
     ImGui::PushFont(GameUIFont::ForSize(ImGui::GetFontSize()));
-    if (GameMenuButton::Draw(Text(ReturnTitle), buttonSize, true)) {
+    const bool pressed = GameMenuButton::Draw(Text(ReturnTitle), buttonSize, true);
+    if (m_waitForRelease) {
+        m_waitForRelease = ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsKeyDown(ImGuiKey_Space) ||
+                           ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_KeypadEnter) ||
+                           ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown);
+    } else if (pressed) {
         GameSettings::PlayMenuSound();
         Game::GetInstance()->ChangeScene(TITLE);
     }

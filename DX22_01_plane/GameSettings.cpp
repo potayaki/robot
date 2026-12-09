@@ -212,6 +212,8 @@ namespace {
             StartShot,
             BossWarning,
             BossAttack,
+            PlayerHit,
+            StageVictory,
             Count
         };
 
@@ -281,11 +283,12 @@ namespace {
             if (FAILED(MFStartup(MF_VERSION))) {
                 return;
             }
-            constexpr std::array paths{L"assets/audio/menu.mp3",       L"assets/audio/shot.mp3",
-                                       L"assets/audio/impact.mp3",     L"assets/audio/defeat.mp3",
-                                       L"assets/audio/experience.mp3", L"assets/audio/start_click.mp3",
-                                       L"assets/audio/start_shot.mp3", L"assets/audio/boss_warning.wav",
-                                       L"assets/audio/boss_attack.wav"};
+            constexpr std::array paths{L"assets/audio/menu.mp3",         L"assets/audio/shot.mp3",
+                                       L"assets/audio/impact.mp3",       L"assets/audio/defeat.mp3",
+                                       L"assets/audio/experience.mp3",   L"assets/audio/start_click.mp3",
+                                       L"assets/audio/start_shot.mp3",   L"assets/audio/boss_warning.wav",
+                                       L"assets/audio/boss_attack.wav",  L"assets/audio/player_hit.wav",
+                                       L"assets/audio/stage_victory.wav"};
             static_assert(paths.size() == Count);
             for (size_t i = 0; i < paths.size(); ++i) {
                 if (!LoadCue(static_cast<Cue>(i), paths[i])) {
@@ -394,6 +397,10 @@ void GameSettings::PlayImpactSound() {
     audio.Play(GameAudio::Impact);
 }
 
+void GameSettings::PlayPlayerHitSound() {
+    audio.Play(GameAudio::PlayerHit);
+}
+
 void GameSettings::PlayDefeatSound() {
     audio.Play(GameAudio::Defeat);
 }
@@ -412,6 +419,10 @@ void GameSettings::PlayBossWarningSound() {
 
 void GameSettings::PlayBossAttackSound() {
     audio.Play(GameAudio::BossAttack);
+}
+
+void GameSettings::PlayStageVictorySound() {
+    audio.Play(GameAudio::StageVictory);
 }
 
 void GameSettings::PlayStartSound() {

@@ -40,7 +40,7 @@ private:
     float m_contactInterval = 1.0f;
 
     /// スライムの本体を描画するモデル。
-    TestModel* m_body;
+    std::unique_ptr<TestModel> m_body;
 
     /// 現在の体力。0以下になると撃破報酬を渡す。
     int m_hp = 3;
@@ -69,9 +69,10 @@ private:
     void ChasePlayer(const Collision::Sphere& target, float radius, float deltaSeconds);
     /// 攻撃待ちが終わり、水平距離と高さの両方が届いたときにダメージを送る。
     void TryContactAttack(const PlayerTarget& player, float radius, const Ground* ground);
+    /// 被弾姿勢を含む描画行列と、その姿勢の接地点をまとめて求める。
+    DirectX::SimpleMath::Matrix BodyWorld(const EnemyHitPose& hit, DirectX::SimpleMath::Vector3& feet) const;
 
 public:
-    CEnemy();
     ~CEnemy();
 
     /// 使用前の状態と必要な資源を初期化する。

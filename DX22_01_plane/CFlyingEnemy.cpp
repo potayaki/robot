@@ -33,6 +33,15 @@ namespace {
     constexpr float DroneModelYawOffset = 0.0f;
     constexpr float DroneModelRollOffset = 0.0f;
 
+    Matrix DroneModelWorld(const Vector3& center, float yaw) {
+        const Matrix rotation = Matrix::CreateFromYawPitchRoll(yaw + DroneModelYawOffset,
+                                                               DroneModelPitchOffset, DroneModelRollOffset);
+        const Vector3 centerOffset =
+            Vector3::TransformNormal(DroneModelLocalCenter * DroneModelScale, rotation);
+        return Matrix::CreateScale(DroneModelScale) * rotation *
+               Matrix::CreateTranslation(center + Vector3(0, DroneModelOffsetY, 0) - centerOffset);
+    }
+
     // 代替の簡易モデルにも種別色を適用し、通常種へ戻す場合は元の配色を再利用する。
     const std::array<Color, 9> DronePartColors = {
         Color(0.25f, 0.39f, 0.45f, 1.0f), // 機体
@@ -159,17 +168,20 @@ void CFlyingEnemy::Draw(Camera* cam) {
     const auto hit = HitPose();
     const Vector3 center = m_position + hit.offset;
     if (m_model) {
-        const Vector3 rotation(DroneModelPitchOffset, m_rotation.y + DroneModelYawOffset,
-                               DroneModelRollOffset);
-        const Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
-        const Vector3 centerOffset =
-            Vector3::TransformNormal(DroneModelLocalCenter * DroneModelScale, rotationMatrix);
-        m_model->Draw(cam, center + Vector3(0, DroneModelOffsetY, 0) - centerOffset, rotation,
-                      Vector3(DroneModelScale, DroneModelScale, DroneModelScale),
-                      EnemyVariants::Tint(EnemySpecies::Fly, GetRarity()), hit.flash);
+        m_model->DrawWorld(cam, DroneModelWorld(center, m_rotation.y),
+                           EnemyVariants::Tint(EnemySpecies::Fly, GetRarity()), hit.flash);
         return;
     }
 
+    const auto worlds = PartWorlds(center);
+    for (size_t i = 0; i < PartCount; ++i) {
+        if (m_parts[i]) {
+            m_parts[i]->DrawWorld(cam, worlds[i], m_partTint, hit.flash);
+        }
+    }
+}
+
+SlimeFlyDeath::PartWorlds CFlyingEnemy::PartWorlds(const Vector3& center) const {
     // 簡易ドローンを使う場合だけ、機体の向きに合わせて回転翼を配置する。
     const Vector3 right(std::cos(m_rotation.y), 0.0f, -std::sin(m_rotation.y));
     const Vector3 forward(std::sin(m_rotation.y), 0.0f, std::cos(m_rotation.y));
@@ -184,15 +196,16 @@ void CFlyingEnemy::Draw(Camera* cam) {
                                                       rightRotor + Vector3(0.0f, 3.0f, 0.0f),
                                                       rightRotor + Vector3(0.0f, 3.0f, 0.0f),
                                                       center + forward * 5.6f};
+    SlimeFlyDeath::PartWorlds worlds{};
     for (size_t i = 0; i < PartCount; ++i) {
         if (!m_parts[i]) {
             continue;
         }
-        m_parts[i]->SetPosition(positions[i]);
         const float spin = (i >= 4 && i <= 7) ? m_rotorAngle : 0.0f;
-        m_parts[i]->SetRotation(Vector3(0.0f, m_rotation.y + spin, 0.0f));
-        m_parts[i]->Draw(cam, m_partTint, hit.flash);
+        worlds[i] = Matrix::CreateScale(m_parts[i]->GetScale()) *
+                    Matrix::CreateRotationY(m_rotation.y + spin) * Matrix::CreateTranslation(positions[i]);
     }
+    return worlds;
 }
 
 void CFlyingEnemy::Uninit() {
@@ -218,5 +231,16 @@ void CFlyingEnemy::OnHit(int& damage) {
         return;
     }
 
+    const auto hit = HitPose();
+    const Vector3 center = m_position + hit.offset;
+    if (m_model) {
+        SlimeFlyDeath::StartFly(std::move(m_model), DroneModelWorld(center, m_rotation.y), center,
+                                m_rotation.y, m_collisionRadius,
+                                EnemyVariants::Tint(EnemySpecies::Fly, GetRarity()), hit.flash);
+    } else {
+        const auto worlds = PartWorlds(center);
+        SlimeFlyDeath::StartFly(std::move(m_parts), worlds, std::move(m_partTint), center, m_rotation.y,
+                                m_collisionRadius, hit.flash);
+    }
     Defeat(m_orbDropWeight, m_dropPercent);
 }

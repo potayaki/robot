@@ -2,6 +2,7 @@
 /// @brief 突進型の敵Boarと、その死亡演出。
 
 #include "CBoarEnemy.h"
+#include "EnemyDeath.h"
 #include "Game.h"
 #include "CombatEvents.h"
 #include "Ground.h"
@@ -17,11 +18,9 @@ using namespace DirectX::SimpleMath;
 namespace {
     // 死亡演出はEnemyTargetから切り離す。ミサイル・誘導弾・砲台・ミニマップが
     // 倒れた個体を敵として選ばず、共通のDefeatで報酬も一度だけ渡せる。
-    class BoarDeath : public Object {
+    class BoarDeath : public EnemyDeath {
         /// このオブジェクトの見た目を描画するモデル。
         std::unique_ptr<BoarModel> m_model;
-        /// 現在の動作または演出を開始してからの経過秒数。
-        float m_elapsed = 0;
         /// 水平方向の回転角（ラジアン）。
         float m_yaw = 0;
         /// モデルの拡大縮小倍率。
@@ -30,8 +29,6 @@ namespace {
         Color m_tint{1, 1, 1, 0};
 
     public:
-        void Init() override {}
-
         void Start(std::unique_ptr<BoarModel> model, Vector3 feet, float yaw, float scale, Color tint) {
             m_model = std::move(model);
             m_position = feet;
@@ -39,22 +36,15 @@ namespace {
             m_scale = scale;
             m_tint = tint;
             m_model->Update(BoarMotion::Death, 0);
+            // 約1.21秒の死亡動作の後、最後の姿勢を少し残してから取り除く。
+            StartTimer(2.0f);
         }
 
         void Update() override {
             const float dt = GameTime::DeltaSeconds();
-            m_elapsed += dt;
+            EnemyDeath::Update();
             if (m_model) {
                 m_model->Update(BoarMotion::Death, dt);
-            }
-            // 約1.21秒の死亡動作の後、最後の姿勢を少し残してから取り除く。
-            if (m_elapsed >= 2.0f) {
-                Destroy();
-            }
-            for (auto battle : Game::GetInstance()->GetObjects<CBossBattle>()) {
-                if (battle->IsBattleActive()) {
-                    Destroy();
-                }
             }
         }
 
@@ -69,6 +59,16 @@ namespace {
         }
     };
 } // namespace
+
+EnemyDeath* SpawnBoarDeath(std::unique_ptr<BoarModel> model, Vector3 feet, float yaw, float scale,
+                           Color tint) {
+    if (!model) {
+        return nullptr;
+    }
+    auto* corpse = Game::GetInstance()->AddObject<BoarDeath>();
+    corpse->Start(std::move(model), feet, yaw, scale, tint);
+    return corpse;
+}
 
 void CBoarEnemy::Init() {
     m_model = std::make_unique<BoarModel>();
@@ -180,11 +180,8 @@ void CBoarEnemy::OnHit(int& damage) {
         return;
     }
 
-    if (m_model) {
-        auto corpse = Game::GetInstance()->AddObject<BoarDeath>();
-        corpse->Start(std::move(m_model), m_position - Vector3(0, m_collisionRadius, 0), m_rotation.y,
-                      m_modelScale, EnemyVariants::Tint(EnemySpecies::Boar, GetRarity()));
-    }
+    SpawnBoarDeath(std::move(m_model), m_position - Vector3(0, m_collisionRadius, 0), m_rotation.y,
+                   m_modelScale, EnemyVariants::Tint(EnemySpecies::Boar, GetRarity()));
     Defeat(m_orbDropWeight, m_presentChance);
 }
 

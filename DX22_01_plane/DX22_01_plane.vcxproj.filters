@@ -102,6 +102,9 @@
     <ClInclude Include="BossAttackRules.h">
       <Filter>ゲームプレイ\ボス</Filter>
     </ClInclude>
+    <ClInclude Include="BossRangedAim.h">
+      <Filter>ゲームプレイ\ボス</Filter>
+    </ClInclude>
     <ClInclude Include="BossBattleRules.h">
       <Filter>ゲームプレイ\ボス</Filter>
     </ClInclude>
@@ -143,6 +146,15 @@
     <ClInclude Include="PlayerRobotModel.h">
       <Filter>ゲームプレイ\プレイヤー</Filter>
     </ClInclude>
+    <ClInclude Include="PlayerHitFlash.h">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </ClInclude>
+    <None Include="shader\playerArmorHitPS.hlsl">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </None>
+    <CopyFileToFolders Include="assets\audio\player_hit.wav">
+      <Filter>ゲームプレイ\プレイヤー</Filter>
+    </CopyFileToFolders>
     <None Include="shader\playerRobotVS.hlsl">
       <Filter>ゲームプレイ\プレイヤー</Filter>
     </None>
@@ -243,6 +255,12 @@
     <ClInclude Include="EnemySpawnRules.h">
       <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
+    <ClCompile Include="SlimeFlyDeath.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
+    <ClCompile Include="MushroomGhostDeath.cpp">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClCompile>
     <ClCompile Include="EnemyTarget.cpp">
       <Filter>ゲームプレイ\敵</Filter>
     </ClCompile>
@@ -255,6 +273,15 @@
     <ClCompile Include="EnemyDefeated.cpp">
       <Filter>ゲームプレイ\敵</Filter>
     </ClCompile>
+    <ClInclude Include="EnemyDeath.h">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClInclude>
+    <ClInclude Include="SlimeFlyDeath.h">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClInclude>
+    <ClInclude Include="MushroomGhostDeath.h">
+      <Filter>ゲームプレイ\敵</Filter>
+    </ClInclude>
     <ClInclude Include="EnemyTarget.h">
       <Filter>ゲームプレイ\敵</Filter>
     </ClInclude>
@@ -313,6 +340,12 @@
     <ClInclude Include="GhostModel.h">
       <Filter>ゲームプレイ\敵\ゴースト</Filter>
     </ClInclude>
+    <None Include="shader\ghostUnravelVS.hlsl">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </None>
+    <None Include="shader\ghostUnravelPS.hlsl">
+      <Filter>ゲームプレイ\敵\ゴースト</Filter>
+    </None>
     <None Include="shader\ghostSpiritPS.hlsl">
       <Filter>ゲームプレイ\敵\ゴースト</Filter>
     </None>
@@ -371,6 +404,9 @@
     <None Include="shader\experienceOrbPS.hlsl">
       <Filter>ゲームプレイ\アイテムと成長</Filter>
     </None>
+    <None Include="shader\minimapEnemyPS.hlsl">
+      <Filter>ゲームプレイ\HUD</Filter>
+    </None>
     <ClCompile Include="ExperienceOrbRenderer.cpp">
       <Filter>ゲームプレイ\アイテムと成長</Filter>
     </ClCompile>
@@ -400,6 +436,15 @@
     <ClCompile Include="ExplosionManager.cpp">
       <Filter>ゲームプレイ\エフェクト</Filter>
     </ClCompile>
+    <ClCompile Include="ChainLightningEffect.cpp">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClCompile>
+    <ClInclude Include="ChainLightningEffect.h">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </ClInclude>
+    <None Include="shader\chainLightningPS.hlsl">
+      <Filter>ゲームプレイ\エフェクト</Filter>
+    </None>
     <ClInclude Include="ExplosionManager.h">
       <Filter>ゲームプレイ\エフェクト</Filter>
     </ClInclude>
@@ -502,6 +547,12 @@
     <ClCompile Include="ForestGrass.cpp">
       <Filter>ステージ\森林</Filter>
     </ClCompile>
+    <ClCompile Include="ForestCameraMesh.cpp">
+      <Filter>ステージ\森林</Filter>
+    </ClCompile>
+    <ClInclude Include="ForestCameraMesh.h">
+      <Filter>ステージ\森林</Filter>
+    </ClInclude>
     <ClInclude Include="ForestGrass.h">
       <Filter>ステージ\森林</Filter>
     </ClInclude>
@@ -539,6 +590,15 @@
       <Filter>ステージ\森林</Filter>
     </ClInclude>
     <None Include="shader\forestSceneryPS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\forestUnderbrushPS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\forestGroundCoverPS.hlsl">
+      <Filter>ステージ\森林</Filter>
+    </None>
+    <None Include="shader\foliageSightline.hlsli">
       <Filter>ステージ\森林</Filter>
     </None>
     <ClInclude Include="ForestTerrain.h">
@@ -667,6 +727,18 @@
     <ClCompile Include="GameClearScene.cpp">
       <Filter>画面\リザルト</Filter>
     </ClCompile>
+    <ClCompile Include="FinalVictoryOverlay.cpp">
+      <Filter>画面\リザルト</Filter>
+    </ClCompile>
+    <ClInclude Include="FinalVictoryOverlay.h">
+      <Filter>画面\リザルト</Filter>
+    </ClInclude>
+    <ClInclude Include="FinalVictorySequence.h">
+      <Filter>画面\リザルト</Filter>
+    </ClInclude>
+    <CopyFileToFolders Include="assets\audio\stage_victory.wav">
+      <Filter>画面\リザルト</Filter>
+    </CopyFileToFolders>
     <ClInclude Include="GameClearScene.h">
       <Filter>画面\リザルト</Filter>
     </ClInclude>
@@ -773,6 +845,9 @@
       <Filter>エンジン\描画</Filter>
     </ClCompile>
     <ClInclude Include="Camera.h">
+      <Filter>エンジン\描画</Filter>
+    </ClInclude>
+    <ClInclude Include="BossFraming.h">
       <Filter>エンジン\描画</Filter>
     </ClInclude>
     <FxCompile Include="shader\common.hlsl">

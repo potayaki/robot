@@ -2,7 +2,6 @@
 /// @brief 空画像、時間帯の補間、照明と遠景の霧。
 
 #include "SkyEnvironment.h"
-#include "AimCursor.h"
 #include "Application.h"
 #ifdef _DEBUG
 #include "imgui.h"
@@ -216,7 +215,7 @@ void SkyEnvironment::Draw(Camera* camera) {
 
     // HUDが前フレームに設定した行列を使わず、3Dカメラを更新してから方向だけを取り出す。
     const Matrix inverseView = camera->GetViewMatrix().Invert();
-    const float tangent = std::tan(AimCursor::FieldOfView * 0.5f);
+    const float tangent = std::tan(camera->GetVerticalFieldOfView() * 0.5f);
     const float aspect =
         static_cast<float>(Application::GetWidth()) / (std::max)(1u, Application::GetHeight());
     SkyConstants sky{};

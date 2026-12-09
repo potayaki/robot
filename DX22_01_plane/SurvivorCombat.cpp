@@ -4,9 +4,11 @@
 #include "CPlayer.h"
 #include "CExperienceOrbManager.h"
 #include "Game.h"
+#include "GameSettings.h"
 #include "Ground.h"
 #include "EnemyTarget.h"
 #include "CAutoturret.h"
+#include "ChainLightningEffect.h"
 #include "CParticle.h"
 #include <algorithm>
 #include <cmath>
@@ -14,21 +16,16 @@
 using namespace DirectX::SimpleMath;
 
 namespace {
-    /// 通常の火花の大きさ。
-    constexpr float SparkSize = 6.0f;
     /// 火花を表示する時間（秒）。
     constexpr float SparkLifetime = 1.0f / 3.0f;
     /// 衝撃波の円周に並べる火花の数。
     constexpr int ShockwaveSparkCount = 40;
     /// 衝撃波の火花の大きさ。
     constexpr float ShockwaveSparkSize = 10.0f;
-    /// 電撃1本を火花でつなぐ区間数。
-    constexpr int LightningSegments = 16;
     /// 射程内に敵がいないとき、電撃の対象を再検索する間隔（秒）。
     constexpr float LightningRetrySeconds = 0.25f;
 
-    // 新しい自動武器には色付きの火花を使用し、ミサイル専用の爆発・画面揺れと区別する。
-    void SparkAt(const Vector3& position, const Color& color, float size = SparkSize) {
+    void SparkAt(const Vector3& position, const Color& color, float size) {
         auto managers = Game::GetInstance()->GetObjects<ParticleManager>();
         if (managers.empty()) {
             return;
@@ -173,6 +170,8 @@ void CPlayer::TakeDamage(int damage) {
     // 例：攻撃力5・装甲2なら3ダメージ。装甲が攻撃力を上回っても、有効な命中なら最低1ダメージを受ける。
     const int actualDamage = (std::max)(1, damage - m_progression.Rank(UpgradeId::Armor));
     m_hp = (std::max)(0, m_hp - actualDamage);
+    m_hitFlash.Trigger();
+    GameSettings::PlayPlayerHitSound();
 
     // 敵が重なった時の同時多重ヒットを抑える。選択画面ではこの時間も進まない。
     m_damageCooldown =
@@ -289,7 +288,9 @@ void CPlayer::UpdateAutoWeapons() {
     if (lightningRank > 0 && m_lightningTimer <= 0) {
         auto enemies = Game::GetInstance()->GetObjects<EnemyTarget>();
         std::vector<EnemyTarget*> struck; // 今回の電撃で命中済みの敵。同じ敵への重複を防ぐ。
-        Vector3 from = m_position + Vector3(0, 5, 0);
+        std::vector<ChainLightningEffect::Hit> hits;
+        const Vector3 origin = m_position + Vector3(0, 5, 0);
+        Vector3 from = origin;
 
         for (int bounce = 0; bounce < UpgradeBalance::LightningBaseTargets + lightningRank; ++bounce) {
             EnemyTarget* nearest = nullptr;
@@ -316,17 +317,22 @@ void CPlayer::UpdateAutoWeapons() {
 
             struck.push_back(nearest);
             const Vector3 to = nearest->GetPosition();
-
-            // 起点と着弾点の間を等分し、火花で電撃の線を表現する。
-            for (int i = 0; i <= LightningSegments; ++i) {
-                SparkAt(Vector3::Lerp(from, to, i / static_cast<float>(LightningSegments)),
-                        Color(0.7f, 0.9f, 1.0f, 1.0f));
-            }
+            // 致命傷でモデルが外れる前の当たり判定を残す。次の標的の検索は従来どおり敵座標が起点。
+            const auto impact = nearest->GetCollisionSphere();
             const int damage = UpgradeBalance::BaseAutoWeaponDamage + lightningRank;
-            nearest->OnWeaponHit(RunWeapon::Lightning, damage, to - from);
+            if (nearest->OnWeaponHit(RunWeapon::Lightning, damage, to - from) > 0) {
+                hits.push_back({impact, nearest->IsDead() ? 0 : nearest->GetOrCreateLightningTrackingId()});
+            }
 
             // 次の検索の起点を、今命中した敵の位置へ移す。
             from = to;
+        }
+
+        if (!hits.empty()) {
+            const auto effects = Game::GetInstance()->GetObjects<ChainLightningEffect>();
+            if (!effects.empty()) {
+                effects.front()->Start(origin, std::move(hits));
+            }
         }
 
         // 敵が射程にいない場合は短時間で再検索する。

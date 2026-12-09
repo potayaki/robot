@@ -18,6 +18,8 @@ class PlayerRobotModel : public Object {
     struct PoseBuffer {
         std::array<DirectX::SimpleMath::Matrix, MaxBones> bones;
         std::array<DirectX::SimpleMath::Vector4, 2> muzzleLights{};
+        /// 被弾発光の強さ（x、0～1）。残りは定数バッファの16バイト境界に合わせる。
+        DirectX::SimpleMath::Vector4 hitFlash{};
     };
 
     struct SkinnedVertex {
@@ -53,6 +55,8 @@ class PlayerRobotModel : public Object {
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     /// テクスチャと光から色を計算するシェーダー。
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;
+    /// 被弾時だけ装甲面とその縁へ朱色を重ねるシェーダー。
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_hitPixelShader;
     /// SkinnedVertexの各項目をGPUへ伝える定義。
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_layout;
     /// 毎フレーム更新する骨行列の定数バッファ。
@@ -67,9 +71,9 @@ class PlayerRobotModel : public Object {
     /// ステージの機体とその影に使う、現在の本体または破片の姿勢。
     const std::vector<aiMatrix4x4>& CurrentPose() const;
     /// 指定した骨・破片の行列をGPUへ送り、本体または破片を描く。
-    void DrawGeometry(const std::vector<aiMatrix4x4>& pose);
+    void DrawGeometry(const std::vector<aiMatrix4x4>& pose, float hitFlash = 0);
     /// 機体の材質とテクスチャを適用して指定した姿勢を描く。
-    void DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose);
+    void DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose, float hitFlash = 0);
 
 public:
     /// 使用前の状態と必要な資源を初期化する。
@@ -107,6 +111,8 @@ public:
 #endif
     /// 現在の状態を画面へ描画する。
     void Draw(Camera* cam) override;
+    /// 戦闘中の機体を描く。hitFlashは実際の被弾から時間で減衰する強さ（0～1）。
+    void Draw(Camera* cam, float hitFlash);
     /// 勝利画面など、呼び出し側が設定したビュー・射影行列で現在の骨格を描く。
     void DrawCurrentPose();
     /// 呼び出し側で設定した太陽のビュー・射影行列を使って深度を描く。

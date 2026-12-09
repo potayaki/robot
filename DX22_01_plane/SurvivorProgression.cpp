@@ -163,8 +163,7 @@ std::string GetUpgradeEffectText(UpgradeId id, int rank) {
             break;
 
         case UpgradeId::BlastExpansion:
-            format(u8"爆風半径：基本の%d%%。中心から%.1fまで全ダメージ、その外側は%."
-                   u8"1fまで半分（端数切り上げ）。",
+            format(u8"爆風半径：基本の%d%% / 半径 %.1f まで全ダメージ / 外側は %.1f まで半分（端数切り上げ）",
                    100 + UpgradeBalance::BlastRadiusPercentPerRank * rank,
                    UpgradeBalance::BaseMissileFullDamageRadius * UpgradeBalance::MissileBlastScale(rank),
                    UpgradeBalance::BaseMissileBlastRadius * UpgradeBalance::MissileBlastScale(rank));

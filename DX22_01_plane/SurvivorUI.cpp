@@ -5,6 +5,7 @@
 #include "CBossBattle.h"
 #include "Game.h"
 #include "GameMenuButton.h"
+#include "GameUIFont.h"
 #include "imgui.h"
 #include <algorithm>
 #ifdef _DEBUG
@@ -539,6 +540,8 @@ void CPlayer::DrawSurvivorUI() {
     }
     ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), 0, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2((std::min)(700.0f, display.x - 32), 0));
+    ImGui::SetNextWindowBgAlpha(1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 12.0f));
     // モーダル表示に加えてGame側でも更新を止め、選択中は攻撃・移動・時間経過を防ぐ。
     if (ImGui::BeginPopupModal("SurvivorLevelUp", nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
@@ -546,10 +549,22 @@ void CPlayer::DrawSurvivorUI() {
 #ifdef _DEBUG
         Game::DrawDebugSceneMenu(true);
 #endif
+        // 説明は標準の18pxに保ち、候補を比較するための文字ほど大きく表示する。
+        constexpr float headingScale = 32.0f / 18.0f;
+        constexpr float choiceScale = 24.0f / 18.0f;
+        constexpr float effectScale = 20.0f / 18.0f;
+        constexpr float hintScale = 16.0f / 18.0f;
+        constexpr ImVec4 detailColor(0.77f, 0.81f, 0.83f, 1.0f);
+        ImGui::SetWindowFontScale(headingScale);
+        ImGui::PushFont(GameUIFont::ForSize(ImGui::GetFontSize()));
         ImGui::TextColored(ImVec4(0.5f, 0.85f, 1, 1), "%s  Lv.%d", Text(u8"レベルアップ！"),
                            m_progression.Level());
-        ImGui::TextUnformatted(Text(u8"武器・スキルを1つ選択。クリック、または数字キー 1 / 2 / 3"));
-        ImGui::Text(Text(u8"選択待ち：%d 回（選択中はゲーム停止）"), m_progression.PendingChoices());
+        ImGui::PopFont();
+        ImGui::SetWindowFontScale(hintScale);
+        ImGui::PushStyleColor(ImGuiCol_Text, detailColor);
+        ImGui::TextWrapped(Text(u8"クリックまたは候補の数字キーで選択　選択待ち：%d 回（ゲーム停止中）"),
+                           m_progression.PendingChoices());
+        ImGui::PopStyleColor();
         ImGui::Separator();
 
         // -1は未選択。クリックと数字キーの結果を、最後の確定処理へまとめて渡す。
@@ -567,14 +582,25 @@ void CPlayer::DrawSurvivorUI() {
                 snprintf(label, sizeof(label), "%d. %s  Lv.%d", static_cast<int>(i) + 1,
                          Text(definition.name), m_progression.Rank(choices[i]) + 1);
             }
+            ImGui::SetWindowFontScale(choiceScale);
+            ImGui::PushFont(GameUIFont::ForSize(ImGui::GetFontSize()));
             if (GameMenuButton::Draw(label, {-1, 42})) {
                 selected = static_cast<int>(i);
             }
-            ImGui::TextWrapped("%s", Text(definition.description));
+            ImGui::PopFont();
 
-            // 選択前にも、取得後の具体的な性能を確認できるようにする。
+            // 候補名のすぐ下に取得後の性能を並べ、操作や挙動の補足はその次に読む。
+            ImGui::SetWindowFontScale(effectScale);
+            ImGui::PushFont(GameUIFont::ForSize(ImGui::GetFontSize()));
             const auto nextEffect = GetUpgradeEffectText(choices[i], m_progression.Rank(choices[i]) + 1);
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.99f, 0.86f, 0.63f, 1.0f));
             ImGui::TextWrapped(Text(u8"取得後：%s"), nextEffect.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+            ImGui::SetWindowFontScale(1.0f);
+            ImGui::PushStyleColor(ImGuiCol_Text, detailColor);
+            ImGui::TextWrapped("%s", Text(definition.description));
+            ImGui::PopStyleColor();
             ImGui::Spacing();
 
             // UIの入力イベントを使い、フレーム間の短い押下も取りこぼさない。
@@ -588,6 +614,7 @@ void CPlayer::DrawSurvivorUI() {
             ImGui::PopID();
         }
         ImGui::EndDisabled();
+        ImGui::SetWindowFontScale(1.0f);
 
         // 描画ループを抜けてから報酬を確定する。
         // Selectで候補配列が更新されるため、走査の途中では呼び出さない。
@@ -605,4 +632,5 @@ void CPlayer::DrawSurvivorUI() {
         }
         ImGui::EndPopup();
     }
+    ImGui::PopStyleVar();
 }

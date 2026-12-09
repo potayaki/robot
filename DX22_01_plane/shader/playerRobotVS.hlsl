@@ -5,6 +5,7 @@ cbuffer RobotBones : register(b6)
 {
     matrix Bones[128];
     float4 MuzzleLights[2];
+    float4 HitFlash;
 }
 
 struct ROBOT_IN
@@ -16,12 +17,21 @@ struct ROBOT_IN
     uint bone : BLENDINDICES0;
 };
 
-PS_IN main(ROBOT_IN input)
+struct RobotPixel
 {
-    PS_IN output;
+    float4 pos : SV_POSITION;
+    float4 col : COLOR0;
+    float2 tex : TEXCOORD0;
+    float2 hit : TEXCOORD1;
+};
+
+RobotPixel main(ROBOT_IN input)
+{
+    RobotPixel output;
     float4 position = mul(input.pos, Bones[input.bone]);
     float4 worldPosition = mul(position, World);
-    output.pos = mul(mul(worldPosition, View), Projection);
+    float4 viewPosition = mul(worldPosition, View);
+    output.pos = mul(viewPosition, Projection);
     float3 normal = normalize(mul(mul(float4(input.nrm, 0), Bones[input.bone]), World).xyz);
     float diffuse = saturate(-dot(light.Direction.xyz, normal));
     output.col.xyz = input.col.xyz * (diffuse * light.Diffuse.xyz + light.Ambient.xyz) + material.Emission.xyz;
@@ -40,5 +50,12 @@ PS_IN main(ROBOT_IN input)
     }
     output.col.a = input.col.a * material.Diffuse.a;
     output.tex = input.tex;
+    output.hit = 0;
+    if (HitFlash.x > 0)
+    {
+        float3 viewNormal = mul(float4(normal, 0), View).xyz;
+        float grazing = 1 - saturate(abs(dot(viewNormal, normalize(-viewPosition.xyz))));
+        output.hit = float2(HitFlash.x, grazing * grazing);
+    }
     return output;
 }

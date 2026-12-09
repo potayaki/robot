@@ -19,14 +19,25 @@ namespace {
     }
 } // namespace
 
-void EnemyTarget::OnWeaponHit(RunWeapon weapon, int damage, const DirectX::SimpleMath::Vector3& incoming) {
+int EnemyTarget::OnWeaponHit(RunWeapon weapon, int damage, const DirectX::SimpleMath::Vector3& incoming) {
     if (IsDead() || damage <= 0) {
-        return;
+        return 0;
     }
     const int previousHp = GetHp();
     m_hitReaction.Start(Game::GetInstance()->m_gameTime, incoming);
     OnHit(damage);
-    CombatEvents::RecordWeaponDamage(weapon, previousHp - GetHp());
+    const int hpLost = previousHp - GetHp();
+    CombatEvents::RecordWeaponDamage(weapon, hpLost);
+    return hpLost;
+}
+
+std::uint64_t EnemyTarget::GetOrCreateLightningTrackingId() {
+    // 敵生成のアドレス再利用やシーンの再開始に左右されない。0に達した場合は新しいIDを発行しない。
+    static std::uint64_t nextId = 1;
+    if (m_lightningTrackingId == 0 && nextId != 0) {
+        m_lightningTrackingId = nextId++;
+    }
+    return m_lightningTrackingId;
 }
 
 EnemyHitPose EnemyTarget::HitPose() {

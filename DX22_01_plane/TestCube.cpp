@@ -178,17 +178,15 @@ void TestCube::Draw(Camera* cam) {
 }
 
 void TestCube::Draw(Camera* cam, const std::shared_ptr<EnemyTint>& tintResources, float hitFlash) {
-    //カメラを選択する
+    const Matrix r = Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
+    DrawWorld(cam, Matrix::CreateScale(m_scale) * r * Matrix::CreateTranslation(m_position), tintResources,
+              hitFlash);
+}
+
+void TestCube::DrawWorld(Camera* cam, Matrix world, const std::shared_ptr<EnemyTint>& tintResources,
+                         float hitFlash) {
     cam->SetCamera();
-
-    // SRT情報作成
-    Matrix r = Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
-    Matrix t = Matrix::CreateTranslation(m_position.x, m_position.y, m_position.z);
-    Matrix s = Matrix::CreateScale(m_scale.x, m_scale.y, m_scale.z);
-
-    Matrix worldmtx;
-    worldmtx = s * r * t;
-    Renderer::SetWorldMatrix(&worldmtx); // GPUにセット
+    Renderer::SetWorldMatrix(&world);
 
     // 描画の処理
     ID3D11DeviceContext* devicecontext;

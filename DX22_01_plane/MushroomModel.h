@@ -9,6 +9,8 @@
 #include "Material.h"
 #include <memory>
 
+class Ground;
+
 class MushroomModel {
 public:
     /// 使用前の状態と必要な資源を初期化する。
@@ -17,6 +19,11 @@ public:
     void Draw(Camera* camera, DirectX::SimpleMath::Vector3 feet, float yaw, bool red, float scale = 1.0f,
               const DirectX::SimpleMath::Color& tint = DirectX::SimpleMath::Color(1, 1, 1, 0),
               float hitFlash = 0.0f);
+    /// 足元に回転を掛けた姿勢で、茎・傘が地表に接する行列のY移動量を返す（ワールド単位）。
+    float ContactHeight(const DirectX::SimpleMath::Matrix& pose, const Ground* ground, float fallback) const;
+    /// 生前と同じ材質で、横倒しを含むワールド行列を描画する。
+    void DrawPose(Camera* camera, DirectX::SimpleMath::Matrix pose, bool red,
+                  const DirectX::SimpleMath::Color& tint, float hitFlash = 0.0f);
 
 private:
     struct Resources;

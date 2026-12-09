@@ -14,6 +14,7 @@
 #include "Renderer.h"
 #include "SkyEnvironment.h"
 #include "LowHealthGlitch.h"
+#include "FinalVictorySequence.h"
 #include "TitleScene.h"
 #include "Stage1Scene.h"
 #include "ResultScene.h"
@@ -27,6 +28,7 @@ enum SceneName {
 };
 
 class CPlayer;
+class EnemyDeath;
 
 class Game {
 private:
@@ -39,6 +41,8 @@ private:
     SceneName m_nextScene = TITLE;
     /// UI・オブジェクトの実行中にシーンを破棄しないための予約フラグ。
     bool m_sceneChangePending = false;
+    /// 最終撃破から戦闘画面で勝利を告げ、クリア画面へ移るまでの進行。
+    FinalVictorySequence m_finalVictory;
     /// シーン読み込みにかかった時間を次フレームの生存時間に加算しない。
     bool m_skipNextElapsed = false;
     /// 死亡時に確定した今回のプレイ記録。
@@ -49,6 +53,7 @@ private:
     float m_deathElapsed = 0.0f;
     void ApplySceneChange();
     void CaptureGameOver(CPlayer* player);
+    void AnnounceFinalVictory();
     // カメラ
     /// 通常の追従視点とデバッグ用の視点を管理するカメラ。
     Camera m_camera;
@@ -108,6 +113,12 @@ public:
     }
 
     void ChangeScene(SceneName sName); //シーンの変更
+    /// 戦闘を終了し、最後のボスの死亡演出と勝利表示を順に再生する。
+    void FinishStageAfterDefeat(EnemyDeath* death);
+
+    bool IsFinishingStage() const {
+        return m_finalVictory.IsActive();
+    }
 
 #ifdef _DEBUG
     /// デバッグ用のシーン移動メニュー。モーダル内で選択した場合は元のポップアップも閉じる。

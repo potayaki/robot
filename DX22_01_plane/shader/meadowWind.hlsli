@@ -4,6 +4,7 @@ cbuffer MeadowWindBuffer : register(b10)
 {
     float4 WindClock;
     float4 CraterGrid; // world origin XZ, grid spacing, enabled
+    float4 FoliagePlayerView; // view-space player center, collision radius (zero disables clearing)
 };
 
 static const float2 WindAlong = float2(0.894427, 0.447214);

@@ -1,6 +1,9 @@
 ﻿/// @file CBossEnemy.cpp
 /// @brief 種族ごとの攻撃と予告を共通のボス戦へ接続する。
 #include "CBossEnemy.h"
+#include "CBoarEnemy.h"
+#include "MushroomGhostDeath.h"
+#include "SlimeFlyDeath.h"
 #include "Ground.h"
 #include "CBossBattle.h"
 #include "CEmitter.h"
@@ -12,7 +15,6 @@
 using namespace DirectX::SimpleMath;
 
 namespace {
-    constexpr float SpiritSpeed = 135.0f;
     // 中央弾を挟む左右2組の偏角（ラジアン）。予告と発射で同じ方向を使う。
     constexpr std::array SpiritAngles{-0.44f, -0.22f, 0.0f, 0.22f, 0.44f};
     constexpr float BoarSpeed = 280.0f;
@@ -71,6 +73,7 @@ void CBossEnemy::Configure(int hp, const Vector3& position, BossKind kind) {
     m_attackHit = false;
     m_rushPassPending = false;
     m_orbitSign = 1;
+    m_playerMotion = {};
     m_attack.Reset(kind);
     switch (kind) {
         case BossKind::Slime:
@@ -125,7 +128,7 @@ void CBossEnemy::EnterPhase(const PlayerTarget& player) {
     if (HasRush(m_kind)) {
         // 構えから突進終了まで引いた構図を保ち、予告された進路を回避中も見渡せるようにする。
         Game::GetInstance()->GetCamera()->SetBossRushFraming(GetPhase() == Phase::Windup ||
-                                                              GetPhase() == Phase::Charge);
+                                                             GetPhase() == Phase::Charge);
     }
     switch (GetPhase()) {
         case Phase::Windup:
@@ -137,9 +140,14 @@ void CBossEnemy::EnterPhase(const PlayerTarget& player) {
             m_rushPassPending = HasRush(m_kind) && m_rushPath.Length() > 0.001f &&
                                 (player.position - m_position).Dot(m_chargeDirection) > 0;
             if (m_kind == BossKind::Ghost) {
-                for (const auto& direction :
-                     SpiritDirections(m_attackStart, m_attackTarget, m_chargeDirection)) {
-                    m_shots.push_back({m_attackStart, direction * SpiritSpeed});
+                // 表示した射線をそのまま使う。2段目も自機を追うのは予告を出す瞬間まで。
+                for (const auto& end : m_spiritEnds) {
+                    const Vector3 ray = end - m_attackStart;
+                    const float length = ray.Length();
+                    if (length > 0.001f) {
+                        m_shots.push_back({m_attackStart, ray * (BossRangedAim::SpiritSpeed / length),
+                                           length / BossRangedAim::SpiritSpeed});
+                    }
                 }
             }
             break;
@@ -179,13 +187,25 @@ void CBossEnemy::PrepareAttack(const PlayerTarget& player) {
             m_rotation.y = std::atan2(heading.x, heading.z);
         }
     } else if (m_kind == BossKind::Ghost) {
+        const Vector3 target = m_attackTarget;
+        m_attackTarget = Constrain(BossRangedAim::SpiritTarget(
+                                       m_attackStart, target, m_playerMotion.Velocity(), m_attack.Duration()),
+                                   player.sphere.radius);
+        // 坂でも元の自機の足元からの高さを保つ。跳んだ自機を狙う場合も同じ。
+        m_attackTarget.y +=
+            groundHeight(m_attackTarget.x, m_attackTarget.z) - groundHeight(target.x, target.z);
         AimSpiritVolley();
     } else if (m_kind == BossKind::Mushroom) {
-        const Vector3 side(m_chargeDirection.z, 0, -m_chargeDirection.x);
-        for (size_t i = 0; i < m_spores.size(); ++i) {
-            m_spores[i] =
-                Constrain(m_attackTarget + side * (static_cast<float>(i) - 1.0f) * 100.0f, SporeRadius);
-            m_spores[i].y = groundHeight(m_spores[i].x, m_spores[i].z) + 1.0f;
+        m_spores = BossRangedAim::SporeCenters(m_attackTarget, m_playerMotion.Velocity(), m_chargeDirection,
+                                               m_attack.Duration(), m_orbitSign);
+        for (auto& center : m_spores) {
+            center = Constrain(center, SporeRadius);
+        }
+        BossRangedAim::LeaveSporeExit(
+            m_spores, m_attackTarget, player.sphere.radius, SporeRadius,
+            [this](const Vector3& p, float radius) { return Constrain(p, radius); });
+        for (auto& center : m_spores) {
+            center.y = groundHeight(center.x, center.z) + 1.0f;
         }
     }
 }
@@ -199,7 +219,8 @@ void CBossEnemy::AimSpiritVolley() {
     static_assert(std::tuple_size_v<decltype(directions)> == std::tuple_size_v<decltype(m_spiritEnds)>);
     const Ground* ground = Ground::Current();
     for (size_t i = 0; i < directions.size(); ++i) {
-        Vector3 end = m_attackStart + directions[i] * (SpiritSpeed * SpiritShot::Lifetime);
+        Vector3 end =
+            m_attackStart + directions[i] * (BossRangedAim::SpiritSpeed * BossRangedAim::SpiritLifetime);
         if (ground) {
             if (const auto hit = ground->FirstHit(m_attackStart, end, SpiritRadius)) {
                 end = Vector3::Lerp(m_attackStart, end, *hit);
@@ -211,7 +232,7 @@ void CBossEnemy::AimSpiritVolley() {
         // 境界を越す場合も、元の射線上で部屋または円形バリアに触れる所まで描く。
         if (SpiritOutsideArena(end)) {
             Vector3 inside = m_attackStart;
-            constexpr int boundarySteps = 12; // 最大射程540を0.14ワールド単位以内まで絞る。
+            constexpr int boundarySteps = 13; // 最大射程1050を0.13ワールド単位以内まで絞る。
             for (int step = 0; step < boundarySteps; ++step) {
                 const Vector3 mid = (inside + end) * 0.5f;
                 if (SpiritOutsideArena(mid)) {
@@ -236,6 +257,9 @@ void CBossEnemy::Update() {
         return;
     }
     float remaining = GameTime::DeltaSeconds();
+    if (m_kind == BossKind::Mushroom || m_kind == BossKind::Ghost) {
+        m_playerMotion.Observe(player->position, remaining);
+    }
     if (Game::GetInstance()->GetCamera()->IsBossRevealActive()) {
         // 自機への復帰と最初の攻撃を同期させる。演出中もプレイヤーは動けるので、ボス側の接近と攻撃だけを待たせる。
         if (m_boar) {
@@ -254,12 +278,20 @@ void CBossEnemy::Update() {
         UpdateMovement(*player, step, previousProgress);
         UpdateShots(*player, step);
         UpdateModel(step);
-        if (m_attack.Advance()) {
+        if (m_attack.Advance(m_hp <= m_maxHp / 2)) {
             EnterPhase(*player);
         }
     }
     // 境界直後の描画にも新しい予告姿勢を反映する。
     UpdateModel(0);
+    Game::GetInstance()->GetCamera()->SetBossFramingTarget(GetVisualBounds().center);
+}
+
+Collision::Sphere CBossEnemy::GetVisualBounds() const {
+    const auto bounds = BossModelBounds(m_kind);
+    const Vector3 offset(std::sin(m_rotation.y) * bounds.forward, bounds.up,
+                         std::cos(m_rotation.y) * bounds.forward);
+    return {m_position + offset, bounds.radius};
 }
 
 void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float previousProgress) {
@@ -340,8 +372,8 @@ void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float
         }
         return distanceSq <= hitRadius * hitRadius;
     };
-    const bool contact = rushing ? m_rushPath.AnySegment(from, to, touchesPlayer)
-                                 : touchesPlayer(before, m_position);
+    const bool contact =
+        rushing ? m_rushPath.AnySegment(from, to, touchesPlayer) : touchesPlayer(before, m_position);
     if (contact && m_damageCooldown <= 0 && (!striking || !m_attackHit)) {
         const int damage = phase == Phase::Charge ? ChargeDamage : ContactDamage;
         CombatEvents::RequestDamage({player.id, SupportedOutgoingDamage(damage)});
@@ -448,6 +480,37 @@ void CBossEnemy::UpdateModel(float seconds) {
     }
 }
 
+EnemyDeath* CBossEnemy::CreateDeathAnimation() {
+    const Vector3 feet(m_position.x, m_groundY, m_position.z);
+    const Color originalColor(1, 1, 1, 0);
+    switch (m_kind) {
+        case BossKind::Slime:
+        case BossKind::Fly: {
+            if (!m_body) {
+                return nullptr;
+            }
+            const auto world = m_body->GetWorldMatrix();
+            if (m_kind == BossKind::Slime) {
+                return SlimeFlyDeath::StartSlime(std::move(m_body), world, feet);
+            }
+            return SlimeFlyDeath::StartFly(std::move(m_body), world, m_position, m_rotation.y,
+                                           GetVisualBounds().radius);
+        }
+        case BossKind::Boar:
+            return SpawnBoarDeath(std::move(m_boar), feet, m_rotation.y, BoarScale, originalColor);
+        case BossKind::Mushroom: {
+            const bool flash = GetPhase() == Phase::Windup && static_cast<int>(m_elapsed * 10) % 2 == 0;
+            return MushroomGhostDeath::SpawnMushroom(std::move(m_mushroom), feet, m_rotation.y, MushroomScale,
+                                                     originalColor, flash);
+        }
+        case BossKind::Ghost:
+            return MushroomGhostDeath::SpawnGhost(std::move(m_ghost), m_position, m_rotation.y, GhostScale,
+                                                  originalColor);
+        default:
+            return nullptr;
+    }
+}
+
 void CBossEnemy::OnHit(int& damage) {
     if (IsDead() || damage <= 0) {
         return;
@@ -457,10 +520,11 @@ void CBossEnemy::OnHit(int& damage) {
         return;
     }
     m_shots.clear();
+    EnemyDeath* death = CreateDeathAnimation();
     constexpr int BossOrbDropWeight = 15;
     Defeat(BossOrbDropWeight, 100);
     for (auto battle : Game::GetInstance()->GetObjects<CBossBattle>()) {
-        battle->OnBossDefeated(m_kind);
+        battle->OnBossDefeated(m_kind, death);
     }
 }
 
@@ -505,9 +569,13 @@ const char8_t* CBossEnemy::GetAttackNotice() const {
             return leg == 1 ? u8"連続突進 1/2　横へ避け、次の突進に注意" : u8"連続突進 2/2　新しい進路の外へ";
         }
         case BossKind::Mushroom:
-            return u8"胞子　Spaceで跳んで紫の円の外へ";
+            return u8"先回り胞子　進路を変えて紫の円の外へ";
         case BossKind::Ghost:
-            return u8"扇状の霊弾　弾道の間を抜けよう";
+            if (m_attack.AttacksPerCycle() == 2) {
+                const int volley = m_attack.ChargeCount() + (GetPhase() == Phase::Windup ? 1 : 0);
+                return volley == 1 ? u8"連続霊弾 1/2　次の射線にも注意" : u8"連続霊弾 2/2　新しい射線の外へ";
+            }
+            return u8"扇状の霊弾　進路を変えて射線の外へ";
         default:
             return u8"突進　進路の外へ横移動";
     }

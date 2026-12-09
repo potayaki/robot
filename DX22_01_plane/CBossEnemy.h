@@ -7,11 +7,13 @@
 #include "MushroomModel.h"
 #include "GhostModel.h"
 #include "BossAttackRules.h"
+#include "BossRangedAim.h"
 #include "BossRushPath.h"
 #include <array>
 #include <memory>
 
 struct PlayerTarget;
+class EnemyDeath;
 class GroundProjection;
 
 class CBossEnemy : public EnemyTarget {
@@ -53,6 +55,8 @@ public:
 
     const char8_t* GetAttackNotice() const;
 
+    Collision::Sphere GetVisualBounds() const;
+
     Collision::Sphere GetCollisionSphere() override {
         return {m_position, BossRadius(m_kind)};
     }
@@ -64,20 +68,20 @@ private:
     static constexpr float SpiritRadius = 7.0f;
 
     struct SpiritShot {
-        /// 霊弾の寿命（秒）。予告する最大射程の算出にも使う。
-        static constexpr float Lifetime = 4.0f;
         /// 霊弾の中心のワールド座標。
         DirectX::SimpleMath::Vector3 position;
         /// 霊弾の速度（ワールド単位/秒）。
         DirectX::SimpleMath::Vector3 velocity;
         /// 霊弾が消えるまでの秒数。
-        float remaining = Lifetime;
+        float remaining;
     };
 
     /// 描画・攻撃に使用するボスの種類。
     BossKind m_kind = BossKind::Slime;
     /// 秒数に基づく攻撃フェーズと連続突進の状態。
     BossAttackCycle m_attack;
+    /// キノコとゴーストが予告時の狙いに使う、直近の自機の水平移動。
+    BossRangedAim::PlayerMotion m_playerMotion;
     /// 現在の体力。
     int m_hp = 250;
     /// HPバーに使用する最大体力。
@@ -132,6 +136,7 @@ private:
     void UpdateMovement(const PlayerTarget& player, float seconds, float previousProgress);
     void UpdateShots(const PlayerTarget& player, float seconds);
     void UpdateModel(float seconds);
+    EnemyDeath* CreateDeathAnimation();
     void InitAttackEffects();
     void ReleaseAttackEffects();
     void AppendSporeMotes(const GroundProjection& ground, const DirectX::SimpleMath::Matrix& cameraWorld,

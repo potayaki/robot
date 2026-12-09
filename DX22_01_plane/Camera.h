@@ -4,10 +4,12 @@
 #pragma once
 
 #include <SimpleMath.h>
+#include "Collision.h"
 
 namespace AimCursor {
     class Region;
 }
+class Ground;
 
 /*
 ゲームのカメラを管理するクラス
@@ -25,6 +27,9 @@ private:
 
     /// プレイヤー追従以外の画面で注視点を周回する半径。
     float m_previewRadius = 50.0f;
+
+    /// 描画と照準で共有する、このフレームの垂直視野角（ラジアン）。
+    float m_verticalFieldOfView = DirectX::XM_PIDIV4;
 
     /// 近距離の描画を切り取る距離。
     float m_nearPlane = 1.0f;
@@ -61,14 +66,18 @@ private:
 
     //プレイヤー追従時のオフセット
     /// プレイヤーを基準にした追従カメラの位置のずれ。
-    DirectX::SimpleMath::Vector3 m_followOffset = DirectX::SimpleMath::Vector3(0.0f, 30.0f, -135.0f);
+    DirectX::SimpleMath::Vector3 m_followOffset = DirectX::SimpleMath::Vector3(0.0f, 55.0f, -135.0f);
 
-    DirectX::SimpleMath::Vector3 m_revealCenter{};
-    float m_revealRadius = 0.0f;
+    /// ボス登場時の寄りの基準。戦闘中の追従とは独立して、従来の構図を保つ。
+    Collision::Sphere m_revealBounds{};
+    /// 登場から撃破・中断まで追従する描画モデル。半径0はボスを追従していない状態。
+    Collision::Sphere m_bossModel{};
     float m_revealYawOffset = 0.0f;
     float m_revealRemaining = 0.0f;
     bool m_rushFraming = false;
     float m_rushBlend = 0.0f;
+    /// ボス戦での視点移動量。カメラ座標で右・上・後ろが正。
+    DirectX::SimpleMath::Vector3 m_bossFrameShift{};
 
     // 同じステップの衝撃は最も強い1発を採用し、次の照準計算の前に視点へ反映する。
     DirectX::SimpleMath::Vector3 m_pendingImpulse{};
@@ -87,7 +96,20 @@ private:
     };
     // 死亡・中断時も、その時点の自機を映す基本姿勢へ即座に戻せるよう差分で保持する。
     ViewPose m_combatOffset{};
+    /// 実際に出した姿勢と直前の入力から、壁に近づく少し前に視点を移し始める。
+    ViewPose m_sceneryPose{};
+    DirectX::SimpleMath::Vector3 m_lastSceneryPlayer{};
+    DirectX::SimpleMath::Vector3 m_lastDesiredEye{};
+    bool m_hasSceneryPose = false;
+    bool m_sceneryActive = false;
+    int m_sceneryOrbit = -1;
+    float m_sceneryReselect = 0.0f;
+    float m_sceneryClearTime = 0.0f;
+    void AvoidScenery(ViewPose& pose, const DirectX::SimpleMath::Vector3& player, const Ground* ground, float seconds);
     void UpdateFollow(const DirectX::SimpleMath::Vector3& player, float seconds);
+    DirectX::SimpleMath::Vector3 FrameBoss(ViewPose& pose, const DirectX::SimpleMath::Vector3& player,
+                                          const DirectX::SimpleMath::Vector3& previousShift,
+                                          float seconds, float weight) const;
     void QueueImpulse(const DirectX::SimpleMath::Vector3& impulse);
 
     /// 描画・照準レイ・ロックオン判定に共通の、そのステップの視点。
@@ -139,6 +161,10 @@ public:
 
     AimCursor::Region GetAimCursor() const;
 
+    float GetVerticalFieldOfView() const {
+        return m_verticalFieldOfView;
+    }
+
     DirectX::SimpleMath::Matrix GetViewMatrix() const {
         return m_viewMatrix;
     }
@@ -161,7 +187,15 @@ public:
     }
 
     /// 出現位置を注視し、ボスの半径に合わせて全身が入る距離を取る。
-    void BeginBossReveal(const DirectX::SimpleMath::Vector3& center, float bossRadius);
+    void BeginBossReveal(const Collision::Sphere& revealBounds, const Collision::Sphere& modelBounds);
+
+    /// ボスの移動直後に座標を受け取り、次のカメラ・照準更新に使う。
+    void SetBossFramingTarget(const DirectX::SimpleMath::Vector3& center) {
+        if (m_bossModel.radius > 0.0f) {
+            m_bossModel.center = center;
+        }
+    }
+
     /// ボス側はこの間だけ行動開始を待つ。自機への復帰も演出時間に含む。
     bool IsBossRevealActive() const {
         return m_revealRemaining > 0.0f;

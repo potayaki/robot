@@ -11,6 +11,7 @@
 #include <optional>
 
 class CBossEnemy;
+class EnemyDeath;
 class CPlayer;
 
 // ステージごとに1個生成し、通常戦と一騎打ちの切り替えを管理する。
@@ -27,8 +28,8 @@ class CBossBattle : public Object {
     ForestLayout::Area m_battleArea = ForestLayout::Area::Entrance;
     /// 現在戦闘中の種類。敵が削除された後もUIと撃破処理で参照する。
     BossKind m_activeKind = BossKind::Slime;
-    /// 出現するボスに設定する最大HP。
-    int m_bossHp = 250;
+    /// 種類別の最大HP。デバッグで変更した値は、このプレイの同じ種類だけに反映する。
+    std::array<int, BossTypeCount> m_bossHp = BossDefaultMaxHp;
     /// ボス戦で移動できるバリア内の半径。
     float m_arenaRadius = 500.0f;
     // 出現時のプレイヤーとボスの水平距離。バリア半径とは別に調整する。
@@ -78,7 +79,7 @@ public:
 #ifdef _DEBUG
     void DrawDebugUI();
 #endif
-    void OnBossDefeated(BossKind kind);
+    void OnBossDefeated(BossKind kind, EnemyDeath* death);
 
     /// 通常の出現種類を指定する。デバッグの選択は次の1戦だけ優先する。
     void SetStageBoss(BossKind kind) {

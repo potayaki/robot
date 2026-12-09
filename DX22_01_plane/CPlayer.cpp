@@ -168,7 +168,7 @@ void CPlayer::UpdateElectricalLeak(float deltaSeconds) {
 
 void CPlayer::Draw(Camera* cam) {
     if (m_body) {
-        m_body->Draw(cam);
+        m_body->Draw(cam, m_hitFlash.Strength());
     }
 }
 

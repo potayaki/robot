@@ -799,6 +799,9 @@ void Renderer::SetLight(LIGHT light) {
 //マテリアル設定
 void Renderer::SetMaterial(MATERIAL material) {
     m_pDeviceContext->UpdateSubresource(m_materialBuffer, 0, NULL, &material, 0, 0);
+    // 個別モデルの材質も同じb4を使う。直前に描いたモデルやHUDの有無に左右されないように戻す。
+    m_pDeviceContext->VSSetConstantBuffers(4, 1, &m_materialBuffer);
+    m_pDeviceContext->PSSetConstantBuffers(4, 1, &m_materialBuffer);
 }
 
 void Renderer::SetUV(float u, float v, float uw, float vh) {

@@ -1,7 +1,6 @@
 ﻿/// @brief 木立と苔岩の外周、曲がる土の道、スライム用の開けた草地。
 #include "CForestStage.h"
 #include "ForestMeadow.h"
-#include "AimCursor.h"
 #include "Application.h"
 #include "Game.h"
 #include "CPlayer.h"
@@ -73,6 +72,15 @@ namespace {
     constexpr float GateHeight = 386.0f;
     constexpr float GateLift = 420.0f;
 
+    // meadowWind.hlsli の MeadowWindBuffer と同じ順で、森の描画前に一度だけ転送する。
+    struct MeadowParameters {
+        Vector4 windClock;
+        Vector4 craterGrid;
+        Vector4 foliagePlayerView;
+    };
+
+    static_assert(sizeof(MeadowParameters) == 3 * sizeof(Vector4));
+
     bool IsGroundCover(size_t model) {
         return model == Grass || model == Flowers || model >= TallGrass;
     }
@@ -80,41 +88,41 @@ namespace {
 } // namespace
 
 void CForestStage::Init() {
-    const char* files[] = {"CommonTree_1", "CommonTree_3",   "PineTree_1",  "BirchTree_1",
-                           "Rock_Moss_2",  "Rock_1",         "Bush_1",      "Grass_Short",
-                           "Flowers",      "TreeStump_Moss", "WoodLog_Moss"};
-    for (const auto file : files) {
-        auto model = std::make_unique<ForestModel>();
-        const auto path = std::string(AssetDirectory) + file + ".fbx";
-        const bool windAffected = m_models.size() == Grass || m_models.size() == Flowers;
-        if (!model->Load(path.c_str(), nullptr, windAffected)) {
-            model.reset();
+    const auto loadModel = [&](const std::string& path, const char* texture = nullptr) {
+        const auto index = m_models.size();
+        ForestModel::Surface surface = ForestModel::Surface::Solid;
+        if (index == Bush) {
+            surface = ForestModel::Surface::Bush;
+        } else if (IsGroundCover(index)) {
+            surface = ForestModel::Surface::GroundCover;
         }
-        m_models.push_back(std::move(model));
-    }
-
-    const auto loadCampModel = [&](const std::string& path, const char* texture = nullptr,
-                                   bool windAffected = false) {
         auto model = std::make_unique<ForestModel>();
-        if (!model->Load(path.c_str(), texture, windAffected)) {
+        if (!model->Load(path.c_str(), texture, surface)) {
             model.reset();
         }
         m_models.push_back(std::move(model));
     };
+    const char* files[] = {"CommonTree_1", "CommonTree_3",   "PineTree_1",  "BirchTree_1",
+                           "Rock_Moss_2",  "Rock_1",         "Bush_1",      "Grass_Short",
+                           "Flowers",      "TreeStump_Moss", "WoodLog_Moss"};
+    for (const auto file : files) {
+        loadModel(std::string(AssetDirectory) + file + ".fbx");
+    }
+
     const std::string lite = "assets/model/Stage/lowpolynaturepacklite/";
     const std::string palette = lite + "colormap.png";
-    loadCampModel(lite + "models/tent_blue.fbx", palette.c_str());
-    loadCampModel(lite + "models/tent_red.fbx", palette.c_str());
+    loadModel(lite + "models/tent_blue.fbx", palette.c_str());
+    loadModel(lite + "models/tent_red.fbx", palette.c_str());
     const std::string dungeon = "assets/model/Stage/FBX-20261116T081522Z-1-001/FBX/";
     for (const auto name :
          {"Crate", "Barrel", "Woodfire", "Arch", "Wall_Modular", "Column", "Column2", "Banner", "Banner_wall",
           "Pedestal2", "Statue_Horse", "WallCover_Modular", "Torch"}) {
-        loadCampModel(dungeon + name + ".fbx");
+        loadModel(dungeon + name + ".fbx");
     }
-    loadCampModel(lite + "models/grass03.fbx", palette.c_str(), true);
-    loadCampModel(std::string(AssetDirectory) + "Plant_1.fbx", nullptr, true);
+    loadModel(lite + "models/grass03.fbx", palette.c_str());
+    loadModel(std::string(AssetDirectory) + "Plant_1.fbx");
     for (const auto name : {"flower02_pink", "flower02_yellow", "flower02_orange"}) {
-        loadCampModel(lite + "models/" + name + ".fbx", palette.c_str(), true);
+        loadModel(lite + "models/" + name + ".fbx", palette.c_str());
     }
     m_gateModel = std::make_unique<ForestModel>();
     if (!m_gateModel->Load((dungeon + "Arch_bars.fbx").c_str())) {
@@ -343,6 +351,7 @@ void CForestStage::Init() {
             place(tuft % 3 == 0 ? GroundLeaves : TallGrass, x, tuftZ, range(5, 13));
         }
     }
+    BuildCameraBlockers();
     BuildGround();
     if (!m_sunShadows.Init()) {
         std::cerr << "Forest sun shadow map unavailable\n";
@@ -353,7 +362,134 @@ void CForestStage::Init() {
             m_grass.RegisterFuel(prop.feet);
         }
     }
-    Renderer::CreateConstantBuffer(sizeof(Vector4) * 2, m_windBuffer.ReleaseAndGetAddressOf());
+    Renderer::CreateConstantBuffer(sizeof(MeadowParameters), m_windBuffer.ReleaseAndGetAddressOf());
+    s_current = this;
+}
+
+float CForestStage::GateLiftAt(size_t index) const {
+    const float opening = m_gate.OpenAmount(index);
+    return opening * opening * (3.0f - 2.0f * opening) * GateLift;
+}
+
+void CForestStage::BuildCameraBlockers() {
+    m_cameraBlockers.clear();
+    const auto add = [&](const ForestModel& model, const Vector3& feet, float yaw, float height,
+                         size_t gate) {
+        const auto& mesh = model.CameraMesh();
+        const Matrix world = Matrix::CreateScale(height) * Matrix::CreateRotationY(yaw) *
+                             Matrix::CreateTranslation(feet);
+        DirectX::BoundingBox bounds;
+        mesh.Bounds().Transform(bounds, world);
+        m_cameraBlockers.push_back({&mesh, bounds, world.Invert(), feet, height, gate});
+    };
+    for (const auto& prop : m_props) {
+        if (m_models[prop.model] && prop.model != Bush && !IsGroundCover(prop.model)) {
+            add(*m_models[prop.model], prop.feet, prop.yaw, prop.height, ForestLayout::GateCount);
+        }
+    }
+    if (m_gateModel) {
+        for (size_t gate = 0; gate < ForestLayout::GateCount; ++gate) {
+            const Vector3 feet(ForestLayout::GateCentersX[gate], ForestLayout::GroundY,
+                               ForestLayout::GatePositions[gate] - 50);
+            add(*m_gateModel, feet, 0, GateHeight, gate);
+        }
+    }
+}
+
+float CForestStage::ScoreCameraObstruction(const Vector3& eye, const Vector3& playerCenter,
+                                           float playerRadius, const Vector3& bossCenter, float bossRadius,
+                                           const Ground* ground) const {
+    struct Probe {
+        Vector3 point;
+        float weight;
+        bool blocked;
+    };
+
+    std::array<Probe, 18> probes;
+    size_t count = 0;
+    float total = 0, blocked = 0;
+    constexpr float eyeRadius = 7.0f;
+    const Vector3 clearance(eyeRadius);
+    Vector3 low = eye - clearance, high = eye + clearance;
+    const auto probe = [&](const Vector3& point, float weight) {
+        probes[count++] = {point, weight, false};
+        total += weight;
+        low = Vector3::Min(low, point);
+        high = Vector3::Max(high, point);
+    };
+    Vector3 right = Vector3::UnitY.Cross(playerCenter - eye);
+    if (right.LengthSquared() < 0.001f) {
+        right = Vector3::UnitX;
+    } else {
+        right.Normalize();
+    }
+    const auto subject = [&](const Vector3& center, float radius) {
+        probe(center, 8);
+        probe(center - right * (0.85f * radius), 2);
+        probe(center + right * (0.85f * radius), 2);
+        probe(center + Vector3::UnitY * (0.75f * radius), 2);
+        probe(center - Vector3::UnitY * (0.75f * radius), 2);
+    };
+    subject(playerCenter, playerRadius);
+    // 到達できる足場を使い、機体の横とカメラ側から来る接触攻撃を見渡す。
+    const int openGates = m_gate.OpenGateCount();
+    const auto walkableFloor = [&](Vector3 point) {
+        const auto reachable = ForestLayout::ConstrainMovement(playerCenter, point, 6, openGates);
+        if (Vector3::DistanceSquared(point, reachable) < 1.0f) {
+            point.y =
+                (ground ? ground->HeightAt(point.x, point.z) : ForestLayout::GroundHeight(point.x, point.z)) +
+                6;
+            probe(point, 2);
+        }
+    };
+    const float dodge = std::clamp(0.4f * Vector3::Distance(eye, playerCenter), 60.0f, 80.0f);
+    const Vector3 rear = Vector3::UnitY.Cross(right);
+    walkableFloor(playerCenter - right * dodge);
+    walkableFloor(playerCenter + right * dodge);
+    walkableFloor(playerCenter + rear * 70);
+    walkableFloor(playerCenter + (rear - right) * 50);
+    walkableFloor(playerCenter + (rear + right) * 50);
+    if (bossRadius > 0) {
+        subject(bossCenter, bossRadius);
+        const Vector3 middle = (playerCenter + bossCenter) * 0.5f;
+        probe(middle, 3);
+        probe(middle - right * dodge, 1);
+        probe(middle + right * dodge, 1);
+    }
+
+    for (const auto& prop : m_cameraBlockers) {
+        const auto& c = prop.bounds.Center;
+        const auto& r = prop.bounds.Extents;
+        if (low.x > c.x + r.x || high.x < c.x - r.x || low.z > c.z + r.z || high.z < c.z - r.z) {
+            continue;
+        }
+        float lift = 0;
+        if (prop.gate != ForestLayout::GateCount) {
+            lift = GateLiftAt(prop.gate);
+        } else if (ground && m_craterView) {
+            lift = ground->CraterOffsetAt(prop.feet.x, prop.feet.z);
+        }
+        if (low.y > c.y + lift + r.y || high.y < c.y + lift - r.y) {
+            continue;
+        }
+        const Vector3 offset(0, lift, 0);
+        const Vector3 localEye = Vector3::Transform(eye - offset, prop.toLocal);
+        if (prop.mesh->ObstructsEye(localEye, eyeRadius / prop.height)) {
+            return 1.0f;
+        }
+        for (size_t i = 0; i < count; ++i) {
+            auto& ray = probes[i];
+            if (!ray.blocked &&
+                prop.mesh->BlocksSegment(localEye, Vector3::Transform(ray.point - offset, prop.toLocal))) {
+                ray.blocked = true;
+                blocked += ray.weight;
+            }
+        }
+        if (blocked == total) {
+            return 1.0f;
+        }
+    }
+    return blocked / total;
 }
 
 void CForestStage::Update() {
@@ -639,14 +775,14 @@ void CForestStage::DrawGroundMesh() const {
 }
 
 void CForestStage::Draw(Camera* camera) {
-    const auto players = Game::GetInstance()->GetObjects<CPlayer>();
-    if (!players.empty() && !players.front()->IsDead()) {
-        CPlayer* player = players.front();
+    CPlayer* player = Game::GetInstance()->FindPlayer();
+    if (player) {
         m_sunShadows.Capture(player->GetPosition(), Renderer::GetLightDirection(),
                              [player] { player->DrawSunShadow(); });
         m_sunShadows.BindGround();
     }
     camera->SetCamera();
+    const Matrix view = camera->GetViewMatrix();
     Matrix world = Matrix::Identity;
     Renderer::SetWorldMatrix(&world);
     auto context = Renderer::GetDeviceContext();
@@ -665,10 +801,18 @@ void CForestStage::Draw(Camera* camera) {
     context->VSSetShaderResources(BurnMapSlot, 1, &burnMap);
     context->PSSetShaderResources(BurnMapSlot, 1, &burnMap);
     if (m_windBuffer) {
-        const Vector4 parameters[] = {
+        Vector4 playerView{};
+        if (player) {
+            const auto sphere = player->GetCollisionSphere();
+            const auto center = Vector3::Transform(sphere.center, view);
+            playerView = Vector4(center.x, center.y, center.z, sphere.radius);
+        }
+        const MeadowParameters parameters = {
             {static_cast<float>(m_windSeconds), burnMap ? m_grass.BurnClock() : 0, 0, 0},
-            {ForestCraterField::MinX, ForestCraterField::MinZ, ForestCraterField::Cell, m_craterView ? 1.0f : 0.0f}};
-        context->UpdateSubresource(m_windBuffer.Get(), 0, nullptr, parameters, 0, 0);
+            {ForestCraterField::MinX, ForestCraterField::MinZ, ForestCraterField::Cell,
+             m_craterView ? 1.0f : 0.0f},
+            playerView};
+        context->UpdateSubresource(m_windBuffer.Get(), 0, nullptr, &parameters, 0, 0);
     }
     context->VSSetConstantBuffers(WindBufferSlot, 1, m_windBuffer.GetAddressOf());
     context->PSSetConstantBuffers(WindBufferSlot, 1, m_windBuffer.GetAddressOf());
@@ -684,8 +828,7 @@ void CForestStage::Draw(Camera* camera) {
     context->VSSetShaderResources(BurnMapSlot, 1, previousBurnVS.GetAddressOf());
     context->PSSetShaderResources(BurnMapSlot, 1, previousBurnPS.GetAddressOf());
     m_sunShadows.UnbindGround();
-    const Matrix view = camera->GetViewMatrix();
-    const float tanHalfY = std::tan(AimCursor::FieldOfView * 0.5f);
+    const float tanHalfY = std::tan(camera->GetVerticalFieldOfView() * 0.5f);
     const float tanHalfX = tanHalfY * Application::GetWidth() / (std::max)(1u, Application::GetHeight());
     for (const auto& prop : m_props) {
         // ワールド原点からの距離を使わず、最奥の部屋でも現在のカメラ位置から判定する。
@@ -711,8 +854,7 @@ void CForestStage::Draw(Camera* camera) {
     }
     if (m_gateModel) {
         for (size_t gate = 0; gate < ForestLayout::GateCount; ++gate) {
-            const float opening = m_gate.OpenAmount(gate);
-            const float lift = opening * opening * (3.0f - 2.0f * opening) * GateLift;
+            const float lift = GateLiftAt(gate);
             const Vector3 feet(ForestLayout::GateCentersX[gate], ForestLayout::GroundY + lift,
                                ForestLayout::GatePositions[gate] - 50);
             const Vector3 center = Vector3::Transform(feet + Vector3(0, GateHeight * 0.5f, 0), view);
@@ -730,8 +872,12 @@ void CForestStage::Draw(Camera* camera) {
 }
 
 void CForestStage::Uninit() {
+    if (s_current == this) {
+        s_current = nullptr;
+    }
     m_grassFires.clear();
     m_fireRandom.seed(62042);
+    m_cameraBlockers.clear();
     m_props.clear();
     m_models.clear();
     m_gateModel.reset();

@@ -157,6 +157,9 @@
   <ItemGroup>
     <ClCompile Include="CGhostEnemy.cpp" />
     <ClCompile Include="GhostModel.cpp" />
+    <None Include="shader\ghostUnravelVS.hlsl" />
+    <None Include="shader\ghostUnravelPS.hlsl" />
+    <None Include="shader\playerArmorHitPS.hlsl" />
     <None Include="shader\ghostSpiritPS.hlsl" />
     <None Include="shader\titleDioramaVS.hlsl" />
     <None Include="shader\titleMuzzleGlowVS.hlsl" />
@@ -178,12 +181,15 @@
     <ClCompile Include="CBossBattle.cpp" />
     <ClCompile Include="CForestStage.cpp" />
     <ClCompile Include="ForestGrass.cpp" />
+    <ClCompile Include="ForestCameraMesh.cpp" />
     <ClCompile Include="ForestModel.cpp" />
     <ClCompile Include="CBossEnemy.cpp" />
     <ClCompile Include="CBossEnemyEffects.cpp" />
     <ClCompile Include="EyeTurretModel.cpp" />
     <ClCompile Include="CBullet.cpp" />
     <ClCompile Include="CEnemy.cpp" />
+    <ClCompile Include="SlimeFlyDeath.cpp" />
+    <ClCompile Include="MushroomGhostDeath.cpp" />
     <ClCompile Include="EnemyTarget.cpp" />
     <ClCompile Include="CombatEvents.cpp" />
     <ClCompile Include="EnemyDefeated.cpp" />
@@ -212,6 +218,7 @@
     <ClCompile Include="CPresentBox.cpp" />
     <ClCompile Include="CTimer.cpp" />
     <ClCompile Include="ExplosionManager.cpp" />
+    <ClCompile Include="ChainLightningEffect.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameMenuButton.cpp" />
     <ClCompile Include="GameUIFont.cpp" />
@@ -233,6 +240,7 @@
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ResultScene.cpp" />
     <ClCompile Include="GameClearScene.cpp" />
+    <ClCompile Include="FinalVictoryOverlay.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="Shader.cpp" />
     <ClCompile Include="sound.cpp" />
@@ -268,6 +276,7 @@
     <ClInclude Include="Bezier.h" />
     <ClInclude Include="billboard.h" />
     <ClInclude Include="Camera.h" />
+    <ClInclude Include="BossFraming.h" />
     <ClInclude Include="SkyCycle.h" />
     <ClInclude Include="SkyEnvironment.h" />
     <ClInclude Include="StageSunShadows.h" />
@@ -282,6 +291,7 @@
     <ClInclude Include="BossCatalog.h" />
     <ClInclude Include="CForestStage.h" />
     <ClInclude Include="ForestGrass.h" />
+    <ClInclude Include="ForestCameraMesh.h" />
     <ClInclude Include="ForestMeadow.h" />
     <ClInclude Include="ForestLayout.h" />
     <ClInclude Include="ForestTerrain.h" />
@@ -289,6 +299,7 @@
     <ClInclude Include="ForestProgress.h" />
     <ClInclude Include="ForestModel.h" />
     <ClInclude Include="BossAttackRules.h" />
+    <ClInclude Include="BossRangedAim.h" />
     <ClInclude Include="BossRushPath.h" />
     <ClInclude Include="EyeTurretModel.h" />
     <ClInclude Include="EyeTurretShape.h" />
@@ -297,6 +308,9 @@
     <ClInclude Include="AimCursor.h" />
     <ClInclude Include="CEnemy.h" />
     <ClInclude Include="CFlyingEnemy.h" />
+    <ClInclude Include="EnemyDeath.h" />
+    <ClInclude Include="SlimeFlyDeath.h" />
+    <ClInclude Include="MushroomGhostDeath.h" />
     <ClInclude Include="EnemyTarget.h" />
     <ClInclude Include="CombatEvents.h" />
     <ClInclude Include="EnemyHitReaction.h" />
@@ -314,10 +328,12 @@
     <ClInclude Include="RobotDebris.h" />
     <ClInclude Include="CollisionDebugDraw.h" />
     <ClInclude Include="PlayerRobotModel.h" />
+    <ClInclude Include="PlayerHitFlash.h" />
     <ClInclude Include="CPlayerUI.h" />
     <ClInclude Include="CPresentBox.h" />
     <ClInclude Include="CTimer.h" />
     <ClInclude Include="ExplosionManager.h" />
+    <ClInclude Include="ChainLightningEffect.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameMenuButton.h" />
     <ClInclude Include="GameUIFont.h" />
@@ -344,6 +360,8 @@
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ResultScene.h" />
     <ClInclude Include="GameClearScene.h" />
+    <ClInclude Include="FinalVictorySequence.h" />
+    <ClInclude Include="FinalVictoryOverlay.h" />
     <ClInclude Include="ClearReport.h" />
     <ClInclude Include="RunWeaponStats.h" />
     <ClInclude Include="Scene.h" />
@@ -431,6 +449,8 @@
     <CopyFileToFolders Include="assets\audio\start_click.mp3" />
     <CopyFileToFolders Include="assets\audio\start_shot.mp3" />
     <CopyFileToFolders Include="assets\audio\boss_warning.wav" />
+    <CopyFileToFolders Include="assets\audio\player_hit.wav" />
+    <CopyFileToFolders Include="assets\audio\stage_victory.wav" />
     <CopyFileToFolders Include="assets\audio\boss_attack.wav" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
@@ -452,6 +472,9 @@
     <None Include="shader\groundSkyVS.hlsl" />
     <None Include="shader\groundSkyPS.hlsl" />
     <None Include="shader\forestSceneryPS.hlsl" />
+    <None Include="shader\forestUnderbrushPS.hlsl" />
+    <None Include="shader\forestGroundCoverPS.hlsl" />
+    <None Include="shader\foliageSightline.hlsli" />
     <None Include="shader\forestGroundPS.hlsl" />
     <None Include="shader\forestCraterGroundVS.hlsl" />
     <None Include="shader\craterTerrain.hlsli" />
@@ -467,6 +490,7 @@
     <None Include="shader\chargeTelegraphVS.hlsl" />
     <None Include="shader\chargeTelegraphPS.hlsl" />
     <None Include="shader\bossAttackMarkPS.hlsl" />
+    <None Include="shader\chainLightningPS.hlsl" />
     <None Include="shader\bossRushParticlePS.hlsl" />
   </ItemGroup>
   <ImportGroup Label="ExtensionTargets">
@@ -495,6 +519,7 @@
     <ClInclude Include="ExperienceOrb.h" />
     <ClInclude Include="ExperienceOrbDrop.h" />
     <None Include="shader\experienceOrbPS.hlsl" />
+    <None Include="shader\minimapEnemyPS.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="RobotSpiderIK.cpp" />

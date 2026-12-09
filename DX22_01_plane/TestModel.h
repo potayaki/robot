@@ -32,6 +32,8 @@ public:
     void Update() override;
     /// このモデル自身が保持する位置・回転・倍率で描画する。
     void Draw(Camera* camera) override;
+    /// このモデルに設定済みのワールド姿勢。撃破後も同じ瞬間の向き・倍率を引き継ぐ。
+    DirectX::SimpleMath::Matrix GetWorldMatrix() const;
     /// 現在の姿勢で個体色を適用する。tintのAは着色率で、透明度は変更しない。
     void Draw(Camera* camera, const DirectX::SimpleMath::Color& tint);
     /// 同じモデルを共有する弾などが、自分の位置・回転・倍率で描画するときに使う。

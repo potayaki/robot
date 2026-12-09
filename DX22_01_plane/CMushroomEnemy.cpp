@@ -2,6 +2,7 @@
 /// @brief 接近後に予告点滅して自爆するキノコの敵。
 
 #include "CMushroomEnemy.h"
+#include "MushroomGhostDeath.h"
 #include "Game.h"
 #include "Ground.h"
 #include "CombatEvents.h"
@@ -87,6 +88,9 @@ void CMushroomEnemy::OnHit(int& damage) {
     }
     m_hp -= SupportedIncomingDamage(damage);
     if (m_hp <= 0) {
+        MushroomGhostDeath::SpawnMushroom(
+            std::move(m_model), m_position - Vector3(0, m_collisionRadius, 0), m_rotation.y, 1,
+            EnemyVariants::Tint(EnemySpecies::Mushroom, GetRarity()), m_fuse.FlashRed());
         Defeat(m_orbDropWeight, m_presentChance);
     }
 }

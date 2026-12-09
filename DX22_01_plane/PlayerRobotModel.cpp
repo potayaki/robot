@@ -4,6 +4,7 @@
 #include "PlayerRobotModel.h"
 #include "Ground.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <iostream>
 #include <iterator>
@@ -110,6 +111,8 @@ void PlayerRobotModel::Init() {
     if (FAILED(Renderer::CreatePixelShader(m_pixelShader.GetAddressOf(), "shader/litTexturePS.hlsl"))) {
         return;
     }
+    // 通常・展示・影は従来のシェーダーのまま描く。
+    Renderer::CreatePixelShader(m_hitPixelShader.GetAddressOf(), "shader/playerArmorHitPS.hlsl");
 
     if (!Renderer::CreateConstantBuffer(sizeof(PoseBuffer), m_boneBuffer.GetAddressOf())) {
         return;
@@ -167,11 +170,13 @@ bool PlayerRobotModel::TryGetLeakSite(unsigned int site, Vector3& position, Vect
     if (!armor) {
         return false;
     }
+
     // Player.fbx の LOD0 上で選んだ左右の肩と背面パネルの縁。位置と面法線は Top_M のローカル座標。
     struct Socket {
         Vector3 position;
         Vector3 normal;
     };
+
     static constexpr Socket sockets[] = {
         {{173.01f, -263.08f, -208.14f}, {0, -0.337f, -0.942f}},
         {{173.01f, -263.08f, 208.14f}, {0, -0.337f, 0.942f}},
@@ -363,12 +368,16 @@ const std::vector<aiMatrix4x4>& PlayerRobotModel::CurrentPose() const {
 }
 
 void PlayerRobotModel::Draw(Camera* cam) {
+    Draw(cam, 0);
+}
+
+void PlayerRobotModel::Draw(Camera* cam, float hitFlash) {
     if (!m_ready || !cam) {
         return;
     }
 
     cam->SetCamera();
-    DrawCurrentPose();
+    DrawTexturedGeometry(CurrentPose(), std::clamp(hitFlash, 0.0f, 1.0f));
 }
 
 void PlayerRobotModel::DrawCurrentPose() {
@@ -390,16 +399,21 @@ void PlayerRobotModel::DrawWreckageShadow() {
     }
 }
 
-void PlayerRobotModel::DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose) {
+void PlayerRobotModel::DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose, float hitFlash) {
     Renderer::SetUV(0, 0, 1, 1); // テクスチャ全体を使用する。
 
     MATERIAL material{};
     material.Diffuse = Color(1, 1, 1, 1);
     material.TextureEnable = TRUE;
     Renderer::SetMaterial(material);
-    Renderer::GetDeviceContext()->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+    const bool flash = hitFlash > 0.0f && m_hitPixelShader;
+    auto* context = Renderer::GetDeviceContext();
+    context->PSSetShader(flash ? m_hitPixelShader.Get() : m_pixelShader.Get(), nullptr, 0);
     m_albedo.SetGPU();
-    DrawGeometry(pose);
+    DrawGeometry(pose, flash ? hitFlash : 0.0f);
+    if (flash) {
+        context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+    }
 }
 
 void PlayerRobotModel::DrawSunShadow() {
@@ -411,7 +425,7 @@ void PlayerRobotModel::DrawSunShadow() {
     DrawGeometry(CurrentPose());
 }
 
-void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose) {
+void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose, float hitFlash) {
     // 破片の骨行列はワールド座標を含むので、本体だけにワールド変換を適用する。
     const bool broken = m_debris.IsActive();
     Matrix world = broken ? Matrix::Identity : GetWorldMatrix();
@@ -419,6 +433,7 @@ void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose) {
 
     // 使用しない骨は単位行列にしてから、現在の本体または破片の姿勢をGPUへ送る。
     PoseBuffer buffer;
+    buffer.hitFlash.x = hitFlash;
     for (size_t index = 0; index < pose.size(); ++index) {
         buffer.bones[index] = ToDirectX(pose[index]).Transpose();
     }
@@ -474,6 +489,7 @@ void PlayerRobotModel::Uninit() {
     m_albedo = Texture{};
     m_vertexShader.Reset();
     m_pixelShader.Reset();
+    m_hitPixelShader.Reset();
     m_layout.Reset();
     m_boneBuffer.Reset();
 }

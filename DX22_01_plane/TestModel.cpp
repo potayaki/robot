@@ -103,7 +103,13 @@ void TestModel::Update() {}
 //描画処理
 //=======================================
 void TestModel::Draw(Camera* camera) {
-    Draw(camera, m_position, m_rotation, m_scale);
+    DrawWorld(camera, GetWorldMatrix(), Color(1, 1, 1, 0), 0);
+}
+
+Matrix TestModel::GetWorldMatrix() const {
+    return Matrix::CreateScale(m_scale) *
+           Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z) *
+           Matrix::CreateTranslation(m_position);
 }
 
 void TestModel::Draw(Camera* camera, const Color& tint) {

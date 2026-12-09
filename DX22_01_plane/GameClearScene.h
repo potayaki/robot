@@ -21,6 +21,8 @@ class GameClearScene : public Scene {
     TitleFigureShadows m_shadows;
     /// 左右に1回ずつ跳ぶまでを1周期とする時計（秒）。
     float m_danceSeconds = 0.0f;
+    /// 戦闘から押し続けていた射撃・決定の入力を、戻るボタンに持ち越さない。
+    bool m_waitForRelease = true;
 
 public:
     explicit GameClearScene(const ClearReport& report);

@@ -16,6 +16,7 @@ struct BladeVertex
     float3 ambientColor : COLOR0;
     float3 directColor : COLOR1;
     float3 worldPosition : TEXCOORD0;
+    float3 viewPosition : TEXCOORD1;
 };
 
 BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
@@ -59,9 +60,11 @@ BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
     float3 bladeColor = lerp(base, tip, t) * (1 + gust * t * 0.08);
     bladeColor = lerp(bladeColor, float3(0.22, 0.105, 0.046), smoothstep(0, 0.65, burn));
     BladeVertex output;
-    output.position = mul(mul(float4(bladePoint, 1), View), Projection);
+    float4 viewPoint = mul(float4(bladePoint, 1), View);
+    output.position = mul(viewPoint, Projection);
     output.ambientColor = bladeColor * light.Ambient.rgb;
     output.directColor = bladeColor * diffuse * light.Diffuse.rgb;
     output.worldPosition = bladePoint;
+    output.viewPosition = viewPoint.xyz;
     return output;
 }

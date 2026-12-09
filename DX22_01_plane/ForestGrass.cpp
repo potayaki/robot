@@ -1,7 +1,6 @@
 ﻿/// @brief 地表に根を置いた草株を作成し、可視区画をまとめて描画する。
 #include "ForestGrass.h"
 #include "ForestCraterField.h"
-#include "AimCursor.h"
 #include "Application.h"
 #include "Camera.h"
 #include "ForestLayout.h"
@@ -286,7 +285,7 @@ void ForestGrass::Draw(Camera* camera) const {
     }
     // 呼び出し側が設定した3Dカメラと風の定数バッファを、地表と共有する。
     const Matrix view = camera->GetViewMatrix();
-    const float tanY = std::tan(AimCursor::FieldOfView * 0.5f);
+    const float tanY = std::tan(camera->GetVerticalFieldOfView() * 0.5f);
     const float tanX = tanY * Application::GetWidth() / (std::max)(1u, Application::GetHeight());
     auto context = Renderer::GetDeviceContext();
     ComPtr<ID3D11VertexShader> oldVS;

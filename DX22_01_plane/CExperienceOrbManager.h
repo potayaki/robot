@@ -4,6 +4,7 @@
 #include "ExperienceOrbRenderer.h"
 #include "Object.h"
 #include <random>
+#include <span>
 #include <vector>
 
 class CPlayer;
@@ -16,6 +17,11 @@ public:
     void Uninit() override;
     /// 撃破した敵のワールド座標から8〜10粒を落とす。重みが0以下なら報酬はない。
     void Drop(const DirectX::SimpleMath::Vector3& position, int dropWeight);
+
+    /// 未回収の粒の現在位置をミニマップの描画中に参照する。
+    std::span<const ExperienceOrb> GetOrbs() const {
+        return m_orbs;
+    }
 
 #ifdef _DEBUG
     /// 自機の足元に現在の水平回収半径を表示する。

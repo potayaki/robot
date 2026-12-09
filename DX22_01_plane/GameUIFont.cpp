@@ -1,6 +1,7 @@
 ﻿/// @file GameUIFont.cpp
 /// @brief UIのレイアウトに使うサイズを保ちながら、拡大する文字を高密度で焼く。
 #include "GameUIFont.h"
+#include "FinalVictoryOverlay.h"
 #include "GameClearScene.h"
 #include "GameRules.h"
 #include "GameSettings.h"
@@ -29,31 +30,37 @@ void GameUIFont::Load() {
     screenRanges.clear();
     gameRanges.clear();
     ImFontGlyphRangesBuilder screen;
+    ImFontGlyphRangesBuilder game;
     screen.AddRanges(atlas.GetGlyphRangesDefault());
     GameClearScene::AddGlyphs(screen);
+    AddFinalVictoryGlyphs(screen);
     GameSettings::AddSettingsGlyphs(screen);
+    screen.AddText(reinterpret_cast<const char*>(u8"レベルアップ！ 取得後："));
     for (int i = 0; i < static_cast<int>(RunWeapon::Count); ++i) {
         screen.AddText(reinterpret_cast<const char*>(RunWeaponName(static_cast<RunWeapon>(i))));
     }
+    const auto addUpgrade = [&](UpgradeId id) {
+        const auto& definition = GetUpgradeDefinition(id);
+        screen.AddText(reinterpret_cast<const char*>(definition.name));
+        for (int rank = 0; rank <= definition.maxRank; ++rank) {
+            screen.AddText(GetUpgradeEffectText(id, rank).c_str());
+        }
+        game.AddText(reinterpret_cast<const char*>(definition.description));
+    };
     for (int i = 0; i < static_cast<int>(UpgradeId::Count); ++i) {
-        screen.AddText(reinterpret_cast<const char*>(GetUpgradeDefinition(static_cast<UpgradeId>(i)).name));
+        addUpgrade(static_cast<UpgradeId>(i));
     }
+    // 全強化が最大のときだけ現れる回復候補は通常のランク配列に含まれない。
+    addUpgrade(UpgradeId::Heal);
     screen.BuildRanges(&screenRanges);
 
-    ImFontGlyphRangesBuilder game;
     game.AddRanges(atlas.GetGlyphRangesJapanese());
     game.AddRanges(screenRanges.Data);
     GameRules::AddGlyphs(game);
-    for (int i = 0; i < static_cast<int>(UpgradeId::Count); ++i) {
-        const auto id = static_cast<UpgradeId>(i);
-        const auto& definition = GetUpgradeDefinition(id);
-        game.AddText(reinterpret_cast<const char*>(definition.description));
-        game.AddText(GetUpgradeEffectText(id, definition.maxRank).c_str());
-    }
     game.BuildRanges(&gameRanges);
     atlas.AddFontFromFileTTF(path.c_str(), BaseSize, nullptr, gameRanges.Data);
 
-    // 高密度のグリフはこの2画面で使う文字だけに絞る。サイズとベースラインは通常版と同じ。
+    // 高密度のグリフは拡大表示する文字だけに絞る。サイズとベースラインは通常版と同じ。
     ImFontConfig config;
     config.OversampleH = 1;
     config.RasterizerDensity = 2.0f;
