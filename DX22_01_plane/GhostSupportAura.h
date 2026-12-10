@@ -9,12 +9,16 @@
 namespace GhostSupportAura {
     /// 敵の胴体を囲む帯の本数。
     inline constexpr size_t BandCount = 2;
+
     /// 光の帯を滑らかな円周へ分割する数。
     inline constexpr size_t SegmentCount = 24;
+
     /// 敵の周囲を上昇する光の数。
     inline constexpr size_t LightCount = 6;
+
     /// 透明な両端と明るい中央を持つ帯・光に必要な頂点数。
     inline constexpr size_t VertexCount = BandCount * SegmentCount * 12 + LightCount * 12;
+
     /// 波打つ帯と上昇光が一周するゲーム内の秒数。
     inline constexpr double CycleSeconds = 4.0;
 
@@ -48,6 +52,7 @@ namespace GhostSupportAura {
             vertex.uv = Vector2(0.5f, 0.5f);
         };
 
+        // 高さの違う二本の光の帯を作り、波の進む向きを互いに反対にして回転を表す。
         for (size_t band = 0; band < BandCount; ++band) {
             const float direction = band == 0 ? 1.0f : -1.0f;
             const float baseHeight = radius * (band == 0 ? -0.35f : 0.35f);

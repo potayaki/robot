@@ -25,13 +25,16 @@ public:
         Uninit();
     }
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// モデルと同時出現数を確かめ、このスパナをステージ上の個数に加える。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 自機が近づき、HP を回復できる場合にスパナを消費する。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 回復アイテムを見つけやすいよう、浮遊と拡縮をモデルに反映する。
     void Draw(Camera* camera) override;
-    /// 使用した資源を解放して終了する。
+
+    /// 登録済みのスパナを出現数から一度だけ引き、次に置ける数を戻す。
     void Uninit() override;
     static void LoadResource();
     static void UnloadResource();

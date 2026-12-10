@@ -14,7 +14,7 @@
 class EnemyTint;
 
 //-----------------------------------------------------------------------------
-//TestCubeクラス
+// 簡易ドローンの部品としても使う立方体。六つの面に色とテクスチャを貼れる。
 //-----------------------------------------------------------------------------
 class TestCube : public Object {
 private:
@@ -39,18 +39,19 @@ private:
     std::unique_ptr<Material> m_material;
 
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 面ごとに頂点と UV を決め、立方体を描くためのバッファを作る。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// 立方体自身は動かない。部品として使う側から姿勢を指定する。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+    /// 通常の材質で立方体を描く。被弾色を使う場合は下の引数付きの Draw を使う。
     void Draw(Camera* cam) override;
+
     /// 簡易ドローンの部品を、一時的な被弾色で描画する。
     void Draw(Camera* cam, const std::shared_ptr<EnemyTint>& tintResources, float hitFlash);
     /// 複数の部品に共通のバンク・落下を適用したワールド姿勢で描く。
     void DrawWorld(Camera* cam, DirectX::SimpleMath::Matrix world,
                    const std::shared_ptr<EnemyTint>& tintResources, float hitFlash);
-    /// 使用した資源を解放して終了する。
+    /// 描画資源はメンバーが所有するため、終了時にここで行う処理はない。
     void Uninit() override;
     void SetMaterial(DirectX::SimpleMath::Color col);
     void SetTexture(std::string texture);

@@ -14,6 +14,7 @@ public:
         std::uint64_t trackingId{};
     };
 
+    // 命中した順に hits を渡すと、始点から一体ずつ雷が飛び移る。
     void Start(const DirectX::SimpleMath::Vector3& origin, std::vector<Hit> hits);
     void Init() override;
     void Update() override;
@@ -21,6 +22,8 @@ public:
     void Uninit() override;
 
 private:
+
+    // 追跡できる相手はその場の位置に合わせ直し、消えた敵の接点には最後の位置を使う。
     static void RefreshTargets(std::vector<Hit>& hits);
     /// 発動時に記録した機体側の放電開始点（ワールド座標）。
     DirectX::SimpleMath::Vector3 m_origin{};

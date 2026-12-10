@@ -351,6 +351,8 @@ void CForestStage::Init() {
             place(tuft % 3 == 0 ? GroundLeaves : TallGrass, x, tuftZ, range(5, 13));
         }
     }
+
+    // 樹木や門の配置がすべて決まってから、カメラを遮る物の一覧と描画用の地面を作る。
     BuildCameraBlockers();
     BuildGround();
     if (!m_sunShadows.Init()) {
@@ -405,6 +407,7 @@ float CForestStage::ScoreCameraObstruction(const Vector3& eye, const Vector3& pl
         bool blocked;
     };
 
+    // 自機やボスを中心点だけで調べると、端を覆う障害物を見落とす。複数の点から遮られ具合を集計する。
     std::array<Probe, 18> probes;
     size_t count = 0;
     float total = 0, blocked = 0;
@@ -423,6 +426,8 @@ float CForestStage::ScoreCameraObstruction(const Vector3& eye, const Vector3& pl
     } else {
         right.Normalize();
     }
+
+    // 体の中心を隠す障害物は手足の端を隠すものより構図への影響が大きいので、中心の点に高い重みを付ける。
     const auto subject = [&](const Vector3& center, float radius) {
         probe(center, 8);
         probe(center - right * (0.85f * radius), 2);
@@ -457,6 +462,7 @@ float CForestStage::ScoreCameraObstruction(const Vector3& eye, const Vector3& pl
         probe(middle + right * dodge, 1);
     }
 
+    // まず箱の範囲で候補を絞る。視線から遠い木や壁まで毎回メッシュ単位で調べずに済む。
     for (const auto& prop : m_cameraBlockers) {
         const auto& c = prop.bounds.Center;
         const auto& r = prop.bounds.Extents;
@@ -472,6 +478,8 @@ float CForestStage::ScoreCameraObstruction(const Vector3& eye, const Vector3& pl
         if (low.y > c.y + lift + r.y || high.y < c.y + lift - r.y) {
             continue;
         }
+
+        // 門の上昇や地面のへこみによる高さの変化を取り除き、視線をモデルの元の座標に直して交差を調べる。
         const Vector3 offset(0, lift, 0);
         const Vector3 localEye = Vector3::Transform(eye - offset, prop.toLocal);
         if (prop.mesh->ObstructsEye(localEye, eyeRadius / prop.height)) {
@@ -540,6 +548,7 @@ void CForestStage::UpdateGrassFires(float seconds) {
     std::erase_if(m_grassFires, [](const GrassFire& fire) { return fire.age >= ForestGrass::BurnDuration; });
 }
 
+// 地面を頂点と三角形に分けておく。描画時は準備したメッシュに現在のクレーターの深さを適用する。
 void CForestStage::BuildGround() {
     std::vector<VERTEX_3D> vertices;
     std::vector<unsigned> indices;
@@ -559,6 +568,8 @@ void CForestStage::BuildGround() {
             VERTEX_3D vertex{};
             vertex.position = Vector3(x, ForestLayout::GroundHeight(x, z), z);
             vertex.uv = Vector2(x, z) / GroundTextureSize;
+
+            // 左右と前後で地面の高さを比べて傾きを求める。その傾きを法線に反映すると、斜面に合った光の当たり方になる。
             vertex.normal = Vector3(ForestLayout::GroundHeight(x - GroundCell, z) -
                                         ForestLayout::GroundHeight(x + GroundCell, z),
                                     2 * GroundCell,
@@ -702,6 +713,8 @@ void CForestStage::PrepareCraterMap(Ground* ground) {
     if (!bounds.right) {
         return;
     }
+
+    // 変更された範囲があるときだけ、地形のへこみを描画用のテクスチャに転送する。
     auto* device = Renderer::GetDevice();
     constexpr UINT pitch = ForestCraterField::Columns * sizeof(float);
     if (!m_craterView) {
@@ -717,6 +730,7 @@ void CForestStage::PrepareCraterMap(Ground* ground) {
             return;
         }
     } else {
+        // 二度目以降はへこみが変わった矩形だけ GPU に送る。元データの行幅 pitch は地形全体の幅を保つ。
         D3D11_BOX box{bounds.left, bounds.top, 0, bounds.right, bounds.bottom, 1};
         const float* start = field.Offsets().data() + bounds.top * ForestCraterField::Columns + bounds.left;
         Renderer::GetDeviceContext()->UpdateSubresource(m_craterTexture.Get(), 0, &box, start, pitch, 0);
@@ -775,6 +789,7 @@ void CForestStage::DrawGroundMesh() const {
 }
 
 void CForestStage::Draw(Camera* camera) {
+    // 先に光源から見た自機の形を記録しておくと、後で森の地面や草を描くときに影を落とせる。
     CPlayer* player = Game::GetInstance()->FindPlayer();
     if (player) {
         m_sunShadows.Capture(player->GetPosition(), Renderer::GetLightDirection(),

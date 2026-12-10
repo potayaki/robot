@@ -1,4 +1,5 @@
 ﻿/// @brief このプレイでミサイルが掘った、土の地表からの頂点ごとの高低差。
+
 #pragma once
 #include "ForestTerrain.h"
 #include <vector>
@@ -42,6 +43,7 @@ public:
         const int row = (std::min)(static_cast<int>(gz), Rows - 2);
         const float u = gx - col, v = gz - row;
         const float* h = &m_offsets[row * Columns + col];
+
         // 森のメッシュと同じ対角線で分割し、それぞれの三角形の平面を使う。
         if (u + v <= 1.0f) {
             const float dx = h[1] - h[0], dz = h[Columns] - h[0];
@@ -69,6 +71,7 @@ public:
         if (reach <= 0) {
             return false;
         }
+
         // 最外周の頂点は元の高さに固定し、石畳や場外との接続を保つ。
         const auto vertexIndex = [](float world, int origin, int count) {
             return static_cast<int>(std::clamp((world - origin) / Cell, 1.0f, static_cast<float>(count - 2)));
@@ -78,6 +81,8 @@ public:
         const int front = vertexIndex(impact.z - reach, MinZ, Rows);
         const int back = vertexIndex(impact.z + reach, MinZ, Rows);
         bool changed = false;
+
+        // 爆発の周囲だけを走査する。中心を掘り、縁は少し持ち上げて地面に高さの差を残す。
         for (int row = front; row <= back; ++row) {
             const float z = static_cast<float>(MinZ + row * Cell);
             for (int col = left; col <= right; ++col) {
@@ -96,6 +101,7 @@ public:
                     m_offsets.resize(Columns * Rows);
                 }
                 float& current = m_offsets[row * Columns + col];
+
                 // 爆心が重なる所は深い方の穴を残す。盛り土が穴の底を埋め戻すことはない。
                 const float merged =
                     (current < 0 || offset < 0) ? (std::min)(current, offset) : (std::max)(current, offset);

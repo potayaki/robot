@@ -129,6 +129,7 @@ void Pole::SetPosition(Vector3 pos) {
     }
 
     // 線分とポリゴンの当たり判定
+    // 地形の頂点を3個ずつ三角形として調べ、棒の位置を通る縦の直線と交わる面を探す。
     for (int i = 0; i < vertices.size(); i += 3) {
         // 三角形ポリゴン
         Collision::Polygon collisionPolygon = {vertices[i + 0].position, vertices[i + 1].position,
@@ -138,7 +139,7 @@ void Pole::SetPosition(Vector3 pos) {
 
         Collision::Line line = {m_position, Vector3(0, 1, 0)};
         if (Collision::CheckHit(line, collisionPolygon, cp)) {
-            m_position.y = cp.y; // 接触点のちょっとだけ上をPoleのY座標とする
+            m_position.y = cp.y; // 棒の高さを接触点にそろえる。
         }
     }
 }

@@ -16,6 +16,8 @@ public:
 private:
     static constexpr size_t PageCount = 5;
     std::array<Texture, PageCount> m_images{};
+
+    // ページごとに画像の読込を試したか記録し、画像がないときにも毎フレーム読みに行かない。
     std::array<bool, PageCount> m_triedImage{};
     int m_page = 0;
 };

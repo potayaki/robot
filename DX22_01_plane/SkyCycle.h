@@ -61,6 +61,8 @@ namespace SkyWeather {
 
             // 進み具合を割合で保持するので、Debugで1周の長さを変えても空が飛ばない。
             m_progress += static_cast<double>(deltaSeconds) * 4.0 / (std::max)(m_durationSeconds, 60.0f);
+
+            // 大きな時間差で複数の時間帯を通過した場合も、通過した順に天候を決める。
             while (m_progress >= 1.0) {
                 m_progress -= 1.0;
                 m_phase = (m_phase + 1) % 4;
@@ -77,6 +79,7 @@ namespace SkyWeather {
         bool m_cloudy = false;
     };
 
+    // 空を切り替えてからの秒数を、前の空と次の空を混ぜる割合に変換する。
     inline float TransitionWeight(float seconds) {
         // 切替の最初と最後を緩やかにして、空と照明を8秒かけてなじませる。
         const float t = std::clamp(seconds / 8.0f, 0.0f, 1.0f);

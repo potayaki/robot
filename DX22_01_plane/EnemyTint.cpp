@@ -31,6 +31,8 @@ EnemyTintScope::EnemyTintScope(const std::shared_ptr<EnemyTint>& resources,
     if (!resources || (tint.w <= 0 && hitFlash <= 0)) {
         return;
     }
+
+    // この敵を描く間だけシェーダーと色を差し替えるため、元の状態を先に保存する。
     m_context = Renderer::GetDeviceContext();
     m_context->PSGetShader(m_previousShader.GetAddressOf(), nullptr, nullptr);
     m_context->PSGetConstantBuffers(7, 1, m_previousParameters.GetAddressOf());

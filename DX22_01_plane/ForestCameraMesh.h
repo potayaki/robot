@@ -1,4 +1,5 @@
 ﻿/// @brief 描画する森の三角形を、カメラからの有限な視線で調べる。
+
 #pragma once
 #include <SimpleMath.h>
 #include <vector>
@@ -13,6 +14,8 @@ class ForestCameraMesh {
 
     struct Node {
         DirectX::BoundingBox box{};
+
+        // first と count は葉が持つ三角形の範囲。分岐では count を 0 とし、right に右の子の位置を記録する。
         unsigned first{}, count{}, right{};
     };
 

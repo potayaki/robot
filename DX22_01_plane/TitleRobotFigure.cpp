@@ -117,6 +117,8 @@ bool TitleRobotFigure::Init() {
         buffer.insert(buffer.end(), vertices.begin(), vertices.end());
         return range;
     };
+
+    // どの頂点が左右どちらの銃に属すかを記録し、発砲時に銃身だけを後退させる。
     std::vector<int> gunForNode(matrices.size(), -1);
     // FBXのShotgunTop左右の最前面から計測した上側の銃孔中心（各骨のローカル座標）。
     // 左右は骨の向きが反対。照準回転後の行列で銃口と銃身軸の両方を変換する。
@@ -191,6 +193,7 @@ bool TitleRobotFigure::Init() {
     return true;
 }
 
+// 影のために機体本体の奥行きを記録する。銃身には画面表示と同じ反動を適用する。
 void TitleRobotFigure::DrawBodyDepth(const Matrix& world, float recoil) {
     if (!m_robotCount) {
         return;

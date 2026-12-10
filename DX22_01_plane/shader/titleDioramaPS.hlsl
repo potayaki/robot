@@ -15,6 +15,8 @@ cbuffer PortraitLight : register(b9) {
 float4 main(DioramaPixel input, bool front : SV_IsFrontFace) : SV_Target {
     float4 base = Surface.Sample(SurfaceSampler, input.uv) * input.color;
     clip(base.a - 0.45);
+
+    // 葉のように両面を描く模型は裏面で法線を反転し、同じ照明計算を表と裏で使う。
     float3 n = normalize(input.normal);
     if (!front) n = -n;
     float key = saturate(dot(n, normalize(float3(-0.6, 1.0, -0.7))));
@@ -28,6 +30,8 @@ float4 main(DioramaPixel input, bool front : SV_IsFrontFace) : SV_Target {
         uint2 p = (uint2)input.position.xy & 3;
         clip((threshold[p.y * 4 + p.x] + 0.5) / 16.0 - fade.x);
     }
+
+    // 図鑑に寄ったときはカメラを基準に撮影用の照明を置き、顔に柔らかな正面光と輪郭の光を当てる。
     float3 eye = eyeAndWeight.xyz;
     float3 right = normalize(cross(float3(0,1,0), -eye));
     float3 up = cross(-eye, right);

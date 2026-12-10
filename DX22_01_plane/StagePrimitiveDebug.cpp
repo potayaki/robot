@@ -1,4 +1,5 @@
-﻿#ifdef _DEBUG
+﻿// ステージに図形を仮配置し、調整した位置や材質を C++ の配置コードとして取り出す編集画面。
+#ifdef _DEBUG
 #include "CStagePrimitive.h"
 #include "Game.h"
 #include "CPlayer.h"
@@ -42,6 +43,8 @@ void CStagePrimitive::DrawDebugUI() {
     }
 
     auto parts = Game::GetInstance()->GetObjects<CStagePrimitive>();
+
+    // 一覧で選んだ図形だけを下の編集欄に渡す。追加や削除を挟んでも ID で探し直す。
     CStagePrimitive* selected = nullptr;
     ImGui::BeginChild("Parts", ImVec2(0, 110), true);
     for (auto part : parts) {
@@ -146,6 +149,7 @@ void CStagePrimitive::DrawDebugUI() {
         ImGui::TextUnformatted("Create or select a primitive to edit it.");
     }
 
+    // 現在の配置をまとめてコピーし、ゲーム側で同じ配置を再現できるようにする。
     if (ImGui::Button("Copy all placement C++")) {
         std::string code = "// Add #include \"CStagePrimitive.h\", then paste inside Stage1Scene::Init.\n";
         for (auto part : parts) {

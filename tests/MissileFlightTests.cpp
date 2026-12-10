@@ -1,5 +1,5 @@
 ﻿/// @file MissileFlightTests.cpp
-/// @brief 動作と境界条件を検証する MissileFlightTests の自動テスト。
+/// @brief ミサイルの飛行時間、通過区間の当たり判定、爆心からの距離によるダメージを検証する。
 
 #include "../DX22_01_plane/Bezier.h"
 #include "../DX22_01_plane/CMissile.h"
@@ -101,6 +101,7 @@ int main() {
         }
     }
 
+    // 途中で標的を動かした場合は、飛行の進行度と所要時間を保ったまま到着地点だけが変わる。
     Bezier flight;
     flight.Create(Vector3(0, 0, 0), Vector3(0, 0, 600), 0.0f);
     flight.Update(0.0f);

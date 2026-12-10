@@ -1,5 +1,6 @@
 ﻿/// @file ForestModel.cpp
 /// @brief Quaterniusの色とローポリの法線を保ち、共有メッシュで森を描画する。
+
 #include "ForestModel.h"
 #include "FbxImportSettings.h"
 #include <assimp/Importer.hpp>
@@ -15,6 +16,7 @@ namespace {
         bool Load(const char* path) {
             Assimp::Importer importer;
             ConfigureFbxImport(importer);
+            // 素材内の親子の位置や回転を頂点に反映して読み込み、森の配置に使う一つの座標系にそろえる。
             const auto scene =
                 importer.ReadFile(path, aiProcess_Triangulate | aiProcess_ConvertToLeftHanded |
                                             aiProcess_PreTransformVertices | aiProcess_GenNormals);
@@ -26,6 +28,8 @@ namespace {
                 const auto mesh = scene->mMeshes[meshIndex];
                 aiColor4D diffuse(1, 1, 1, 1);
                 scene->mMaterials[mesh->mMaterialIndex]->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse);
+
+                // 複数のメッシュを一つの頂点配列へ追加するため、各メッシュの先頭を記録して面番号を付け直す。
                 const auto baseVertex = static_cast<unsigned int>(m_vertices.size());
                 for (unsigned int index = 0; index < mesh->mNumVertices; ++index) {
                     const auto position = mesh->mVertices[index];
@@ -35,6 +39,7 @@ namespace {
                     VERTEX_3D vertex{};
                     vertex.position = Vector3(position.x, position.y, position.z);
                     vertex.normal = Vector3(normal.x, normal.y, normal.z);
+
                     // FBXの線形色を、UNORMの描画先や草地の頂点色と同じ表示色にそろえる。
                     const Color linear(diffuse.r * color.r, diffuse.g * color.g, diffuse.b * color.b,
                                        diffuse.a * color.a);
@@ -67,6 +72,7 @@ namespace {
             if (height <= 0.0001f) {
                 return false;
             }
+            // 一番下の高さと横幅・奥行きの中央を足元の原点にする。全頂点を素材の高さで割るとモデルの高さは1になる。
             const Vector3 bottomCenter((low.x + high.x) * 0.5f, low.y, (low.z + high.z) * 0.5f);
             for (auto& vertex : m_vertices) {
                 vertex.position = (vertex.position - bottomCenter) / height;
@@ -105,6 +111,7 @@ bool ForestModel::Load(const char* path, const char* texturePath, Surface surfac
     m_material = std::move(material);
     m_texture = std::move(texture);
     m_rasterizer = std::move(state);
+    // 同じ読み込み手順でも、茂みと地面を覆う草花は別のシェーダーで描く。木や岩などの固い物は標準の設定を使う。
     const char* vertexShader = "shader/groundSkyVS.hlsl";
     const char* pixelShader = "shader/forestSceneryPS.hlsl";
     if (surface == Surface::Bush) {
@@ -117,6 +124,8 @@ bool ForestModel::Load(const char* path, const char* texturePath, Surface surfac
     m_indexCount = static_cast<unsigned int>(source.GetIndices().size());
     if (surface == Surface::Solid) {
         std::vector<Vector3> positions;
+
+        // カメラの遮蔽判定にも正規化済みの頂点を渡し、描画した形と判定位置をそろえる。
         positions.reserve(source.GetVertices().size());
         for (const auto& vertex : source.GetVertices()) {
             positions.push_back(vertex.position);
@@ -131,6 +140,7 @@ void ForestModel::Draw(Camera* camera, const Vector3& feet, float yaw, float hei
         return;
     }
     camera->SetCamera();
+    // 高さ1のモデルを指定した大きさにしてから足元の原点を軸に回し、最後にワールド座標の設置位置へ運ぶ。
     Matrix world =
         Matrix::CreateScale(height) * Matrix::CreateRotationY(yaw) * Matrix::CreateTranslation(feet);
     Renderer::SetWorldMatrix(&world);

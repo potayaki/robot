@@ -19,11 +19,13 @@ void Input::Create() {
 }
 
 void Input::Update() {
+    // Windows が返す画面全体の座標を、ゲームウィンドウの左上を基準にした座標へ変換して保存する。
     POINT mouseposition;
     GetCursorPos(&mouseposition);
     ScreenToClient(Application::GetWindow(), &mouseposition);
 
     m_mousePosition = mouseposition;
+
     //1フレーム前の入力を記録しておく
     for (int i = 0; i < 256; i++) {
         m_instance->m_previousKeyState[i] = m_instance->m_keyState[i];
@@ -159,6 +161,7 @@ DirectX::XMFLOAT2 Input::GetMousePosition() {
     RECT clientRect{};
     GetClientRect(Application::GetWindow(), &clientRect);
 
+    // リサイズ後の実際の表示幅と高さから、ゲーム内で使う座標への倍率を求める。
     const float clientWidth = static_cast<float>(clientRect.right - clientRect.left);
     const float clientHeight = static_cast<float>(clientRect.bottom - clientRect.top);
 

@@ -18,6 +18,8 @@ struct DioramaPixel {
 
 float4 main(DioramaPixel input) : SV_Target {
     float3 n = normalize(input.normal);
+
+    // タイトルの機体は塗装・金属度・粗さ・発光を別々の画像で読む。同じ照明でも装甲とセンサーで反射が変わる。
     float3 paint = Albedo.Sample(LinearSampler, input.uv).rgb;
     float metal = Metalness.Sample(LinearSampler, input.uv).r;
     float gloss = 1.0 - Roughness.Sample(LinearSampler, input.uv).r;
@@ -28,7 +30,8 @@ float4 main(DioramaPixel input) : SV_Target {
     float cool = saturate(dot(n, rim));
     float3 lighting = float3(0.47, 0.51, 0.57) + warm * float3(0.63, 0.55, 0.47)
                     + cool * float3(0.22, 0.34, 0.46);
-    // Broad studio reflections bring out the cast-metal edges as the figure turns.
+
+    // 展示用の暖色光と寒色光で金属の縁を出す。つやの強さで反射の鋭さを変え、回転時の曲面を見せる。
     float3 edgeLight = pow(cool, 4) * float3(0.12, 0.22, 0.30)
                      + pow(warm, 7) * float3(0.22, 0.19, 0.13);
     float3 reflection = pow(saturate(dot(n, normalize(key + float3(0.52, 0.49, -0.70)))),

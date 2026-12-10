@@ -362,6 +362,8 @@ void RobotSpiderIK::Update(RobotAnimationRig& rig, float dt, const aiMatrix4x4& 
     world.Decompose(newScale, newRotation, newPosition);
 
     const bool landing = grounded && !m_grounded;
+
+    // フレームが長いほど小さな時間に分け、胴体の移動と足運びを同じ進行率で少しずつ更新する。
     const int steps = (std::max)(1, static_cast<int>(std::ceil(dt / MaxIntegrationStepSeconds)));
     for (int step = 1; step <= steps; ++step) {
         const float alpha = static_cast<float>(step) / steps; // 現在の細分更新までの進行率。
@@ -396,6 +398,7 @@ void RobotSpiderIK::Step(RobotAnimationRig& rig, float dt, const aiMatrix4x4& wo
             m_launchSpeed = 0.0f;
         }
         if (newLocation && !grounded) {
+            // 空中で位置が飛んだときは、足先を機体の座標に変換して保存する。その姿勢を、この位置での離陸時の基準にする。
             const auto inverseWorld = aiMatrix4x4(world).Inverse();
             for (size_t index = 0; index < m_feet.size(); ++index) {
                 m_takeoffFeet[index] = inverseWorld * m_feet[index].position;
@@ -430,12 +433,14 @@ void RobotSpiderIK::Step(RobotAnimationRig& rig, float dt, const aiMatrix4x4& wo
     m_grounded = grounded;
 
     const bool moving = grounded && !landed && speed > MovingSpeedThreshold;
+
     // 坂では同じ水平移動でも足裏が地表に沿って進む距離は長い。歩幅は支持面上で測る。
     const float surfaceSpeed = std::hypot(speed, m_supportGradient * velocity);
     const float stepSeconds = std::clamp(
         m_settings.strideLength / (TripodCount * (std::max)(surfaceSpeed, MinStrideCalculationSpeed)),
         m_settings.minStepSeconds, m_settings.maxStepSeconds);
 
+    // 速度どうしの内積で向きの変化を、速度の大きさの比で急加速を見つける。どちらも踏み替えのタイミングを見直すきっかけになる。
     const float previousSpeed = m_previousVelocity.Length();
     const bool directionChanged =
         moving && m_wasMoving && previousSpeed > MovingSpeedThreshold &&
@@ -508,6 +513,7 @@ void RobotSpiderIK::Step(RobotAnimationRig& rig, float dt, const aiMatrix4x4& wo
 
         int group = -1; // -1なら踏み替え不要。0または1なら該当する3本組を動かす。
         if (moving || turning) {
+            // 次に動かす予定の3本組から調べ、その組の足が歩幅の限界を超えたら踏み替えを始める。
             for (int attempt = 0; attempt < TripodCount && group < 0; ++attempt) {
                 const int candidate = (m_nextTripod + attempt) % TripodCount;
                 for (size_t index = candidate; index < m_feet.size(); index += TripodCount) {
@@ -569,6 +575,7 @@ bool RobotSpiderIK::UpdateSwingingFeet(float dt, const aiMatrix4x4& world, const
         const auto tangent = foot.velocity * flightTime; // Hermite補間の始点の接線。
 
         // 2,3,6などはHermite基底とその微分の係数。調整値ではなく補間式そのもの。
+        // 着地点が動いても、今回の始点と現在の速度を使って残りの軌道を引き直す。着地点側の接線をゼロにして足を止める。
         foot.position =
             current * (2 * u3 - 3 * u2 + 1) + tangent * (u3 - 2 * u2 + u) + foot.target * (-2 * u3 + 3 * u2);
         foot.velocity =
@@ -623,6 +630,7 @@ void RobotSpiderIK::StartWalk(const aiMatrix4x4& world, const HeightAt& heightAt
         const int other = 1 - m_nextTripod;
         group = lead[other] < lead[m_nextTripod] ? other : m_nextTripod;
     }
+
     // 支持脚が歩幅の後端に届くまでの時間。すでに後端なら、ごく短い一歩で支持を交代する。
     const float duration =
         std::clamp(stepSeconds * LandingLeadRatio + lead[1 - group] / speed, dt, stepSeconds);
@@ -732,6 +740,7 @@ void RobotSpiderIK::Solve(RobotAnimationRig& rig, const aiMatrix4x4& world, cons
     const auto forward = Horizontal(aiMatrix3x3(world) * aiVector3D(0, 0, 1)).Normalize();
     const float tuckSpeed = m_launchSpeed > 0.0f ? m_launchSpeed * TuckSpeedRatio : FallingTuckSpeed;
     const float tuck = m_grounded ? 0.0f : SmoothStep(-m_verticalSpeed / tuckSpeed);
+
     // 坂では中心より先に片側の足が地面に近づく。その高低差だけ着地準備を早める。
     const float approachHeight =
         (std::max)(MinLandingApproachHeight, -m_verticalSpeed * LandingLookAheadSeconds) +
@@ -756,6 +765,7 @@ void RobotSpiderIK::Solve(RobotAnimationRig& rig, const aiMatrix4x4& world, cons
             supportGradient += (groundGradient - supportGradient) * approach;
         }
     }
+
     // roll * pitch の上方向を支持面の法線に合わせる。空中で機体が旋回しても坂の方位を保つ。
     const float terrainRoll = std::atan(supportGradient * right);
     auto tilt = m_tilt.value;
@@ -775,6 +785,7 @@ void RobotSpiderIK::Solve(RobotAnimationRig& rig, const aiMatrix4x4& world, cons
     body.a4 += offset.x;
     body.b4 += offset.y;
     body.c4 += offset.z;
+    // 毎回、保存してある基準姿勢に戻してから胴体の傾きと脚の曲げを反映する。前フレームの補正が重なり続けるのを防ぐ。
     rig.m_globals = m_rest;
     TransformBranch(rig, root, body);
     if (!m_grounded) {
@@ -814,6 +825,7 @@ void RobotSpiderIK::PoseAirborneFeet(const aiMatrix4x4& world, const aiMatrix4x4
             const float floor = heightAt ? GetFootHeight(index, foot.position, heightAt)
                                          : Position(world).y - m_groundClearance + offset.y;
             foot.position.y += (floor + m_groundClearance - foot.position.y) * approach;
+
             // 既に床の上にある足は潜らせない。新たに高い地形を捉えた足は今の高さから寄せる。
             foot.position.y = (std::max)(foot.position.y, (std::min)(previousY, floor));
         }
@@ -849,6 +861,8 @@ void RobotSpiderIK::SolveLegs(RobotAnimationRig& rig, const aiMatrix4x4& inverse
         const float upperLength = (kneePosition - hipPosition).Length();
         const float lowerLength = (anklePosition - kneePosition).Length();
         auto direction = target - hipPosition;
+
+        // 脚が届く距離は二つの節の長さで決まる。伸び切り・折れ切りに少し余裕を残して膝の向きを解く。
         const float distance =
             std::clamp(direction.Length(), std::abs(upperLength - lowerLength) + JointReachMargin,
                        upperLength + lowerLength - JointReachMargin);

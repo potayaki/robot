@@ -218,6 +218,8 @@ std::optional<TitleEnemyKind> GameRules::Draw() {
     const float width = ImGui::GetContentRegionAvail().x;
     float minWidth = 0;
     float titleHeight = 0;
+
+    // ページを切り替えてもタブの列数や見出しの高さが変わらないよう、全ページの文字を先に測る。
     for (const auto& page : Pages) {
         minWidth = (std::max)(minWidth, ImGui::CalcTextSize(Text(page.tab)).x);
         titleHeight = (std::max)(titleHeight, ImGui::CalcTextSize(Text(page.title), nullptr, false, width).y);
@@ -258,6 +260,7 @@ std::optional<TitleEnemyKind> GameRules::Draw() {
         ImGui::PopID();
         return opened;
     }
+
     // タブの下に左列を確保し、右列のスクロール量から独立させる。
     const bool sideBySide = width >= ImGui::GetFontSize() * 36.0f;
     if (sideBySide) {

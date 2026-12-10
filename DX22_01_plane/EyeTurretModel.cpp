@@ -41,6 +41,8 @@ void EyeTurretModel::Draw(Camera* camera, const Vector3& center, const Quaternio
     Renderer::SetBlendState(BS_NONE);
     Renderer::SetDepthEnable(true);
     camera->SetCamera();
+
+    // 球を砲台の中心へ置き、回転で瞳を照準方向へ向けてからインデックスを描画する。
     Matrix world = EyeTurretShape::WorldMatrix(center, rotation);
     Renderer::SetWorldMatrix(&world);
     m_shader.SetGPU();

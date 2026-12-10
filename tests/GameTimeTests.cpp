@@ -1,5 +1,5 @@
 ﻿/// @file GameTimeTests.cpp
-/// @brief 動作と境界条件を検証する GameTimeTests の自動テスト。
+/// @brief フレームごとの実時間からゲームの更新回数を求め、低速再生・停止・被弾時の減速を検証する。
 
 #include "../DX22_01_plane/GameTime.h"
 #include "../DX22_01_plane/PlayerHitFlash.h"
@@ -80,6 +80,7 @@ int main() {
         assert(flash.Strength() == 1.0f);
     }
 
+    // 同じ実時間を異なる描画 FPS で再現し、積算したゲーム内時間が一致するか比べる。
     for (int fps : {15, 30, 60, 120, 144}) {
         const auto result = Simulate(std::vector<double>(fps * 20, 1.0 / fps));
         assert(std::abs(result.elapsed - 20.0) < 0.0001);

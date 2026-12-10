@@ -1,5 +1,5 @@
 ﻿/// @file BoarChargeTests.cpp
-/// @brief 動作と境界条件を検証する BoarChargeTests の自動テスト。
+/// @brief 予告後の突進方向、接触回数、開始距離と、更新間隔を変えたときの移動量を検証する。
 
 #include "../DX22_01_plane/BoarCharge.h"
 #include <cassert>
@@ -42,6 +42,7 @@ int main() {
         }
     }
 
+    // 開始距離を短くした個体では、同じ距離にいる標的にも突進を始めないことを確認する。
     BoarCharge shortRange;
     Vector3 farPosition(0, 14, 0);
     shortRange.Update(0.1f, farPosition, Vector3(0, 10, 150), 80);

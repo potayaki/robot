@@ -23,6 +23,7 @@ namespace utility {
 
     // ワイド文字(utf16)をｓ－ｊｉｓに
     std::string wide_to_multi_winapi(std::wstring const& src) {
+        // 最初の呼び出しで必要なバイト数を調べ、その大きさを確保してから実際に変換する。
         auto const dest_size =
             ::WideCharToMultiByte(CP_ACP, 0U, src.data(), -1, nullptr, 0, nullptr, nullptr);
         std::vector<char> dest(dest_size, '\0');
@@ -49,7 +50,7 @@ namespace utility {
         return std::wstring(dest.begin(), dest.end());
     }
 
-    // utf8をS-JISに
+    // UTF-8 をいったんワイド文字に変換し、Windows の現在の ANSI コードページに合わせる。
     std::string utf8_to_multi_winapi(std::string const& src) {
         auto const wide = utf8_to_wide_winapi(src);
         return wide_to_multi_winapi(wide);

@@ -21,13 +21,16 @@ float4 main(Input input) : SV_Target {
     float mottling = Gravel.Sample(SurfaceSampler, p * 0.046 + 0.34).g;
     float3 stone = lerp(float3(0.18, 0.165, 0.14), float3(0.49, 0.46, 0.40),
                         saturate((grit - 0.30) * 1.6)) * (0.80 + 0.28 * mottling);
-    // An irregular worn strip runs across the clearing and breaks into grass near the rim.
+
+    // 砂利道を横切る線をうねらせ、道から離れるほど苔の色を混ぜる。上向きの面を中心に道が現れる。
     float path = abs(p.y - 0.34 * p.x + sin(p.x * 0.59) + (mottling - 0.7) * 9.0);
     float turf = smoothstep(1.2, 6.0, path + 0.16 * length(p)) * 0.82;
     float luma = dot(original, float3(0.30, 0.59, 0.11));
     float3 moss = lerp(luma * float3(0.94, 0.92, 0.76), original, 0.38);
     float3 ground = lerp(stone, moss, turf);
     float3 base = lerp(moss, ground, smoothstep(0.25, 0.78, n.y));
+
+    // 展示台に落ちる影で主光源の明るさを弱める。横からの補助光は残し、暗い斜面の形も見せる。
     float key = saturate(dot(n, normalize(float3(-0.6, 1.0, -0.7)))) * keyVisibility(input.worldPosition);
     float fill = saturate(dot(n, normalize(float3(0.8, 0.35, 0.5))));
     return float4(base * (float3(0.40, 0.43, 0.46) + key * float3(0.70, 0.63, 0.52) + fill * 0.19), 1);

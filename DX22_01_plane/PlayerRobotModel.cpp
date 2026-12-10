@@ -64,6 +64,7 @@ void PlayerRobotModel::Init() {
         return;
     }
 
+    // 頂点が持つ骨番号はシェーダーの配列の添字になる。モデルの骨数が配列に入らない場合は描画の準備を中断する。
     if (m_rig.GetMatrices().size() > MaxBones) {
         return;
     }
@@ -111,6 +112,7 @@ void PlayerRobotModel::Init() {
     if (FAILED(Renderer::CreatePixelShader(m_pixelShader.GetAddressOf(), "shader/litTexturePS.hlsl"))) {
         return;
     }
+
     // 通常・展示・影は従来のシェーダーのまま描く。
     Renderer::CreatePixelShader(m_hitPixelShader.GetAddressOf(), "shader/playerArmorHitPS.hlsl");
 
@@ -129,6 +131,8 @@ void PlayerRobotModel::Advance(RobotMotion motion, float deltaSeconds, float pla
 
     const bool useIK = m_ikReady && procedural;
     const bool holdPose = procedural && !m_ikReady && !grounded;
+
+    // 手続き的に脚を動かす間はリグの基準を待機姿勢にし、足先の接地点は後段の IK で合わせる。
     m_rig.Update(useIK ? RobotMotion::Idle : motion, deltaSeconds, playbackRate, upperBodyYaw, upperBodyPitch,
                  holdPose);
 
@@ -157,6 +161,7 @@ bool PlayerRobotModel::TryGetNextMuzzle(Vector3& position) const {
     if (!m_ready || mount.top < 0) {
         return false;
     }
+    // 骨から求めた銃口はまだ機体の中の座標。自機の向き・位置・倍率を反映してから弾の発射位置に渡す。
     const auto local = mount.Muzzle(m_rig.GetMatrices()[mount.top]);
     position = Vector3::Transform(Vector3(local.x, local.y, local.z), GetWorldMatrix());
     return true;
@@ -307,6 +312,7 @@ void PlayerRobotModel::BeginBreakApart(const Vector3& position, float facingYaw)
         return;
     }
 
+    // 破片ごとの姿勢も骨と同じバッファ経由で描くため、シェーダーへ渡せる行列数を確認する。
     if (m_debris.GetMatrices().size() > MaxBones) {
         m_debris.Reset();
         return;
@@ -406,6 +412,7 @@ void PlayerRobotModel::DrawTexturedGeometry(const std::vector<aiMatrix4x4>& pose
     material.Diffuse = Color(1, 1, 1, 1);
     material.TextureEnable = TRUE;
     Renderer::SetMaterial(material);
+    // 被弾の強さが残り、発光用シェーダーも使える間だけ装甲を光らせる。発光が終われば通常の材質で描く。
     const bool flash = hitFlash > 0.0f && m_hitPixelShader;
     auto* context = Renderer::GetDeviceContext();
     context->PSSetShader(flash ? m_hitPixelShader.Get() : m_pixelShader.Get(), nullptr, 0);
@@ -437,6 +444,7 @@ void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose, float 
     for (size_t index = 0; index < pose.size(); ++index) {
         buffer.bones[index] = ToDirectX(pose[index]).Transpose();
     }
+
     // 銃身の復座時計を共用し、左右の砲口と照り返しを同じフレームで切り替える。
     if (!broken) {
         for (size_t side = 0; side < buffer.muzzleLights.size(); ++side) {
@@ -446,6 +454,7 @@ void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose, float 
                 continue;
             }
             const auto& top = pose[mount.top];
+
             // 発光源を砲口の少し前へ置き、開口部と隣の装甲に暖色を返す。
             const auto source = mount.Muzzle(top) + mount.Axis(top) * (1.25f / RobotScale);
             const Vector3 position = Vector3::Transform(Vector3(source.x, source.y, source.z), world);
@@ -462,6 +471,7 @@ void PlayerRobotModel::DrawGeometry(const std::vector<aiMatrix4x4>& pose, float 
     context->IASetInputLayout(m_layout.Get());
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+    // 破片は分解した時点で頂点の持つ番号を付け直している。送った行列が指す頂点バッファも同じ種類に切り替える。
     if (broken) {
         m_debrisVertices.SetGPU();
     } else {

@@ -48,15 +48,20 @@ struct EnemyDefeated {
     int presentChance;
 };
 
+// 敵は照準用に写した位置を使い、命中の通知では ID を渡す。これで判定した後も自機を直接保持せずに済む。
 namespace CombatEvents {
     /// シーンにプレイヤーが登場していれば、敵が狙うための情報を返す。
     std::optional<PlayerTarget> FindPlayerTarget();
+
     /// 攻撃の直後に続けて行動するときは、相手の現在の生存状態を確認する。
     bool IsPlayerAlive(PlayerId id);
+
     /// 指定された個体に、その場で届ける。装甲・無敵時間・HPは受け手が判定する。
     void RequestDamage(const DamageRequested& request);
+
     /// 敵が実際に失ったHPを、命中させた自機の武器へ加算する。
     void RecordWeaponDamage(RunWeapon weapon, int damage);
+
     /// 撃破が確定した時点で演出と報酬に伝える。配送順は EnemyDefeated.cpp にある。
     void NotifyEnemyDefeated(const EnemyDefeated& event);
 } // namespace CombatEvents

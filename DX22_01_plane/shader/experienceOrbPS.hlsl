@@ -2,6 +2,7 @@
 
 float4 main(PS_IN input) : SV_Target
 {
+    // 経験値の粒を載せた四角形の中心から距離を測る。画面上の1ピクセル分を使って丸い芯の縁をぼかす。
     float2 p = input.tex * 2.0 - 1.0;
     float radius = length(p);
     float edge = max(fwidth(radius), 0.003);

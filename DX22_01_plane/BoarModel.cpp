@@ -83,6 +83,8 @@ bool BoarModel::Init() {
         std::cerr << "Boar: " << error << '\n';
         return false;
     }
+
+    // 先に生成した個体が使っている描画資源を探し、見つかった場合はここで初期化を切り上げる。
     static std::weak_ptr<Resources> cached;
     if (auto resources = cached.lock()) {
         m_resources = resources;
@@ -184,6 +186,7 @@ void BoarModel::Draw(Camera* camera, const Vector3& feet, float yaw, float scale
                    Matrix::CreateTranslation(feet);
     Renderer::SetWorldMatrix(&world);
 
+    // メッシュは全個体で共有するが、骨の行列はこれから描く個体の姿勢に入れ替える。
     std::array<Matrix, MaxBones> matrices;
     matrices.fill(Matrix::Identity);
     for (size_t i = 0; i < m_rig.GetMatrices().size(); ++i) {

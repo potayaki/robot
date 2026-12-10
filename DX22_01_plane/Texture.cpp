@@ -43,6 +43,8 @@ bool Texture::Load(const std::string& filename) {
 
     // 縮小表示時に遠景の地面やモデルの模様がちらつかないよう、対応GPUではミップマップを生成する。
     UINT formatSupport = 0;
+
+    // 画像を遠くから描くときの縮小版を GPU で作れるか、使う画像形式について確認する。
     bool useMipmaps = SUCCEEDED(device->CheckFormatSupport(desc.Format, &formatSupport)) &&
                       (formatSupport & D3D11_FORMAT_SUPPORT_MIP_AUTOGEN) != 0;
     HRESULT hr = E_FAIL;
@@ -90,6 +92,7 @@ bool Texture::Load(const std::string& filename) {
 }
 
 // テクスチャをメモリからロード
+// FBX に埋め込まれた画像などは、ファイルを開かずにメモリ上のバイト列から展開する。
 bool Texture::LoadFromFemory(const unsigned char* Data, int len) {
     bool sts = true;
     unsigned char* pixels;

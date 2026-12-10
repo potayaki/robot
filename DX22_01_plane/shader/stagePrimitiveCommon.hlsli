@@ -1,5 +1,6 @@
 #include "common.hlsl"
 
+// 各ステージ部品の色、表面画像の拡大率とずれ、法線用の変換行列をまとめて受け取る。
 cbuffer PrimitiveBuffer : register(b6)
 {
     matrix NormalWorld;
@@ -9,6 +10,7 @@ cbuffer PrimitiveBuffer : register(b6)
     float3 PrimitivePadding;
 };
 
+// 向きや色は頂点間で補間し、全体で一定の光源情報は nointerpolation でそのまま渡す。
 struct PrimitivePixelInput
 {
     float4 position : SV_POSITION;

@@ -22,7 +22,7 @@ GROUND_OUT main(VS_IN input)
     float3 baseColor = input.col.rgb;
 #ifdef FOREST_CRATER_GROUND
     [branch] if (CraterGrid.w > 0) {
-        // Soil vertices are exactly on the collision grid. Edge samples outside the texture are zero.
+        // 地面の頂点は当たり判定の格子点と一致する。隣の点との高低差から、クレーター表面の傾きも更新する。
         int2 cell = (int2)round((input.pos.xz - CraterGrid.xy) / CraterGrid.z);
         float offset = CraterHeights.Load(int3(cell, 0));
         float2 gradient = float2(CraterHeights.Load(int3(cell + int2(1, 0), 0)) - CraterHeights.Load(int3(cell - int2(1, 0), 0)),
@@ -39,6 +39,8 @@ GROUND_OUT main(VS_IN input)
     output.position = mul(viewPosition, Projection);
     output.viewPosition = viewPosition.xyz;
     output.worldPosition = worldPosition.xyz;
+
+    // 環境光を含む地面の色と、直射光だけの色を渡す。森のピクセルシェーダーはこの差から影を付ける。
     float3 normal = normalize(mul(float4(surfaceNormal, 0), World).xyz);
     float diffuse = saturate(-dot(light.Direction.xyz, normal));
     output.directColor = baseColor * diffuse * light.Diffuse.rgb;

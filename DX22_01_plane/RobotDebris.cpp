@@ -15,6 +15,7 @@ namespace {
     constexpr float UpwardSpeed = 32.0f;
     constexpr float Bounce = 0.28f;
     constexpr double PhysicsStepSeconds = 1.0 / 120.0;
+
     // 脚と胴体が離れ、まだ同じ機体の部品として読める瞬間を記録する。
     constexpr double RecordedPoseSeconds = 0.30;
     constexpr size_t RecordedPoseStep = static_cast<size_t>(RecordedPoseSeconds / PhysicsStepSeconds + 0.5);
@@ -66,6 +67,7 @@ void RobotDebris::Start(const RobotAnimationRig& rig, const aiMatrix4x4& modelTo
     }
 
     const aiVector3D blastCenter = (allMin + allMax) * 0.5f;
+
     // 演出用の乱数を分離し、敵の出現・報酬抽選の乱数を消費しない。
     std::mt19937 random(0x524F424F);
     std::uniform_real_distribution<float> random01(0.0f, 1.0f);
@@ -120,6 +122,8 @@ void RobotDebris::Update(float deltaSeconds, const HeightAt& heightAt) {
         Step(static_cast<float>(PhysicsStepSeconds), heightAt);
         m_pendingSeconds -= PhysicsStepSeconds;
         ++m_elapsedSteps;
+
+        // 固定回数の物理更新が済んだ時点で姿勢を記録し、結果画面にも同じ散らばり方を引き継ぐ。
         if (m_elapsedSteps == RecordedPoseStep) {
             WriteMatrices(m_recordedMatrices);
         }
@@ -195,6 +199,8 @@ bool RobotDebris::PlaceOnPlinth(float topY, float usableRadius) {
         !GetRecordedBounds(low, high)) {
         return false;
     }
+
+    // 破片全体の中心を基準に台座に収まる縮尺を求め、各破片の一番低い点を天板に置く。
     const auto center = (low + high) * 0.5f;
     const auto& pose = GetRecordedMatrices();
     float radiusSquared = 0.0f;

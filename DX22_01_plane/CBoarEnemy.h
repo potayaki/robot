@@ -23,14 +23,17 @@ public:
     /// この距離以内へ近づくと、突進の予備動作を始める。
     float m_chargeStartRange = DefaultChargeStartRange;
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// イノシシのモデルを用意する。準備できなければ当たり判定ごと退場させる。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 追跡・予備動作・突進・硬直の各状態に合わせて、移動と接触を処理する。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 現在の突進動作に対応する姿勢でイノシシの体を描く。
     void Draw(Camera* camera) override;
     void DrawTelegraph(Camera* camera);
-    /// 使用した資源を解放して終了する。
+
+    /// この個体のモデルを手放す。ほかのイノシシが参照している共有資源は残る。
     void Uninit() override;
 
     int GetHp() const override {

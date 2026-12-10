@@ -21,8 +21,10 @@ private:
     // 描画の為の情報（見た目に関わる部分）
     /// サブセットごとの色と反射特性を保持する材質一覧。
     std::vector<std::unique_ptr<Material>> m_materials;
+
     /// 材質ごとに分けた描画範囲と使用するインデックスの情報。
     std::vector<SUBSET> m_subsets;
+
     /// テクスチャ
     std::vector<std::unique_ptr<Texture>> m_textures;
 
@@ -30,16 +32,20 @@ private:
     int m_state = 0;
 
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 旗の付いたポールのモデルを読み込み、各部に割り当てる材質を作る。
     void Init();
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 設置後は自動で動かない。位置を変えるときは SetPosition が地面の高さを調べる。
     void Update();
-    /// 現在の状態を画面へ描画する。
+
+    /// ポールの拡大・回転・位置を反映し、各部に対応した材質と画像を使って描く。
     void Draw(Camera* cam);
-    /// 使用した資源を解放して終了する。
+
+    /// 終了時の呼び出し口。現在のポールにはここで行う個別処理はない。
     void Uninit();
 
     // 位置の設定
+    // X と Z は設置場所。地面と交わる位置を調べ、棒の根元をその高さに合わせる。
     void SetPosition(float x, float y, float z);
     void SetPosition(DirectX::SimpleMath::Vector3 pos);
 };

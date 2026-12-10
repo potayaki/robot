@@ -208,6 +208,7 @@ void SkyEnvironment::Draw(Camera* camera) {
     auto context = Renderer::GetDeviceContext();
     camera->SetCamera();
 
+    // 空の切り替え中は、直前と現在の二つのプリセットを同じ割合で混ぜる。
     const auto& a = Definitions[static_cast<size_t>(m_previous)];
     const auto& b = Definitions[static_cast<size_t>(m_current)];
     const float blend = SkyWeather::TransitionWeight(m_transitionSeconds);
@@ -218,6 +219,8 @@ void SkyEnvironment::Draw(Camera* camera) {
     const float tangent = std::tan(camera->GetVerticalFieldOfView() * 0.5f);
     const float aspect =
         static_cast<float>(Application::GetWidth()) / (std::max)(1u, Application::GetHeight());
+
+    // カメラの向きと画角から、画面上の各点が空のどの方向に当たるかをシェーダーに伝える。
     SkyConstants sky{};
     sky.right = PackVector(Vector3::TransformNormal(Vector3(tangent * aspect, 0, 0), inverseView), 0);
     sky.up = PackVector(Vector3::TransformNormal(Vector3(0, tangent, 0), inverseView), 0);

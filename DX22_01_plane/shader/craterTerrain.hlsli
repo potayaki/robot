@@ -4,6 +4,7 @@
 
 Texture2D<float> CraterHeights : register(t9);
 
+// 草の根元など、地形の頂点の間にある位置でクレーターによる高さの変化を求める。
 float CraterOffsetAt(float2 worldXZ)
 {
     float offset = 0;
@@ -13,6 +14,8 @@ float CraterOffsetAt(float2 worldXZ)
         float2 f = frac(grid);
         float right = CraterHeights.Load(int3(cell + int2(1, 0), 0));
         float back = CraterHeights.Load(int3(cell + int2(0, 1), 0));
+
+        // 地面の四角い区画は対角線で二分されている。点が乗る三角形の3頂点で高さを補間する。
         if (f.x + f.y <= 1) {
             float front = CraterHeights.Load(int3(cell, 0));
             offset = front + dot(f, float2(right, back) - front);

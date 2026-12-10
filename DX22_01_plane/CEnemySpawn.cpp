@@ -67,6 +67,8 @@ void CEnemySpawn::Update() {
         return; // 停止中の経過時間をためず、再開時の連続生成を防ぐ。
     }
 #endif
+
+    // 倒れた自機の近くへ敵を追加しない。待ち時間も消して、復帰直後のまとめ生成を防ぐ。
     auto players = game->GetObjects<CPlayer>();
     if (players.empty() || players[0]->GetHp() <= 0) {
         m_spawnElapsed = 0;
@@ -126,6 +128,8 @@ void CEnemySpawn::Update() {
             }
         }
     }
+
+    // 一団の配置を決めた後で、各地点の地面の高さと敵の種類に合わせて個体を作る。
     for (const auto& spawnPosition : pack) {
         const float x = spawnPosition.x;
         const float z = spawnPosition.z;

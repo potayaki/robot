@@ -12,6 +12,8 @@ int main() {
                                        aiProcess_PreTransformVertices);
     assert(scene && scene->mNumMeshes > 0);
     std::cout << "Meshes " << scene->mNumMeshes << " textures " << scene->mNumTextures << '\n';
+
+    // FBX から取り出した各メッシュを調べ、頂点座標が有限で、存在する材質を参照しているか確かめる。
     for (unsigned i = 0; i < scene->mNumMeshes; ++i) {
         auto mesh = scene->mMeshes[i];
         assert(mesh->mNumVertices > 0 && mesh->mNumFaces > 0);
@@ -30,6 +32,8 @@ int main() {
         std::cout << mesh->mName.C_Str() << " material " << mesh->mMaterialIndex << " bounds " << low.x << ','
                   << low.y << ',' << low.z << " to " << high.x << ',' << high.y << ',' << high.z << '\n';
     }
+
+    // ゴーストは材質の色で描く。モデルに色が含まれ、外部の色画像が前提になっていないかを調べる。
     for (unsigned i = 0; i < scene->mNumMaterials; ++i) {
         aiString texture;
         aiColor4D color;

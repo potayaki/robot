@@ -1,5 +1,6 @@
 root = true
 
+# エディターをまたいでもインデントと保存時の文字コードをそろえる。
 [*]
 indent_style = space
 indent_size = 4
@@ -10,5 +11,6 @@ insert_final_newline = true
 [*.{cpp,h}]
 charset = utf-8-bom
 
+# シェーダーは C++ と違い BOM を付けずに保存する。
 [*.hlsl]
 charset = utf-8

@@ -230,6 +230,7 @@ void ChainLightningEffect::Init() {
     Renderer::GetDevice()->CreateRasterizerState(&desc, m_rasterizer.GetAddressOf());
 }
 
+// 命中順と始点を保存し、一本の雷が敵から敵へ順番に届く様子を後の描画で組み立てる。
 void ChainLightningEffect::Start(const Vector3& origin, std::vector<Hit> hits) {
     m_origin = origin;
     m_hits = std::move(hits);
@@ -241,6 +242,8 @@ void ChainLightningEffect::RefreshTargets(std::vector<Hit>& hits) {
     if (std::ranges::none_of(hits, [](const Hit& hit) { return hit.trackingId != 0; })) {
         return;
     }
+
+    // 生きている敵を識別番号で探す。前のフレームの敵をポインタで保持せずに接点を追従させる。
     for (auto* enemy : Game::GetInstance()->GetObjects<EnemyTarget>()) {
         const auto id = enemy->GetLightningTrackingId();
         if (id == 0) {
@@ -279,6 +282,8 @@ void ChainLightningEffect::Draw(Camera* camera) {
         2 * std::tan(camera->GetVerticalFieldOfView() * 0.5f) / (std::max)(1u, Application::GetHeight());
     m_vertices.clear();
     const DischargeMesh mesh{m_vertices, cameraWorld, pixelAngle, m_age};
+
+    // 最後の相手まで伝わってから少し残し、その後で放電全体を薄くする。
     const float tail = m_age - (HopSeconds * static_cast<float>(m_hits.size()) + HoldSeconds);
     const float fade = std::clamp(1.0f - tail / FadeSeconds, 0.0f, 1.0f);
     // 次の相手へ向かう本線を描いた後に、各接点の白い芯と余光を重ねる。

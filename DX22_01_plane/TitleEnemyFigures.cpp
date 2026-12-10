@@ -117,6 +117,7 @@ namespace {
             if (extent <= 0) {
                 return false;
             }
+
             const Vector3 feet((low.x + high.x) * 0.5f, low.y, (low.z + high.z) * 0.5f);
             for (auto& v : m_vertices) {
                 v.position = (v.position - feet) / extent;
@@ -208,6 +209,7 @@ const TitleEnemyCamera::Target* TitleEnemyFigures::GetTarget(TitleEnemyKind kind
     return nullptr;
 }
 
+// 観察カメラが選んだ敵とそれ以外の敵で表示を調整する。配置は回転台の姿勢に従う。
 void TitleEnemyFigures::Draw(const Matrix& root, const TitleEnemyCamera& camera, TitleEnemyKind selected,
                              bool shadowPass) {
     const auto* target = GetTarget(selected);

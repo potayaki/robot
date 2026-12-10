@@ -4,9 +4,10 @@ SamplerComparisonState SunShadowSampler : register(s1);
 cbuffer SunShadowBuffer : register(b11)
 {
     matrix LightViewProjection;
-    float4 ShadowParameters; // texel size, depth bias, map available, unused
+    float4 ShadowParameters; //$11画素分の幅、深さ比較のずれ、影マップの有無、未使用。
 };
 
+// 地面や草に直射光がどれだけ届くかを返す。影マップがない場合と、記録範囲の外は日向として扱う。
 float SunVisibility(float3 worldPosition)
 {
     if (ShadowParameters.z == 0) return 1;
@@ -17,6 +18,7 @@ float SunVisibility(float3 worldPosition)
     float2 uv = projected.xy * float2(0.5, -0.5) + 0.5;
     [branch] if (any(uv < 0) || any(uv > 1) || projected.z < 0 || projected.z > 1) return 1;
 
+    // 太陽から見た深さを周囲3×3点で比較する。わずかに手前へずらして表面自身が落とす偽の影を抑える。
     float visibility = 0;
     [unroll] for (int y = -1; y <= 1; ++y) {
         [unroll] for (int x = -1; x <= 1; ++x) {

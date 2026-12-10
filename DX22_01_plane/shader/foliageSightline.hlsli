@@ -2,6 +2,7 @@
 #define FOLIAGE_SIGHTLINE_INCLUDED
 #include "meadowWind.hlsli"
 
+// 草木を間引くのはカメラと機体の間だけ。機体より奥の葉や、機体がカメラの後ろにある場合は維持する。
 bool OutsideFoliageSightline(float viewDepth)
 {
     return FoliagePlayerView.w <= 0 || FoliagePlayerView.z <= 0 || viewDepth <= 0 || viewDepth >= FoliagePlayerView.z;
@@ -10,7 +11,8 @@ bool OutsideFoliageSightline(float viewDepth)
 void DitherFoliage(float clear, float viewDepth, float2 pixelPosition)
 {
     clear *= smoothstep(0, 0.5 * FoliagePlayerView.w, FoliagePlayerView.z - viewDepth);
-    // All overlapping surfaces use the same holes in the color and depth buffers.
+
+    // 画面上の4×4画素に共通のしきい値を使う。葉が何枚重なっても同じ場所に穴が開き、機体が見える。
     static const uint bayer[16] = {
          0,  8,  2, 10,
         12,  4, 14,  6,
@@ -27,7 +29,8 @@ void ClipFoliageSightline(float3 viewPosition, float2 pixelPosition)
     if (OutsideFoliageSightline(viewPosition.z)) return;
     float3 player = FoliagePlayerView.xyz;
     float radius = FoliagePlayerView.w;
-    // Large bushes can wrap around the camera or the robot. Clear a corridor through them.
+
+    // カメラと機体の中心を結ぶ線分までの距離から、背の高い茂みをどれだけ透かすか決める。
     float t = saturate(dot(viewPosition, player) / dot(player, player));
     float3 offset = viewPosition - t * player;
     float clear = 1 - smoothstep(2.5 * radius, 4 * radius, length(offset));
@@ -38,7 +41,8 @@ void ClipGroundCoverSightline(float3 viewPosition, float2 pixelPosition)
 {
     if (OutsideFoliageSightline(viewPosition.z)) return;
     float depthRatio = viewPosition.z / FoliagePlayerView.z;
-    // Scale the robot's silhouette to the leaf's depth so grass beside its image stays visible.
+
+    // 低い草は画面上の機体の輪郭に沿って間引く。奥行きに合わせて輪郭を縮め、機体の横の草は残す。
     float2 silhouetteRadius = float2(2.4, 1.4) * FoliagePlayerView.w * depthRatio;
     float2 offset = (viewPosition.xy - FoliagePlayerView.xy * depthRatio) / silhouetteRadius;
     float silhouetteClear = 1 - smoothstep(0.7, 1, length(offset));

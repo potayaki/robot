@@ -2,7 +2,7 @@
 
 float4 main(PS_IN input) : SV_Target
 {
-    // The compact contact spark has a hot center within a diffuse blue-violet discharge.
+    // 接触点の火花は、雷の帯とは別の範囲に割り当てた UV で識別する。中心ほど白く、外周は青紫に光る。
     if (input.tex.y > 2) {
         float r = length(float2(input.tex.x, input.tex.y - 4));
         float core = 1 - smoothstep(0.10, 0.27, r);
@@ -12,7 +12,8 @@ float4 main(PS_IN input) : SV_Target
         float light = saturate(core + 0.84 * exp2(-3.1 * r * r)) * (1 - smoothstep(0.65, 1.0, r));
         return float4(color, input.col.a * light);
     }
-    // The white filament occupies only the center of the much softer outer light.
+
+    // 雷の帯では横方向の中心線からの距離を使う。白い芯の外側に青い層と淡い光を重ねる。
     float d = abs(input.tex.x);
     float aa = min(0.10, 0.45 * fwidth(d));
     float core = 1 - smoothstep(0.08 - aa, 0.20 + aa, d);

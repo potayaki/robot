@@ -11,14 +11,19 @@ class GameTime {
 private:
     /// まだ更新処理へ渡していない実測の経過秒数。
     static inline double m_remainingSeconds = 0.0;
+
     /// 今回のゲーム更新に使う経過秒数。一時停止中は進めない。
     static inline float m_deltaSeconds = 0.0f;
+
     /// 一時停止の影響を受けない実測の経過秒数。
     static inline float m_unscaledDeltaSeconds = 0.0f;
+
     /// デバッグのスロー再生倍率。演出時間を実時間に換算する。
     static inline float m_frameScale = 1.0f;
+
     /// 撃破した瞬間だけ進行を遅くする残り実時間（秒）。
     static inline double m_impactSeconds = 0.0;
+
     /// 同時撃破や連続攻撃で演出がつながらないようにする残り実時間（秒）。
     static inline double m_impactCooldown = 0.0;
 
@@ -39,6 +44,8 @@ public:
         if (!std::isfinite(elapsedSeconds) || elapsedSeconds < 0.0) {
             elapsedSeconds = 0.0;
         }
+
+        // 実際に経過した秒数はUIや演出に残す。ゲームの更新で消費する時間には一時停止と再生倍率を反映する。
         m_unscaledDeltaSeconds = static_cast<float>(elapsedSeconds);
         m_deltaSeconds = 0.0f;
         m_frameScale = (std::max)(0.0f, timeScale);
@@ -58,6 +65,7 @@ public:
             m_deltaSeconds = 0.0f;
             return false;
         }
+
         // 撃破の瞬間も少しだけ進め、短いジャンプ入力やカメラ操作をそのまま受け取る。
         constexpr double impactTimeScale = 0.10;
         const double realStep = step / m_frameScale;

@@ -70,8 +70,9 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+
   <PropertyGroup Condition="'$(Platform)'=='x64'" Label="Assimp">
-    <!-- Headers, import library and runtime DLL must come from the same installation. -->
+    <!-- FBX を読む Assimp は Debug と Release で版が異なる。各構成のヘッダー・ライブラリ・DLL は同じ場所から使う。 -->
     <AssimpVersion Condition="'$(Configuration)'=='Debug'">5.2.5</AssimpVersion>
     <AssimpVersion Condition="'$(Configuration)'=='Release'">6.0.2</AssimpVersion>
     <AssimpBinaryName Condition="'$(Configuration)'=='Debug'">assimp-vc143-mtd</AssimpBinaryName>
@@ -81,7 +82,7 @@
     <AssimpRoot Condition="'$(AssimpRoot)'=='' and Exists('$(USERPROFILE)\Downloads\assimp\assimp\$(AssimpVersion)\include\assimp\Importer.hpp')">$(USERPROFILE)\Downloads\assimp\assimp\$(AssimpVersion)</AssimpRoot>
   </PropertyGroup>
   <PropertyGroup>
-    <!-- Keep application intermediates separate from standalone test/probe outputs. -->
+    <!-- 本体とテストの同名の .obj が混ざらないよう、本体の中間出力を構成ごとに分ける。 -->
     <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -436,12 +437,14 @@
     </FxCompile>
   </ItemGroup>
   <ItemDefinitionGroup>
+    <!-- 効果音は実行時に assets/audio から読むため、出力先にも同じフォルダー構成でコピーする。 -->
     <CopyFileToFolders>
       <DestinationFolders>$(OutDir)%(RelativeDir)</DestinationFolders>
     </CopyFileToFolders>
   </ItemDefinitionGroup>
   <ItemGroup>
     <CopyFileToFolders Include="assets\audio\menu.mp3" />
+    <CopyFileToFolders Include="assets\audio\title_hover.wav" />
     <CopyFileToFolders Include="assets\audio\shot.mp3" />
     <CopyFileToFolders Include="assets\audio\impact.mp3" />
     <CopyFileToFolders Include="assets\audio\defeat.mp3" />

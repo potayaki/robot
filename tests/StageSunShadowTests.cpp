@@ -137,6 +137,7 @@ int main() {
     const D3D11_VIEWPORT viewport{0, 0, float(width), float(width), 0, 1};
     context->RSSetViewports(1, &viewport);
 
+    // 光源と板の位置から影が落ちる場所を予測し、そこに描かれた地面の色を読み戻す。
     const Vector3 center(120, 5, -180);
     const auto drawQuad = [&](const Vector3& position, float halfWidth) {
         SetTransform(0, Matrix::CreateScale(halfWidth) * Matrix::CreateTranslation(position));

@@ -6,7 +6,7 @@
 #include <optional>
 #include "Camera.h"
 
-//Scene クラス
+// Game は現在の画面を Scene 経由で更新し、3D の描画と画面上の UI を順に呼び出す。
 class Scene {
 public:
     Scene(); // コンストラクタ
@@ -17,9 +17,10 @@ public:
         return std::nullopt;
     }
 
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// ゲーム内の時間を一段階進める。画面ごとの入力や演出は派生クラスで更新する。
     virtual void Update() = 0; // 更新（純粋仮想関数）
-    /// 現在の状態を画面へ描画する。
+
+    /// 3D の表示が必要な画面で実装する。cam はそのフレームに使うカメラ。
     virtual void Draw(Camera* cam){};
 
     /// ImGuiのフレーム開始後に画面のボタン・結果を描画する。

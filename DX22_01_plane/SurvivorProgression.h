@@ -112,6 +112,7 @@ namespace UpgradeBalance {
 } // namespace UpgradeBalance
 
 // 描画やDirectXから独立した成長ルール。抽選・上限・複数レベル分の選択をここで管理する。
+// 報酬の種類を表す識別子。選択画面の候補と、取得済みランクの配列が同じ値を使う。
 enum class UpgradeId {
     BulletPower, // 通常弾の威力
     RapidFire, // 通常弾の連射速度
@@ -165,6 +166,7 @@ TurretStats GetTurretStats(int rank);
 // 所持一覧と報酬候補の両方に、指定レベルの具体的な性能を表示する。
 std::string GetUpgradeEffectText(UpgradeId id, int rank);
 
+// レベルアップで選択を待っている回数と、実際に選んで得たランクは別々に保持する。
 class SurvivorProgression {
     // m_levelはプレイヤーのレベル、m_ranksは各スキルの強化レベル。
     // 撃破で前者が上がり、報酬を選択・取得した時点で後者が上がる。

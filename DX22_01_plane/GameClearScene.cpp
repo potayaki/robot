@@ -1,5 +1,6 @@
 ﻿/// @file GameClearScene.cpp
 /// @brief 6本脚で左右に弾む勝利の動きと、今回の機体レポート。
+
 #include "GameClearScene.h"
 #include "DisplayPlinthMesh.h"
 #include "Game.h"
@@ -17,6 +18,7 @@ using namespace DirectX::SimpleMath;
 namespace {
     constexpr float PlinthScale = 2.75f;
     constexpr float GroundY = 0.0f;
+
     // PlayerRobotModel の座標は判定球の中心。静止時は足元の10単位上に置く。
     constexpr float StandingY = GroundY + 10.0f;
     constexpr float StepWidth = 3.6f;
@@ -112,6 +114,8 @@ GameClearScene::GameClearScene(const ClearReport& report) : m_report(report) {
 
 void GameClearScene::Update() {
     const float delta = GameTime::DeltaSeconds();
+
+    // 左右のジャンプを合わせて2拍とし、周期の前半と後半で進む方向を切り替える。
     m_danceSeconds = std::fmod(m_danceSeconds + delta, BeatSeconds * 2.0f);
     const float beat = m_danceSeconds / BeatSeconds;
     const bool movingRight = beat < 1.0f;
@@ -146,6 +150,7 @@ void GameClearScene::Draw(Camera*) {
     context->RSSetViewports(1, &layout.stage);
     const Vector3 target(0, 9, 0);
     const float aspect = layout.stage.Width / layout.stage.Height;
+
     // 映像に割ける横幅が狭いときも台座と両側の脚を収める。
     const float distanceScale = (std::max)(1.24f, 1.15f / aspect);
     const Vector3 eye = target + Vector3(-27, 20, -64) * distanceScale;
@@ -182,6 +187,8 @@ void GameClearScene::DrawUI() {
     const float scale = layout.scale;
     const float fontSize = 42.0f * scale;
     auto* draw = ImGui::GetBackgroundDrawList();
+
+    // 中央揃えには実際に描くサイズで測った文字幅を使う。ウィンドウ幅が変わっても見出しの中心がずれない。
     ImFont* font = GameUIFont::ForSize(fontSize);
     const float headingWidth = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, Text(VictoryTitle)).x;
     draw->AddText(font, fontSize, {(screen.x - headingWidth) * 0.5f, 20 * scale},

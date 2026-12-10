@@ -8,14 +8,17 @@
 
 class CMushroomEnemy : public EnemyTarget {
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// キノコのモデルを用意し、地面の高さに合わせて当たり判定の中心を置く。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 自機までの距離から接近と自爆のタイミングを決め、爆発時に範囲を判定する。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 自爆の準備が見分けられるよう、現在の状態をキノコの見た目に反映する。
     void Draw(Camera* camera) override;
 
-    /// 使用した資源を解放して終了する。
+
+    /// このキノコが保持しているモデルを手放す。
     void Uninit() override {
         m_model.reset();
     }

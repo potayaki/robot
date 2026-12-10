@@ -27,9 +27,11 @@ class Texture {
     int m_bpp;
 
 public:
+    // ディスクの画像は Load、読み込み済みの画像データは LoadFromFemory に渡す。
     bool Load(const std::string& filename);
     bool LoadFromFemory(const unsigned char* data, int len);
 
+    // SetGPU を呼ぶと、その後の描画でこの画像をピクセルシェーダーから参照できる。
     void SetGPU();
 
     /// 読み込んだ画像の縦横比（幅 / 高さ）。未読込なら0。

@@ -45,7 +45,9 @@ public:
     void Update() override;
     /// この弾のワールド位置と回転で共有モデルを描画する。
     void Draw(Camera* cam) override;
-    /// 不透明物体の描画後に、直前の残光の終点から飛行中の弾までをつなぐ。
+
+    /// 不透明物体の後に、最後に残光を出した場所から現在の弾までを線で結ぶ。
+    /// 一定間隔で生成する残光だけでは、飛んでいる弾との間に隙間ができるため。
     void DrawTrailTip(Camera* cam) const;
     /// この弾が持つモデル参照を解放する。
     void Uninit() override;

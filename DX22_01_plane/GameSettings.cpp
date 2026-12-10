@@ -1,4 +1,5 @@
 ﻿/// @brief タイトル設定の保存、表示オプション、ゲームの効果音。
+
 #include "GameSettings.h"
 #include "Application.h"
 #include "GameMenuButton.h"
@@ -58,6 +59,8 @@ namespace {
             if (equals == std::string::npos) {
                 continue;
             }
+
+            // 等号の左を設定名、右を整数として読み、値の途中に別の文字があればその行を飛ばす。
             const std::string_view name(line.data(), equals);
             const char* last = line.data() + line.size();
             int value = 0;
@@ -87,6 +90,7 @@ namespace {
         if (!dirty) {
             return;
         }
+        // 保存が最後まで成功した場合だけ、変更ありと保存失敗の印を両方消す。途中の失敗では次に保存を試せる。
         saveError = true;
         if (file.empty()) {
             return;
@@ -96,6 +100,7 @@ namespace {
         if (error) {
             return;
         }
+
         // 異常終了時に以前の設定を失わないよう、書き終えたファイルを一度で置き換える。
         auto temp = file;
         temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
@@ -119,6 +124,8 @@ namespace {
         if (!input.read(reinterpret_cast<char*>(id3.data()), id3.size()) || !blockAlign) {
             return;
         }
+
+        // 曲名などの ID3 タグが先頭にある場合はその長さだけ進み、最初の音声フレームを探す。
         std::streamoff frameOffset = 0;
         if (std::memcmp(id3.data(), "ID3", 3) == 0) {
             for (size_t i = 6; i < id3.size(); ++i) {
@@ -150,12 +157,14 @@ namespace {
         if (std::memcmp(lame, "LAME", 4) != 0) {
             return;
         }
+        // 隣り合う3バイトに、先頭の遅延と末尾の余白が12ビットずつ詰まっている。長さの単位はどちらもサンプル数。
         const size_t delay = (lame[21] << 4) | (lame[22] >> 4);
         const size_t padding = ((lame[22] & 0x0f) << 8) | lame[23];
         const size_t samplesPerFrame = mpeg1 ? 1152 : 576;
         const uint64_t encoded = uint64_t{frameCount} * samplesPerFrame;
         constexpr size_t decoderDelay = 529;
         const size_t decoded = pcm.size() / blockAlign;
+
         // Windowsのデコーダーがタグの1フレームを含め、既に528サンプルを省いた場合に限る。
         if (encoded + samplesPerFrame != decoded + decoderDelay - 1 || encoded <= delay + padding ||
             padding < decoderDelay) {
@@ -189,6 +198,7 @@ namespace {
             if (FAILED(buffer->Lock(&data, nullptr, &length))) {
                 return false;
             }
+            // 読み出した音声は複数の塊に分かれて届く。一つの再生バッファに収まるか確かめてから末尾に足す。
             const bool fits = length <= XAUDIO2_MAX_BUFFER_BYTES - pcm.size();
             if (fits && length > 0) {
                 pcm.insert(pcm.end(), data, data + length);
@@ -214,6 +224,7 @@ namespace {
             BossAttack,
             PlayerHit,
             StageVictory,
+            TitleHover,
             Count
         };
 
@@ -221,8 +232,10 @@ namespace {
         Microsoft::WRL::ComPtr<IXAudio2> engine;
         IXAudio2MasteringVoice* master = nullptr;
         std::array<IXAudio2SourceVoice*, Count> voices{};
+
         /// 高速装填でも前の発砲音の余韻を重ねられる予備ボイス。
         IXAudio2SourceVoice* alternateShot = nullptr;
+
         /// 効果音の音程専用。敵や報酬の抽選には使わない。
         uint32_t pitchState = 1993;
         bool ownsCom = false;
@@ -253,6 +266,7 @@ namespace {
             if (!ReadPcmSamples(reader.Get(), pcm)) {
                 return false;
             }
+            // 実際に得られた PCM の形式を XAudio2 に渡す。音声ごとに違うサンプル周波数やチャンネル数がここで反映される。
             WAVEFORMATEX* format = nullptr;
             UINT32 formatSize = 0;
             if (FAILED(MFCreateWaveFormatExFromMFMediaType(output.Get(), &format, &formatSize))) {
@@ -283,13 +297,24 @@ namespace {
             if (FAILED(MFStartup(MF_VERSION))) {
                 return;
             }
-            constexpr std::array paths{L"assets/audio/menu.mp3",         L"assets/audio/shot.mp3",
-                                       L"assets/audio/impact.mp3",       L"assets/audio/defeat.mp3",
-                                       L"assets/audio/experience.mp3",   L"assets/audio/start_click.mp3",
-                                       L"assets/audio/start_shot.mp3",   L"assets/audio/boss_warning.wav",
-                                       L"assets/audio/boss_attack.wav",  L"assets/audio/player_hit.wav",
-                                       L"assets/audio/stage_victory.wav"};
+
+            // 配列の添字が効果音の番号になるので、ファイルは上の Cue と同じ順に並べる。
+            constexpr std::array paths{
+                L"assets/audio/menu.mp3", // メニューの決定
+                L"assets/audio/shot.mp3", // 自機の発砲
+                L"assets/audio/impact.mp3", // 弾の命中
+                L"assets/audio/defeat.mp3", // 敵の撃破
+                L"assets/audio/experience.mp3", // 経験値の取得
+                L"assets/audio/start_click.mp3", // 「ゲーム開始」の決定
+                L"assets/audio/start_shot.mp3", // 開始演出の発砲や爆発
+                L"assets/audio/boss_warning.wav", // ボスの警告
+                L"assets/audio/boss_attack.wav", // ボスの攻撃
+                L"assets/audio/player_hit.wav", // 自機の被弾
+                L"assets/audio/stage_victory.wav", // ステージクリア
+                L"assets/audio/title_hover.wav", // タイトルの項目にカーソルが入った瞬間
+            };
             static_assert(paths.size() == Count);
+
             for (size_t i = 0; i < paths.size(); ++i) {
                 if (!LoadCue(static_cast<Cue>(i), paths[i])) {
                     OutputDebugStringW(L"Could not load sound effect: ");
@@ -308,6 +333,8 @@ namespace {
             }
             XAUDIO2_VOICE_STATE state{};
             voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+
+            // 連射では直前の発砲音を鳴らしたまま、空いている予備の再生先を使う。
             if (state.BuffersQueued && cue == Shot && alternateShot) {
                 voice = alternateShot;
                 voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
@@ -315,6 +342,7 @@ namespace {
             if (state.BuffersQueued) {
                 return;
             }
+            // 繰り返し鳴る発砲・着弾・撃破音だけ、再生するたびに音程を少しずらす。メニュー音は元の音程のまま。
             if (cue == Shot || cue == Impact || cue == Defeat) {
                 pitchState = pitchState * 1664525u + 1013904223u;
                 voice->SetFrequencyRatio(0.94f + 0.12f * static_cast<float>(pitchState >> 16) / 65535.0f);
@@ -387,6 +415,11 @@ void GameSettings::Shutdown() {
 
 void GameSettings::PlayMenuSound() {
     audio.Play(GameAudio::Menu);
+}
+
+void GameSettings::PlayTitleHoverSound() {
+    // 決定音とは別の音を使い、カーソルを合わせた直後にクリックしても決定音を再生できるようにする。
+    audio.Play(GameAudio::TitleHover);
 }
 
 void GameSettings::PlayShotSound() {
@@ -465,6 +498,7 @@ void GameSettings::AddSettingsGlyphs(ImFontGlyphRangesBuilder& glyphs) {
                               Label::UnsupportedMsaa, Label::FrameLimit, Label::SaveFailed}) {
         glyphs.AddText(Text(label));
     }
+
     // タイトルの設定パネルで、本文の外側に表示する見出しとメニュー。
     glyphs.AddText(Text(u8"設定 戻る"));
 #ifdef _DEBUG

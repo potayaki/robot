@@ -12,6 +12,7 @@ enum class TitleEnemyKind {
     Count
 };
 
+// 解説画面では一つの項目から名前・行動の特徴・対処のコツを取り出す。
 struct TitleEnemyInfo {
     const char8_t* name;
     const char8_t* behavior;
@@ -32,6 +33,8 @@ inline const TitleEnemyInfo& GetTitleEnemyInfo(TitleEnemyKind kind) {
         {u8"ゴースト", u8"光の線でつないだ敵の攻撃力と防御力を高める。支援する仲間がいないときは霊弾を放つ。",
          u8"強化された敵がいたら、線をたどってゴーストを先に狙おう。単独のときは霊弾を横移動でかわせる。"},
     };
+
+    // 敵の種類を増やした時に解説の追加漏れをビルドで検出する。
     static_assert(std::size(enemies) == static_cast<std::size_t>(TitleEnemyKind::Count));
     return enemies[static_cast<std::size_t>(kind)];
 }

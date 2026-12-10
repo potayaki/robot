@@ -1,5 +1,6 @@
 ﻿/// @file GameUIFont.cpp
 /// @brief UIのレイアウトに使うサイズを保ちながら、拡大する文字を高密度で焼く。
+
 #include "GameUIFont.h"
 #include "FinalVictoryOverlay.h"
 #include "GameClearScene.h"
@@ -25,6 +26,7 @@ void GameUIFont::Load() {
     }
 
     ImFontAtlas& atlas = *ImGui::GetIO().Fonts;
+
     // ImGuiは初回描画時にアトラスを構築するため、文字範囲の配列は保持する。
     static ImVector<ImWchar> screenRanges, gameRanges;
     screenRanges.clear();
@@ -50,6 +52,7 @@ void GameUIFont::Load() {
     for (int i = 0; i < static_cast<int>(UpgradeId::Count); ++i) {
         addUpgrade(static_cast<UpgradeId>(i));
     }
+
     // 全強化が最大のときだけ現れる回復候補は通常のランク配列に含まれない。
     addUpgrade(UpgradeId::Heal);
     screen.BuildRanges(&screenRanges);
@@ -78,5 +81,7 @@ ImFont* GameUIFont::ForSize(float displayPixels) {
     if (doubleDensity && displayPixels > BaseSize * scaleTolerance) {
         return doubleDensity;
     }
+
+    // 小さな表示や高密度フォントを読み込めなかった場合は、基本のフォントを使う。
     return ImGui::GetIO().Fonts->Fonts[0];
 }

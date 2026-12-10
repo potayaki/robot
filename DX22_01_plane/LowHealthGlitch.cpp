@@ -21,6 +21,7 @@ namespace {
 
     /// 頂点IDから全画面を覆う大きな三角形を生成する。
     constexpr UINT FullScreenVertexCount = 3;
+
     /// 横ずれの発生間隔とシェーダーの模様切り替えに共通の再生倍率。
     constexpr float GlitchPlaybackSpeed = 1.5f;
 
@@ -119,6 +120,8 @@ void LowHealthGlitch::Draw(float strength, float time) {
             return;
         }
     }
+
+    // 描画中の画面をいったん出力先から外す。複数サンプルの画面は一枚の画像へ合成してからノイズの入力に使う。
     context->OMSetRenderTargets(0, nullptr, nullptr);
     if (desc.SampleDesc.Count > 1) {
         context->ResolveSubresource(m_capture.Get(), 0, source.Get(), 0, desc.Format);

@@ -12,7 +12,7 @@ float4 main(Input input) : SV_Target {
     float3 n = normalize(input.normal);
     float3 base = input.color.rgb;
     if (n.y > 0.99) {
-        // Fine turning marks follow the machined face. Fade them out below pixel size.
+        // 結果画面の台座の天面に、中心からの距離で旋盤の削り跡と外周の溝を描く。細すぎる線は弱める。
         float radius = length(input.local.xz);
         float frequency = 4.0;
         float resolved = saturate(1.0 - 2.0 * frequency * fwidth(radius));
@@ -23,6 +23,7 @@ float4 main(Input input) : SV_Target {
         base = float3(0.30, 0.37, 0.39) + brushing - 0.075 * rim;
     }
 
+    // 主光源には機体の落とす影を掛け、横からの補助光で影になった金属面にも明暗を残す。
     float3 key = normalize(float3(-0.6, 1.0, -0.7));
     float3 fill = normalize(float3(0.85, 0.40, -0.10));
     float visibility = keyVisibility(input.worldPosition);

@@ -23,6 +23,8 @@ public:
             const float floor = groundHeight(point.x, point.z);
             point.y = kind == BossKind::Fly ? (std::max)(point.y, floor + radius) : floor + BossHeight(kind);
             m_points[i] = point;
+
+            // 区間ごとの長さを積み上げる。斜面でも、通った距離から現在位置を引けるようにする。
             if (i > 0) {
                 m_distances[i] = m_distances[i - 1] + Vector3::Distance(m_points[i - 1], point);
             }
@@ -48,6 +50,7 @@ public:
         return m_distances.back();
     }
 
+    // 全行程に対する距離の割合を受け取り、それをはさむ二つの点の間で現在位置を求める。
     Vector3 Position(float distanceFraction) const {
         const float distance = std::clamp(distanceFraction, 0.0f, 1.0f) * Length();
         const int next = NextPoint(distance);

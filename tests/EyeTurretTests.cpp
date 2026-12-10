@@ -1,5 +1,5 @@
 ﻿/// @file EyeTurretTests.cpp
-/// @brief 動作と境界条件を検証する EyeTurretTests の自動テスト。
+/// @brief 目型砲台の照準の旋回、追従位置、ビームの始点と球体メッシュの向きを検証する。
 
 #include "../DX22_01_plane/EyeTurretShape.h"
 #include <cassert>
@@ -23,6 +23,7 @@ namespace {
         return rotation;
     }
 
+    // 目標が大きく向きを変えても、一回の更新で急にそちらを向かず、時間をかけて追えるかを見る。
     void TestSmoothRotation() {
         const Vector3 behind(0, 0, -1);
         Quaternion rotation;

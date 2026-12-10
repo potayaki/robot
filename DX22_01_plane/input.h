@@ -69,12 +69,14 @@ private:
     //キー入力情報を保存する変数
     /// 今回の更新で取得した全キーの押下状態。
     BYTE m_keyState[256];
+
     /// 前回のキー状態。押した瞬間・離した瞬間の判定に使用する。
     BYTE m_previousKeyState[256];
 
     //コントローラー入力情報を保存する変数
     /// 今回取得したゲームパッドのボタンとスティック状態。
     XINPUT_STATE m_controllerState;
+
     /// 前回のゲームパッド状態。入力の変化を判定する。
     XINPUT_STATE m_previousControllerState;
 
@@ -88,11 +90,12 @@ public:
     //Input(); //コンストラクタ
     //~Input(); //デストラクタ
     static void Create(); //作成
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// マウス・キー・コントローラーの状態を読み、振動を止めるまでの実時間を進める。
     static void Update();
     static void ConsumeTriggers(); // 同じ描画フレーム内の2回目以降は押下イベントを繰り返さない。 //更新
     static void Release(); //解放
 
+    // 移動のように押し続ける操作には Press、メニューを一度だけ開く操作には Trigger を使う。
     //キー入力
     static bool GetKeyPress(int key); //プレス(押している間ずっと)
     static bool GetKeyTrigger(int key); //トリガー(押し始めた時)
@@ -112,8 +115,8 @@ public:
     static bool GetButtonRelease(WORD btn); //リリース(押し終わった時)
 
     //振動(コントローラー)
-    //flame：振動を継続する時間(単位：フレーム)
-    //power：振動の強さ(0～1)
+    // seconds は振動を続ける実時間（秒）。既定値は 1/60 秒。
+    // powor は左右のモーターに共通の強さ（0～1）。
     static void SetVibration(float seconds = 1.0f / 60.0f, float powor = 1);
 
     //マウスの座標を取得する関数

@@ -12,19 +12,22 @@ class GroundProjection;
 // モデル・画像・シェーダーは全Boarで共有し、アニメーションの姿勢だけ個別に持つ。
 class BoarModel {
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 骨格を読み込み、ほかのイノシシと共有できるメッシュ・画像・シェーダーを取得する。
     bool Init();
 
     bool IsReady() const {
         return static_cast<bool>(m_resources);
     }
 
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// この個体の動作と進行度を骨格に反映する。
     void Update(BoarMotion motion, float deltaSeconds, float progress = 0.0f);
-    /// 現在の状態を画面へ描画する。
+
+    /// 足元の位置と向きを基準に、現在の骨の姿勢でイノシシを描く。
     void Draw(Camera* camera, const DirectX::SimpleMath::Vector3& feet, float yaw, float scale,
               const DirectX::SimpleMath::Color& tint = DirectX::SimpleMath::Color(1, 1, 1, 0),
               float hitFlash = 0.0f);
+
+    // 予告開始時の始点と終点を渡す。地表の高さに沿った帯が、突進前に進路を示す。
     void DrawTelegraph(Camera* camera, DirectX::SimpleMath::Vector3 start, DirectX::SimpleMath::Vector3 end,
                        const GroundProjection& ground, float halfWidth, float progress);
 

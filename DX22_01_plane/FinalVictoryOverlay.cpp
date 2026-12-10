@@ -1,5 +1,6 @@
 ﻿/// @file FinalVictoryOverlay.cpp
 /// @brief 暗緑色のプレートに作戦成功を表示し、クリア画面の背景色へフェードする。
+
 #include "FinalVictoryOverlay.h"
 #include "FinalVictorySequence.h"
 #include "GameUIFont.h"
@@ -47,6 +48,7 @@ void DrawFinalVictoryOverlay(float elapsedSeconds) {
     auto& draw = *ImGui::GetForegroundDrawList();
     const float enter = Ease(elapsedSeconds / 0.20f);
     const float remaining = FinalVictorySequence::BannerSeconds - elapsedSeconds;
+
     // 開始時は戦場を見せ、最後の0.45秒でクリア画面と同じ深緑へ移る。
     const float fade = 1.0f - Ease(remaining / 0.45f);
     const float dim = enter * (0.22f + 0.78f * fade);
@@ -58,6 +60,7 @@ void DrawFinalVictoryOverlay(float elapsedSeconds) {
     }
 
     // 自機を隠さない高さに置く。狭い窓でも帯と日本語の両方が画面内に収まる。
+    // 画面に収まる倍率を決めてから、文字とプレートの頂点を同じ基準で配置する。
     const float scale =
         (std::min)({1.55f, screen.x / 520.0f, screen.y / 280.0f, (std::max)(0.80f, screen.y / 590.0f)});
     const float x = std::round(viewport.Pos.x + screen.x * 0.5f);

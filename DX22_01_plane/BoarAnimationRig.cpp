@@ -21,6 +21,7 @@ namespace {
         return result.Normalize();
     }
 
+    // 時刻をはさむ二つのキーから姿勢を補間する。キーがない成分では読み込み時の姿勢を残す。
     template <class Keys, class Value, class Blend>
     Value Sample(const Keys& keys, double time, const Value& fallback, Blend blend) {
         if (keys.empty()) {
@@ -250,6 +251,7 @@ void BoarAnimationRig::Update(BoarMotion motion, float deltaSeconds, float progr
     Evaluate();
 }
 
+// 再生フレームを素材の時間単位へ換算してから、親子の変換をたどって骨ごとの姿勢を求める。
 void BoarAnimationRig::Evaluate() {
     const double time = m_frame / SourceFps * m_data->ticksPerSecond;
     const float blend = m_blendSeconds / 0.12f;
@@ -267,6 +269,7 @@ void BoarAnimationRig::Evaluate() {
             target.position.x = node.bind.position.x;
             target.position.z = node.bind.position.z;
         }
+
         auto& pose = m_pose[i];
         pose.position = lerp(m_blendFrom[i].position, target.position, blend);
         pose.scale = lerp(m_blendFrom[i].scale, target.scale, blend);

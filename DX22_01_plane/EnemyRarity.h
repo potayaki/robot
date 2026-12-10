@@ -24,12 +24,16 @@ namespace EnemyVariants {
     struct Stats {
         /// 元の種類・役割の最大HPに掛ける倍率。
         float healthMultiplier;
+
         /// Ghost支援を適用する前の攻撃力倍率。
         float damageMultiplier;
+
         /// 接近・突進などの移動速度倍率。攻撃の予告時間は短縮しない。
         float speedMultiplier;
+
         /// 敵の種類ごとの、経験値オーブ10粒の抽選重みに掛ける倍率。
         int orbDropWeightMultiplier;
+
         /// プレゼントの固定抽選率（%）。-1の通常種だけ敵本来の抽選率を使う。
         int presentChance;
     };
@@ -114,6 +118,8 @@ namespace EnemyVariants {
     // 抽選値は0～99。希少種と亜種を別々の枠で確保し、残りを通常種にする。
     constexpr EnemyRarity Choose(int roll, int variantPercent, int rarePercent) {
         roll = std::clamp(roll, 0, 99);
+
+        // 抽選番号を希少種、亜種、通常種の順に振り分ける。二つの確率は合わせて100%以内に収める。
         rarePercent = std::clamp(rarePercent, 0, 100);
         variantPercent = std::clamp(variantPercent, 0, 100 - rarePercent);
         if (roll < rarePercent) {

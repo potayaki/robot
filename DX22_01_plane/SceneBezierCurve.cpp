@@ -35,6 +35,7 @@ void SceneBezierCurve::Update(float tick) {
 
     end = GetBezierCurvePosition(m_progress);
 
+    // 曲線上の少し前の位置と現在位置を結び、進行方向に沿った短い線分を描く。
     float t1 = m_progress - 0.02f;
     if (t1 <= 0.0f) {
         t1 = 0.0f;
@@ -68,7 +69,7 @@ DirectX::XMFLOAT3 SceneBezierCurve::GetBezierCurvePosition(float t) {
     // ベジェ曲線計算
     DirectX::XMFLOAT3 outpos;
 
-    // 課題範囲--------------------------------------------------------------------------
+    // 始点と終点、途中の二つの制御点を、進行率 t に応じた重みで合成する。
 
     outpos.x = pow(1 - t, 3) * m_positions[0].x + 3 * pow(1 - t, 2) * t * m_positions[1].x +
                3 * (1 - t) * pow(t, 2) * m_positions[2].x + pow(t, 3) * m_positions[3].x;

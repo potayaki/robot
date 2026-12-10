@@ -60,6 +60,7 @@ public:
     }
 
     /// 現フェーズで消費した秒数。呼び出し元がこの時間だけ移動・命中を処理する。
+    /// たとえば残り0.1秒の動作に0.2秒渡しても、ここで使うのは最初の0.1秒だけ。
     float Consume(float seconds) {
         const float step = std::clamp(seconds, 0.0f, m_remaining);
         m_remaining = (std::max)(0.0f, m_remaining - step);
@@ -67,6 +68,7 @@ public:
     }
 
     /// 残り時間が0になった時だけ次の動作へ移る。
+    /// 同じ更新中に余った時間を次の動作に使うには、Consume の後でここを呼ぶ。
     bool Advance(bool halfHealth = false) {
         if (m_remaining > 0.000001f) {
             return false;
@@ -75,6 +77,7 @@ public:
             case BossAttackPhase::Approach:
                 m_phase = BossAttackPhase::Windup;
                 m_chargeCount = 0;
+
                 // 最初の予告時に回数を確定する。予告中の被弾では段数を変えない。
                 m_attacksPerCycle =
                     m_kind == BossKind::Boar || (m_kind == BossKind::Ghost && halfHealth) ? 2 : 1;

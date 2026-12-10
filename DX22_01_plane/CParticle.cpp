@@ -71,6 +71,7 @@ void CParticle::Update() {
     const float deltaSeconds = (std::min)(GameTime::DeltaSeconds(), m_life);
     const bool heavyParticle = m_type == ImpactChip || m_type == RushDroplet || m_type == ElectricalSpark;
 
+    // 煙は速度どおりに流し、重量を感じさせる破片や火花では落下も計算する。
     if (m_type == RushDust) {
         m_position += m_velocity * deltaSeconds;
     } else if (m_type == Test || m_type == MuzzleSpark || heavyParticle) {
@@ -132,6 +133,8 @@ void CParticle::Draw(Camera* cam) {
     } else {
         rotation = AlongAxis(m_velocity);
     }
+
+    // 粒子の元の大きさ・位置・色を写し、種類ごとの描画補正はこのフレームの値にだけ加える。
     Vector3 scale = m_scale;
     Vector3 position = m_position;
     MATERIAL material{};
@@ -274,6 +277,7 @@ void CParticle::UnloadResources() {
     resources.reset();
 }
 
+// 火花や発射光の画像・頂点はここで一度用意し、画面上の粒子が共有する。
 ParticleResources::ParticleResources() {
     m_body.Init();
     m_body.SetScale(0.5f, 0.5f, 0.5f);

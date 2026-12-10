@@ -95,13 +95,17 @@ private:
 
 public:
     ~CFlyingEnemy() override;
-    /// 使用前の状態と必要な資源を初期化する。
+
+    /// 個体ごとに浮き沈みの開始位置をずらし、ドローンのモデルを準備する。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 浮遊中は自機との距離を保ち、条件を満たすと急降下して接触を判定する。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 用意できたモデルに合わせて、ドローンの機体または簡易パーツを描く。
     void Draw(Camera* cam) override;
-    /// 使用した資源を解放して終了する。
+
+    /// 機体のモデルと、簡易ドローンに使っていた部品の描画資源を解放する。
     void Uninit() override;
 
     int GetHp() const override {

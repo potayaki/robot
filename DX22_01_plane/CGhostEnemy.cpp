@@ -74,6 +74,8 @@ void CGhostEnemy::Update() {
     } else {
         direction = Vector3(0, 0, 1);
     }
+
+    // 自機に近すぎると離れ、遠すぎると追う。その移動後に森の壁を越えていないか確認する。
     const float speed = m_moveSpeed * EnemyVariants::Get(GetRarity()).speedMultiplier;
     m_position += direction * GhostSupport::Travel(distance, speed, dt, m_nearDistance, m_farDistance);
     m_rotation.y = std::atan2(direction.x, direction.z);
@@ -157,6 +159,8 @@ void CGhostEnemy::DrawEffects(Camera* camera, std::vector<EnemyTarget*>& auraTar
     if (!m_model || IsDead() || !GetActive()) {
         return;
     }
+
+    // 支援している相手を順にたどり、送る側から受ける側への線と受け手のオーラを描く。
     for (auto target : GetSupportTargets()) {
         const auto sphere = target->GetCollisionSphere();
         m_model->DrawBeam(camera, m_position, sphere.center, 3.5f, Color(0.65f, 0.3f, 1, 1));

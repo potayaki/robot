@@ -13,7 +13,11 @@ class Application {
 public:
     Application(uint32_t width, uint32_t height);
     ~Application();
+
+    // Run がウィンドウを用意し、ゲームループを抜けた後の後片付けまで担当する。
     void Run();
+
+    // 設定画面や F11 キーから、実行中のウィンドウに表示モードを適用する。
     static void ApplyDisplayMode(bool fullscreen);
 
     // 幅を取得

@@ -47,6 +47,8 @@ float4 main(EyePixelInput input) : SV_Target
     float3 toLight = normalize(input.toLight);
     float diffuse = saturate(dot(normal, toLight));
     float3 lighting = max(input.ambient, float3(0.24, 0.24, 0.25)) + input.diffuse * diffuse;
+
+    // 視線と光線の中間方向を使って角膜の小さな映り込みを作る。虹彩の上では反射を強める。
     float3 halfVector = normalize(toCamera + toLight);
     float gloss = pow(saturate(dot(normal, halfVector)), 96.0);
     float3 color = baseColor * lighting + gloss * lerp(0.32, 0.8, irisMask);

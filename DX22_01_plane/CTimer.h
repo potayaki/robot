@@ -50,13 +50,17 @@ private:
 public:
     CTimer();
     ~CTimer();
-    /// 使用前の状態と必要な資源を初期化する。
+
+    /// 整数部・小数点・小数部に使う画像を作り、表示位置を並べる。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// ゲーム内の経過秒数を、各桁が使う数字の画像へ反映する。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// UI を描く直前の時刻に各桁をそろえる。画像そのものは Texture2D が描く。
     void Draw(Camera* cam) override;
-    /// 使用した資源を解放して終了する。
+
+    /// 整数・小数の各桁と小数点に使った UI 画像に破棄を依頼する。
     void Uninit() override;
 
     Object* SetPosition(float x, float y, float z);

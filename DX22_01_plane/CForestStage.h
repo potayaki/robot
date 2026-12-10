@@ -31,6 +31,8 @@ class CForestStage : public Object {
     std::vector<std::unique_ptr<ForestModel>> m_models;
     /// 固定シードで配置する樹木・岩・草花。
     std::vector<Prop> m_props;
+
+    // 障害物を大きな箱で絞り込み、その内側だけをモデル自身の座標で詳しく調べる。
     struct CameraBlocker {
         const ForestCameraMesh* mesh;
         DirectX::BoundingBox bounds;
@@ -52,6 +54,8 @@ class CForestStage : public Object {
     Texture m_groundDetail{};
     /// 草原を覆う細い葉のインスタンス。
     ForestGrass m_grass;
+
+    // 着弾地点ごとに火の経過時間と次の発生時刻を持ち、一度の着弾からしばらく炎を出す。
     struct GrassFire {
         DirectX::SimpleMath::Vector3 feet;
         float age;

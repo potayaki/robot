@@ -58,6 +58,8 @@ void CPlayer::GainExperience(int experience) {
         return;
     }
     const bool wasChoosing = m_progression.IsChoosing();
+
+    // 経験値を加えてから選択待ちを調べる。必要量を超えた分の計算は成長データ側が行う。
     m_progression.AddExperience(experience);
 
     // 射撃中のクリックが、そのまま報酬選択に使われないよう短い待機を設ける。
@@ -164,6 +166,7 @@ void CPlayer::TakeDamage(int damage) {
     }
 #endif
     // 一時停止中や無敵時間中は、HPにも無敵時間にも変更を加えない。
+    // 無敵時間中や選択画面での接触では、HP も被弾演出も更新しない。
     if (m_hp <= 0 || damage <= 0 || m_damageCooldown > 0 || IsGameplayPaused()) {
         return;
     }
@@ -286,6 +289,7 @@ void CPlayer::UpdateAutoWeapons() {
     const int lightningRank = m_progression.Rank(UpgradeId::Lightning);
     GameTime::AdvanceCooldown(m_lightningTimer, deltaSeconds);
     if (lightningRank > 0 && m_lightningTimer <= 0) {
+        // 連鎖の最初は自機を起点にし、命中後はその敵を起点に次の相手を探す。
         auto enemies = Game::GetInstance()->GetObjects<EnemyTarget>();
         std::vector<EnemyTarget*> struck; // 今回の電撃で命中済みの敵。同じ敵への重複を防ぐ。
         std::vector<ChainLightningEffect::Hit> hits;

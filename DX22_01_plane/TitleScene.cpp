@@ -16,6 +16,7 @@
 #include "TitleFigureShadows.h"
 #include "TitleRobotFigure.h"
 #include "imgui.h"
+#include "imgui_internal.h"
 #include <assimp/Importer.hpp>
 #include <assimp/config.h>
 #include <assimp/postprocess.h>
@@ -94,6 +95,8 @@ namespace {
                 std::cerr << "Title model: " << path << ": " << importer.GetErrorString() << '\n';
                 return false;
             }
+
+            // 草の素材には距離別の形状が複数入っている。展示では一番細かいものを一つ選んで使う。
             unsigned selected = 0;
             if (grass) {
                 for (unsigned i = 1; i < scene->mNumMeshes; ++i) {
@@ -448,6 +451,8 @@ struct TitleScene::Diorama {
         backdropShader.SetGPU();
         white.SetGPU();
         backdrop.Draw();
+
+        // 背景は画面全体に描く。ここからは台座用に確保した領域に切り替え、メニューの場所を空ける。
         context->RSSetViewports(1, &display);
         const float aspect = display.Width / display.Height;
         Matrix view, projection;
@@ -466,6 +471,8 @@ struct TitleScene::Diorama {
             projection._22 *= 1.0f + 0.18f * push;
             view._42 -= 0.65f * push;
         }
+
+        // 回転台の向きは機体・小物・影に共通。敵を観察するときは、手前で視界を塞ぐ展示物を外す。
         const Matrix rotation = Matrix::CreateRotationY(yaw);
         const Matrix robotWorld = robotLocal * rotation;
         const bool showRobot =
@@ -552,6 +559,7 @@ TitleScene::TitleScene() : m_diorama(std::make_unique<Diorama>()) {}
 
 TitleScene::~TitleScene() = default;
 
+// ゲーム開始を押すと、自動回転から発砲・暗転の演出へ切り替わる。
 void TitleScene::Update() {
     const float dt = GameTime::DeltaSeconds();
     auto& elapsed = m_diorama->m_startElapsed;
@@ -576,6 +584,33 @@ void TitleScene::Update() {
 void TitleScene::Draw(Camera*) {
     m_diorama->Draw();
 }
+
+namespace {
+    void PlayTitleHoverSoundOnEntry() {
+        const ImGuiContext& ui = *ImGui::GetCurrentContext();
+
+        // ImGui は各ボタンやスライダーを ID で区別する。
+        // カーソルが余白にあるときは ID が 0 になる。無効な項目にも音を付けない。
+        const ImGuiID currentItem = ui.HoveredId;
+        if (currentItem == 0 || ui.HoveredIdIsDisabled) {
+            return;
+        }
+
+        // 前のフレームも同じ項目なら、カーソルを置いたままなので鳴らさない。
+        // 一度余白に出れば前の ID が 0 になり、同じボタンに戻ったときにも鳴る。
+        if (currentItem == ui.HoveredIdPreviousFrame) {
+            return;
+        }
+
+        // 設定やゲームルールのパネルもタイトルの一部として扱う。
+        // 別のウィンドウにある項目にカーソルが入った場合は、ここで処理を終える。
+        if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)) {
+            return;
+        }
+
+        GameSettings::PlayTitleHoverSound();
+    }
+} // namespace
 
 void TitleScene::DrawUI() {
     const auto size = ImGui::GetIO().DisplaySize;
@@ -624,6 +659,8 @@ void TitleScene::DrawUI() {
                          {width, height});
             menuTop = top + height + logoGap;
         }
+
+        // 開始ボタンを押した時刻を演出の起点にする。実際のシーン切り替えは Update が暗転後に行う。
         ImGui::SetCursorPos({0, menuTop});
         if (GameMenuButton::Draw(Text(u8"ゲーム開始"), {-1, startHeight}, true)) {
             m_diorama->m_startElapsed = 0.0f;
@@ -631,6 +668,7 @@ void TitleScene::DrawUI() {
             GameSettings::PlayStartSound();
         }
 
+        // 設定とゲームルールは同じパネルを使う。押されたボタンで中身を決めてから開く。
         const auto pageButton = [&](const char8_t* label, Diorama::MenuPage page) {
             if (GameMenuButton::Draw(Text(label), {-1, row})) {
                 m_diorama->m_page = page;
@@ -678,6 +716,10 @@ void TitleScene::DrawUI() {
     } else if (!m_diorama->IsInspectingEnemy() && !m_diorama->m_startElapsed) {
         UpdateTurntableDrag();
     }
+
+    // 子パネルの項目までカーソル判定が済んだところで、タイトル全体を一度だけ確認する。
+    PlayTitleHoverSoundOnEntry();
+
     ImGui::End();
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(3);
@@ -778,6 +820,7 @@ void TitleScene::DrawEnemyInspector() {
         GameSettings::PlayMenuSound();
         return;
     }
+    // 左右のボタンと矢印キーを同じ操作として扱い、一覧の端を越えたら反対側の敵へ移る。
     const int direction = static_cast<int>(next || ImGui::IsKeyPressed(ImGuiKey_RightArrow, false)) -
                           static_cast<int>(previous || ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false));
     if (direction) {

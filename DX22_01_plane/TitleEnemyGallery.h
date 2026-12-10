@@ -40,6 +40,8 @@ inline std::optional<TitleEnemyKind> DrawTitleEnemyGallery(ID3D11ShaderResourceV
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.09f, 0.16f, 0.20f, 1));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.17f, 0.27f, 0.32f, 1));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.22f, 0.32f, 0.35f, 1));
+
+    // 行頭でその行の実際の枚数を数えると、最後の行に空きがあってもカードを中央に寄せられる。
     for (int i = 0; i < count; ++i) {
         if (i % columns == 0) {
             const int rowCount = (std::min)(columns, count - i);
@@ -51,6 +53,8 @@ inline std::optional<TitleEnemyKind> DrawTitleEnemyGallery(ID3D11ShaderResourceV
 
         const auto kind = static_cast<TitleEnemyKind>(i);
         const char* name = reinterpret_cast<const char*>(GetTitleEnemyInfo(kind).name);
+
+        // 横に並んだ肖像画像から、この敵の一枚分だけ切り出す。画像がなければ名前をボタンにする。
         const bool pressed = atlas ? ImGui::ImageButton(name, reinterpret_cast<ImTextureID>(atlas), imageSize,
                                                         {static_cast<float>(i) / count, 0},
                                                         {static_cast<float>(i + 1) / count, 1})

@@ -448,6 +448,7 @@ void CPlayer::DrawSurvivorUI() {
     // ----- 4. 装備・スキルの詳細画面 -----
     // m_showLoadoutはGame::Updateでも参照され、開いている間はゲーム進行を止める。
     // ImGuiのモーダル表示だけではゲーム内の敵・弾・タイマーは停止しない。
+    // 装備一覧から開く詳細画面では、取得済みのランクに対応する性能を表示する。
     const char* detailsTitle = Text(u8"装備 / スキル詳細###SurvivorLoadoutDetails");
     if (m_showLoadout && !ImGui::IsPopupOpen(detailsTitle)) {
         ImGui::OpenPopup(detailsTitle);
@@ -516,6 +517,7 @@ void CPlayer::DrawSurvivorUI() {
 
     // ----- 5. 画面下部の「獲得した報酬」通知 -----
     // 説明を読んでいる間に通知が消えないよう、一時停止中は表示時間も減らさない。
+    // プレゼントの結果は時間つきで知らせる。レベルアップの選択画面はこの後で扱う。
     if (m_rewardNoticeTime > 0) {
         if (!IsGameplayPaused()) {
             GameTime::CountDown(m_rewardNoticeTime, GameTime::UnscaledDeltaSeconds());

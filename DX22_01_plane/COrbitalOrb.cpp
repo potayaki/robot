@@ -38,6 +38,7 @@ void COrbitalOrb::SetOrbitalParam(Object* player, float startAngle, float radius
     UpdatePosition();
 }
 
+// 自機の現在位置に円周上のずれを加えるので、自機が歩いても軌道の中心がついてくる。
 void COrbitalOrb::UpdatePosition() {
     const auto player = m_parentPlayer->GetPosition();
     m_position = player + DirectX::SimpleMath::Vector3(m_radius * cosf(m_angle), m_heightOffset,
@@ -59,6 +60,7 @@ void COrbitalOrb::Update() {
 
     // 角度の更新（ラジアン）
     m_angle += m_speed * GameTime::DeltaSeconds();
+
     if (m_angle > DirectX::XM_2PI) {
         m_angle -= DirectX::XM_2PI;
     }
@@ -93,7 +95,7 @@ void COrbitalOrb::Update() {
             float enemyRadius = enemy->GetCollisionSphere().radius;
             float hitRange = myRadius + enemyRadius;
 
-            // 距離が当たり判定の範囲内ならヒット
+            // 二つの中心の距離を、両方の半径を足した距離と比べる。二乗のままなら平方根を求めずに済む。
             if (distanceSq <= (hitRange * hitRange)) {
                 enemy->OnWeaponHit(RunWeapon::Orbit, m_damage, -diff);
                 hitEnemy = true;

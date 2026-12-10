@@ -10,7 +10,7 @@ using namespace DirectX::SimpleMath;
 //初期化処理
 //=======================================
 void TestCube::Init() {
-    // 頂点データ
+    // 立方体の各面に専用の頂点を持たせ、面ごとの法線と画像の切り出し位置を指定する。
     m_vertices.resize(32);
     m_vertices[0].position = Vector3(-10, 10, 10);
     m_vertices[1].position = Vector3(10, 10, 10);
@@ -134,7 +134,7 @@ void TestCube::Init() {
     // 頂点バッファ生成
     m_vertexBuffer.Create(m_vertices);
 
-    // インデックデータ
+    // 各面の四隅を二つの三角形に分ける。描画時はこの順番で頂点を参照する。
     m_indices.resize(40);
 
     m_indices = {0,  1,  2,  1,  3,  2,  4,  5,  6,  5,  7,  6,  8,  9,  10, 8,  10, 11,

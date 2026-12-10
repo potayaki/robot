@@ -1,5 +1,6 @@
 ﻿/// @file GhostSupportRules.h
 /// @brief 支援対象の選択、倍率、間合いの共通ルール。
+
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -9,10 +10,13 @@ namespace GhostSupport {
     struct Settings {
         /// 同時に線をつなぐ最大数。0なら支援しない。
         int targetCount = 3;
+
         /// 支援可能な距離（ワールド単位）。
         float range = 300.0f;
+
         /// 支援対象の被ダメージ倍率。整数へ切り捨て、最低1。
         float incomingMultiplier = 0.7f;
+
         /// 支援対象の与ダメージ倍率。整数へ切り上げる。
         float outgoingMultiplier = 1.5f;
     };
@@ -20,8 +24,10 @@ namespace GhostSupport {
     struct Candidate {
         /// 呼び出し元の敵一覧における添字。永続的には保存しない。
         size_t index;
+
         /// Ghostからの距離の2乗（ワールド単位）。
         float distanceSquared;
+
         /// 死亡・非表示・Ghost自身などを除いた有効な仲間か。
         bool eligible;
     };
@@ -34,6 +40,8 @@ namespace GhostSupport {
         std::erase_if(candidates, [&](const Candidate& c) {
             return !c.eligible || c.distanceSquared > settings.range * settings.range;
         });
+
+        // 支援できる距離に残った敵を近い順にする。等距離なら元の順番を保つ。
         std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
             return a.distanceSquared < b.distanceSquared;
         });

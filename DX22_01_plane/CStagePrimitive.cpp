@@ -79,9 +79,11 @@ void CStagePrimitive::Init() {
 }
 
 bool CStagePrimitive::SetShape(PrimitiveMesh::Shape shape, int slices, int stacks) {
+    // デバッグ画面などから届く形状と分割数を検証してから、頂点の作り直しに進む。
     if (shape < PrimitiveMesh::Shape::Triangle || shape >= PrimitiveMesh::Shape::Count) {
         return false;
     }
+
     const bool changed = shape != m_shape;
     m_shape = shape;
     m_slices = std::clamp(slices, 3, 128);
@@ -175,6 +177,7 @@ void CStagePrimitive::Draw(Camera* camera) {
         return;
     }
 
+    // 両面描画や独自の材質を後続のオブジェクトへ持ち越さないよう、現在の描画設定を保存する。
     auto context = Renderer::GetDeviceContext();
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRaster;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> previousSampler;

@@ -1,5 +1,5 @@
 ﻿/// @file BoarAnimationTests.cpp
-/// @brief 動作と境界条件を検証する BoarAnimationTests の自動テスト。
+/// @brief 実際のイノシシのモデルを読み込み、骨の重み・死亡時の最終姿勢・走行速度を検証する。
 
 #include "../DX22_01_plane/BoarAnimationRig.h"
 #include <cassert>
@@ -16,6 +16,8 @@ int main() {
     assert(!rig.GetVertices().empty());
     assert(!rig.GetMatrices().empty() && rig.GetMatrices().size() <= 64);
     assert(rig.GetAlbedo().size() > 8 && rig.GetAlbedo()[0] == 137 && rig.GetAlbedo()[1] == 'P');
+
+    // 頂点が参照する骨番号と重みの合計を調べる。重みの合計が 1 なら姿勢を混ぜても頂点の倍率が変わらない。
     for (const auto& vertex : rig.GetVertices()) {
         float total = 0;
         for (unsigned i = 0; i < 4; ++i) {
@@ -38,6 +40,7 @@ int main() {
     assert(rig.GetFrame() == 89); // 死亡後に走行区間へ飛び、起き上がることを防ぐ。
     assert((rig.GetBounds().min - death.min).Length() < 0.0001f);
 
+    // 同じ長さだけ走らせ、更新回数を変えても同じアニメーションのコマに着くか比較する。
     for (int fps : {30, 60, 144}) {
         BoarAnimationRig run;
         assert(run.Load("DX22_01_plane/assets/model/Boar/Boar.glb", error));

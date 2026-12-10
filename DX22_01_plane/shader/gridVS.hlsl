@@ -22,18 +22,8 @@ struct VS_OUT {
 
 VS_OUT main(VS_IN input) {
     VS_OUT output;
-    /*
-    
-    // 3Dカメラの座標変換
-    float4 wPos = mul(World, input.pos);
-    float4 vPos = mul(View, wPos);
-    float4 pPos = mul(Projection, vPos);
-    output.pos = pPos;
-    output.uv = input.uv;
-    output.worldPos = wPos.xyz; // ワールド座標をPSに渡す
-    
-    return output;
-    */
+
+    // 現在の描画では UV の両端を画面の両端へ写す。下の worldPos も UV から作り、格子の計算に渡す。
     output.pos = float4(input.uv * 2.0f - 1.0f, 0.0f, 1.0f);
     output.uv = input.uv;
     output.worldPos = float3(input.uv * 20.0f, 0.0f); // グリッドが見えるよう適当な値を入れる

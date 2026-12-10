@@ -61,6 +61,7 @@ public:
                 horizontal * std::cos(m_view.heading)};
     }
 
+    // カメラを動かす途中では、出発時の視点と目標の視点の間を経過時間に応じて補間する。
     void Update(float dt) {
         if (m_time >= 1) {
             return;
@@ -86,6 +87,7 @@ public:
     }
 
     // 手前で敵の輪郭に重なる装飾や別のフィギュアだけを観察中の描画から外す。
+    // 観察中の敵の手前に物が重なるかを調べ、台座の小物などを隠す判断に使う。
     bool Occludes(const Vector3& position, float radius) const {
         if (m_view.inspection < 0.55f) {
             return false;

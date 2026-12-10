@@ -140,6 +140,8 @@ void CBullet::Update() {
         const float sampleTime = travelSeconds - m_trailElapsedSeconds;
         leaveRibbon(Vector3::Lerp(previousPosition, m_position, sampleTime / travelSeconds), sampleTime);
     }
+
+    // 敵や地面に着いた瞬間が残光の通常の発生間隔から外れても、終点まで線をつなぐ。
     if (enemyHitFraction <= 1.0f || groundHitFraction <= 1.0f || m_remainingLifeSeconds <= 0.0f) {
         leaveRibbon(m_position, travelSeconds);
     }
@@ -190,6 +192,7 @@ void CBullet::Shoot(Vector3 muzzlePosition, Vector3 direction, int homingRank) {
     // プール再利用時に、以前の弾の誘導レベルを引き継がない。
     m_homingRank = std::clamp(homingRank, 0, BulletHoming::MaxRank);
 
+    // 発射位置と向きを今回の入力で設定し直してから、使い回す弾を飛ばす。
     m_position = muzzlePosition;
     m_velocity = direction * LaunchSpeed;
     // モデルの長手軸を水平に倒し、発射方向へ回す。

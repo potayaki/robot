@@ -41,6 +41,8 @@ void CPresentBox::Update() {
     if (!players.empty() && players[0] != nullptr) {
         DirectX::SimpleMath::Vector3 diff =
             players[0]->GetPosition() - m_position; // プレゼントボックスとプレイヤーの位置の差を計算
+
+        // 箱は浮いているため高さの差を除き、地面に沿ってどれだけ近づいたかで取得を判定する。
         diff.y = 0;
         float hitRange = m_radius + players[0]->GetCollisionSphere().radius;
 
@@ -70,6 +72,7 @@ void CPresentBox::Draw(Camera* cam) {
 }
 
 void CPresentBox::Uninit() {
+    // 初期化できた箱だけが個数に含まれる。参照を外しても、ほかの箱が使うモデルは残す。
     if (m_model) {
         m_boxCount--; // 箱の数を減らす
         m_model = nullptr; // 共有モデルを解放しない

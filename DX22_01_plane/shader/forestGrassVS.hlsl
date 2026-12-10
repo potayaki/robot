@@ -6,8 +6,8 @@
 
 struct BladeInstance
 {
-    float4 root : GRASS_ROOT;     // world XYZ, seed [0,1]
-    float4 traits : GRASS_TRAITS; // height, half-width, yaw, rest tip offset
+    float4 root : GRASS_ROOT;     // 根元のワールド座標と、葉ごとの差をつける0～1の種。
+    float4 traits : GRASS_TRAITS; // 高さ、幅の半分、向き、無風時の先端のずれ。
 };
 
 struct BladeVertex
@@ -21,7 +21,7 @@ struct BladeVertex
 
 BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
 {
-    // Base and shoulder pairs form a quad; one more triangle tapers to a curved tip.
+    // 根元と中ほどを左右一対の頂点、先端を1つの頂点にして、3枚の三角形で葉を描く。
     static const float2 ribbon[9] = {
         float2(-1, 0), float2(-0.60, 0.56), float2(1, 0),
         float2(1, 0), float2(-0.60, 0.56), float2(0.60, 0.56),
@@ -36,6 +36,7 @@ BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
     float2 lean = MeadowLean(blade.root.xz, phase, gust, seed);
     float2 restDirection = float2(cos(blade.traits.z), sin(blade.traits.z));
 
+    // クレーターの高さだけ根元をずらす。遠くの葉や燃えた葉は根元へ縮めて消す。
     float3 root = blade.root.xyz;
     root.y += CraterOffsetAt(root.xz);
     float3 rootView = mul(float4(root, 1), View).xyz;
@@ -45,7 +46,8 @@ BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
         burn = MeadowBurnAt((int2)floor(MeadowBurnGrid(blade.root.xz)));
         fade *= 1 - smoothstep(0.15, 1, burn);
     }
-    // Retain a readable ribbon width when viewed across the original blade direction.
+
+    // カメラの右方向を基準に葉の幅をとる。葉を真横から見ても線のように細くなりすぎない。
     float2 right = normalize(float2(View._11, View._31));
     float2 widthAxis = right + float2(-right.y, right.x) * (0.28 * sin(blade.traits.z));
     float3 bladePoint = root;
@@ -59,6 +61,8 @@ BladeVertex main(BladeInstance blade, uint vertexID : SV_VertexID)
     float diffuse = saturate(-dot(light.Direction.xyz, normal));
     float3 bladeColor = lerp(base, tip, t) * (1 + gust * t * 0.08);
     bladeColor = lerp(bladeColor, float3(0.22, 0.105, 0.046), smoothstep(0, 0.65, burn));
+
+    // 環境光と直射光を別々に渡すと、ピクセル側で直射光だけに木や機体の影を掛けられる。
     BladeVertex output;
     float4 viewPoint = mul(float4(bladePoint, 1), View);
     output.position = mul(viewPoint, Projection);

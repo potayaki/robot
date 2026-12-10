@@ -59,10 +59,13 @@ namespace AssimpPerse {
         std::string texturename;
     };
 
+    // まずモデルを読み込んでから、同じモデルの頂点・材質・サブセットを各関数で取り出す。
     void GetModelData(std::string filename, std::string texturedirectory);
     std::vector<SUBSET> GetSubsets();
     std::vector<std::vector<VERTEX>> GetVertices();
     std::vector<std::vector<unsigned int>> GetIndices();
     std::vector<MATERIAL> GetMaterials();
+
+    // テクスチャは所有権ごと呼び出し元へ渡す。一度取り出した後は呼び出し元が保持する。
     std::vector<std::unique_ptr<Texture>> GetTextures();
 } // namespace AssimpPerse

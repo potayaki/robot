@@ -56,6 +56,7 @@ namespace Collision {
     /// 移動球が相手の球に初めて触れる位置を、線分の始点0～終点1で返す。
     inline bool SegmentSphereHitFraction(const Segment& segment, const Sphere& sphere, float movingRadius,
                                          float& hitFraction) {
+        // 動く球の半径を相手の球に足すと、動く球の中心だけを線分として追えば接触位置を求められる。
         const auto fromCenter = segment.start - sphere.center;
         const float radius = sphere.radius + movingRadius;
         const float c = fromCenter.LengthSquared() - radius * radius;
@@ -94,6 +95,8 @@ namespace Collision {
     bool CheckHit(const Segment& segment, const Polygon& polygon); //線分とポリゴン
     bool CheckHit(const Segment& segment, const Polygon& polygon,
                   DirectX::SimpleMath::Vector3& contact); //同上
+
+    // 球には向きがないので、以下では中心から平面・三角形・もう一つの球までの距離を使う。
     bool CheckHit(const Sphere& sphere, const Plane& plane); //球体と平面(無限の大きさ)
     bool CheckHit(const Sphere& sphere, const Polygon& polygon); //球体とポリゴン
     bool CheckHit(const Sphere& sphere, const Polygon& polygon, DirectX::SimpleMath::Vector3& contact); //同上

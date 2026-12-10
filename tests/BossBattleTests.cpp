@@ -1,5 +1,5 @@
 ﻿/// @file BossBattleTests.cpp
-/// @brief 動作と境界条件を検証する BossBattleTests の自動テスト。
+/// @brief ボスの出現・撃破順、戦場の境界、自機とボスを同時に映す画角を検証する。
 
 #include "../DX22_01_plane/BossBattleRules.h"
 #include "../DX22_01_plane/BossCatalog.h"
@@ -11,6 +11,7 @@
 using namespace DirectX::SimpleMath;
 
 namespace {
+    // 中心だけが画面に残っても体は見切れる。球の半径まで含めて画面の各辺からの距離を調べる。
     void CheckFramedSphere(Vector3 center, float radius, float aspect, float tanY, Vector3 shift) {
         center -= Vector3(shift.x, shift.y, -shift.z);
         assert(center.z - radius >= 0.999f);
@@ -142,6 +143,7 @@ int main() {
     assert(!progress.ShouldStart(38));
     assert(progress.ShouldStart(41));
 
+    // 中心が原点以外にある戦場で、移動を制限しても高さを保てるかを試す。
     const Vector3 center(120, -5, -500);
     const Vector3 inside(140, 25, -480);
     assert(BossArena::ClampPosition(inside, center, 220, 10) == inside);

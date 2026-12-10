@@ -1,5 +1,5 @@
 ﻿/// @file RobotSpiderIKTests.cpp
-/// @brief 動作と境界条件を検証する RobotSpiderIKTests の自動テスト。
+/// @brief 蜘蛛型ロボットの歩行・切り返し・ジャンプを再現し、接地する脚と機体の姿勢を検証する。
 
 #include "../DX22_01_plane/RobotSpiderIK.h"
 #include "../DX22_01_plane/RobotDebris.h"
@@ -126,6 +126,7 @@ void CheckStrideAndStopping(const RobotAnimationRig& original) {
     }
 }
 
+// 斜め移動を切り返したとき、接地脚が足りなくなったり脚先が一度に飛んだりしないかを調べる。
 void CheckDiagonalReversals(const RobotAnimationRig& original) {
     const aiVector3D diagonals[] = {{1, 0, 1}, {-1, 0, 1}, {-1, 0, -1}, {1, 0, -1}};
     for (int fps : {30, 60, 144}) {
@@ -215,6 +216,7 @@ void CheckSlopedContacts(const RobotAnimationRig& original) {
     }
 }
 
+// 斜面上で静止中と歩行中にジャンプし、離陸から着地まで足先と地面の関係を追う。
 void CheckSlopedJump(const RobotAnimationRig& original, bool walking, int fps, bool steep = false) {
     auto rig = original;
     RobotSpiderIK ik;
@@ -387,6 +389,7 @@ void CheckSlopedJump(const RobotAnimationRig& original, bool walking, int fps, b
     }
 }
 
+// 実行中に脚の設定を変更し、新しい設定が次の姿勢に反映されるかを調べる。
 void CheckLiveSettings(const RobotAnimationRig& original) {
     auto rig = original;
     RobotSpiderIK ik;

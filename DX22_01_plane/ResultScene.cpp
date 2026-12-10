@@ -1,4 +1,5 @@
 ﻿/// @brief 撃破時の残骸と通信ノイズを背景に、戦績と再挑戦の操作を表示する。
+
 #include "ResultScene.h"
 #include "DisplayPlinthMesh.h"
 #include "Game.h"
@@ -90,14 +91,19 @@ namespace {
 struct ResultScene::Display {
     /// 台座のローカル座標に収めた撃破時の機体。
     std::unique_ptr<PlayerRobotModel> m_robot;
+
     /// タイトルと同じ真鍮縁の金属台座。
     MeshRenderer m_plinth;
+
     /// 天板の材質と、破片の落とす影を描くシェーダー。
     Shader m_finish;
+
     /// 動かない破片の影は結果に入ったときに一度だけ描く。
     TitleFigureShadows m_shadows;
+
     /// 台座の斜め手前から見たビュー行列。
     Matrix m_view;
+
     /// カメラの前方1単位の面に投影した展示全体の範囲。
     Vector2 m_minimum{}, m_maximum{};
 
@@ -110,6 +116,7 @@ struct ResultScene::Display {
         }
 
         m_view = DirectX::XMMatrixLookAtLH(Vector3(15, 21, -31), Vector3::Zero, Vector3::UnitY);
+
         // 近い破片ほど大きく映るため、透視除算した座標で台座と機体の両方を収める。
         const auto project = [&](const Vector3& position) {
             const auto p = Vector3::Transform(position, m_view);
@@ -140,6 +147,8 @@ struct ResultScene::Display {
         const float aspect = viewport.Width / viewport.Height;
         const Vector2 center = (m_minimum + m_maximum) * 0.5f;
         const Vector2 span = m_maximum - m_minimum;
+
+        // 投影した残骸の幅を画面の縦横比で高さに換算し、縦横の両方を収める表示範囲を求める。
         constexpr float frameMargin = 1.08f;
         const float halfHeight = 0.5f * frameMargin * (std::max)(span.y, span.x / aspect);
         const float halfWidth = halfHeight * aspect;
@@ -158,6 +167,7 @@ struct ResultScene::Display {
 
         LIGHT light{};
         light.Enable = TRUE;
+
         // 台座に映る影と、装甲の明暗が一致するようタイトルの主光源に合わせる。
         light.Direction = Vector4(0.6f, -1.0f, 0.7f, 0);
         light.Direction.Normalize();
@@ -176,6 +186,7 @@ ResultScene::ResultScene(const RunResult& result, std::unique_ptr<PlayerRobotMod
         wreckage->Init();
         wreckage->PrepareResultWreckage(Vector3::Zero, 0.0f);
     }
+
     // 天板の外周には金属の縁が見えるだけの余白を残す。
     if (wreckage->PlaceWreckageOnPlinth(DisplayPlinthMesh::TopY, DisplayPlinthMesh::TopRadius * 0.88f)) {
         m_display = std::make_unique<Display>(std::move(wreckage));

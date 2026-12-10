@@ -56,7 +56,7 @@ void CPlayerUI::Init() {
 }
 
 void CPlayerUI::Update() {
-    //TODO : Debug用にHPとミサイルの割合を減らしていく
+    // 下のブロックはゲージだけを動かして見た目を確認するための旧デバッグ例。
     /*
     m_hpRate -= 0.005f;
     if (m_hpRate < 0.0f) m_hpRate = 1.0f;
@@ -64,6 +64,8 @@ void CPlayerUI::Update() {
     m_missileRate -= 0.01f;
     if (m_missileRate < 0.0f) m_missileRate = 1.0f;
     */
+
+    // ゲージにはこのフレームの実際の残量を反映する。HP とミサイルの待ち時間を、それぞれ表示用の割合に直す。
     std::vector<CPlayer*> players = Game::GetInstance()->GetObjects<CPlayer>();
     if (!players.empty() && players[0] != nullptr) {
         CPlayer* player = players[0];
@@ -110,7 +112,7 @@ void CPlayerUI::Draw(Camera* cam) {
     Renderer::SetBlendState(BS_ALPHABLEND);
     dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
-    // 共通の平行移動（位置）
+    // 二つのゲージは同じ中心に重ねる。平行移動は共有し、外側と内側で大きさを変える。
     DirectX::SimpleMath::Matrix t = DirectX::SimpleMath::Matrix::CreateTranslation(m_position);
 
     // -----------------------------------------------------

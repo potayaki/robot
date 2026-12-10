@@ -1,5 +1,5 @@
 ﻿/// @file BulletHomingTests.cpp
-/// @brief 動作と境界条件を検証する BulletHomingTests の自動テスト。
+/// @brief 画面の照準円に入る敵の選び方と、誘導弾が毎秒曲がれる角度の上限を検証する。
 
 #include "../DX22_01_plane/BulletHoming.h"
 #include <SimpleMath.h>
@@ -18,6 +18,7 @@ namespace {
         return std::atan2(a.Cross(b).Length(), a.Dot(b)) * 180.0f / 3.14159265f;
     }
 
+    // 同じ敵を画面に投影し、描画するマーカーの位置とミサイルが狙える範囲を照合する。
     void CheckMissileMarkerProjection(float verticalFov) {
         // −Xを向くカメラ。ワールドの+Zが画面右、+Yが画面上になる。
         const Vector3 eye(100, 25, 40);

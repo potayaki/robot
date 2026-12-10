@@ -21,6 +21,7 @@ public:
     void Init() override {}
 
     void Update() override {
+        // 生きていた敵とは別のオブジェクトなので、ここでは演出の経過時間だけを進める。
         m_elapsed += GameTime::DeltaSeconds();
         if (m_elapsed >= m_duration) {
             Destroy();

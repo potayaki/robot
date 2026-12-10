@@ -1,3 +1,4 @@
+// モデルを置く位置、カメラの向き、画面への投影を別々の行列で受け取る。b0～b2 は CPU が設定する番号。
 cbuffer WorldBuffer : register(b0)
 {
 	matrix World;
@@ -11,8 +12,7 @@ cbuffer ProjectionBuffer : register(b2)
 	matrix Projection;
 }
 
-
-
+// モデルの各頂点から受け取るデータ。位置や法線のほか、色とテクスチャ上の位置を含む。
 struct VS_IN
 {
     float4 pos : POSITION0;
@@ -21,6 +21,7 @@ struct VS_IN
     float2 tex : TEXCOORD0;
 };
 
+// 頂点を投影したあと、三角形の内側で補間した色と UV をピクセルシェーダーに渡す。
 struct PS_IN
 {
 	float4 pos : SV_POSITION;
@@ -41,6 +42,7 @@ cbuffer LightBuffer : register(b3) {
     LIGHT light;
 }
 
+// 描くモデルに合わせて切り替える材質。光の反射、自己発光、テクスチャの有無を指定する。
 struct Material {
     float4 Ambient;
     float4 Diffuse;

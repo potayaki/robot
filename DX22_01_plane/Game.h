@@ -35,31 +35,41 @@ private:
     static void FlushObjects(); // 更新終了後に、削除・追加待ちのオブジェクトを反映する。
     /// ゲームインスタンス
     static Game* m_instance;
+
     /// シーン
     Scene* m_scene;
+
     /// 次フレームの更新前に反映するシーン遷移先。
     SceneName m_nextScene = TITLE;
+
     /// UI・オブジェクトの実行中にシーンを破棄しないための予約フラグ。
     bool m_sceneChangePending = false;
+
     /// 最終撃破から戦闘画面で勝利を告げ、クリア画面へ移るまでの進行。
     FinalVictorySequence m_finalVictory;
+
     /// シーン読み込みにかかった時間を次フレームの生存時間に加算しない。
     bool m_skipNextElapsed = false;
+
     /// 死亡時に確定した今回のプレイ記録。
     RunResult m_result;
+
     /// 記録を確定済みで、死亡演出を再生しているか。
     bool m_gameOver = false;
+
     /// 死亡演出を再生した経過秒数。
     float m_deathElapsed = 0.0f;
     void ApplySceneChange();
     void CaptureGameOver(CPlayer* player);
     void AnnounceFinalVictory();
+
     // カメラ
     /// 通常の追従視点とデバッグ用の視点を管理するカメラ。
     Camera m_camera;
 
     /// HP低下時に画面へ加えるノイズ演出。
     LowHealthGlitch m_lowHealthGlitch;
+
     /// 昼夜・天候と、それに合わせた空・照明。
     SkyEnvironment m_sky;
 
@@ -72,17 +82,20 @@ private:
 
     /// オブジェクトのリスト
     std::vector<std::unique_ptr<Object>> m_objects;
+
     /// 追加待ちリスト
     std::vector<std::unique_ptr<Object>> m_addObjects;
 
     /// オブジェクトのリスト
     std::vector<std::unique_ptr<Object>> m_uis;
+
     /// 追加待ちリスト
     std::vector<std::unique_ptr<Object>> m_addUIs;
 
 #ifdef _DEBUG
     /// 当たり判定を線や球で表示するデバッグ描画処理。
     CollisionDebugDraw m_collisionDebug;
+
     /// 当たり判定のデバッグ表示を有効にするか。
     bool m_showCollision = false;
 #endif
@@ -94,13 +107,13 @@ public:
     /// 一時停止を除いた実測の経過秒数。
     double m_gameTime = 0.0;
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 描画・入力・UIとカメラを準備し、最初のタイトル画面を作る。
     static void Init(); // 初期化
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// 前回からの実時間（秒）を受け取り、戦闘・演出の進行とそのフレームのUIを更新する。
     static void Update(double elapsedSeconds); // 更新
-    /// 現在の状態を画面へ描画する。
+    /// 現在のシーン、機体や敵、半透明の効果、UIを順に描いて画面を表示する。
     static void Draw(); // 描画
-    /// 使用した資源を解放して終了する。
+    /// シーンや共用の描画資源を先に片付け、UI・入力と描画デバイスを終了する。
     static void Uninit(); // 終了処理
 
     static Game* GetInstance();
@@ -135,6 +148,7 @@ public:
         return pt;
     }
 
+    // UIを追加したその場で初期化し、描画対象の一覧には更新の区切りで反映する。
     template <typename T> T* AddUI() {
         T* pt = new T;
         m_instance->m_addUIs.emplace_back(pt);
@@ -151,6 +165,7 @@ public:
                 res.emplace_back(derivedObj);
             }
         }
+
         // スポーン上限の確認時は、同じ更新中に追加された個体も数える。
         if (includePending) {
             for (auto& a : m_instance->m_addObjects) {

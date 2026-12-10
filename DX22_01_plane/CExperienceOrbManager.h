@@ -12,6 +12,8 @@ class CPlayer;
 class CExperienceOrbManager : public Object {
 public:
     void Init() override;
+
+    // 粒ごとに落下や吸い寄せを進め、自機に届いた分をこのフレームの経験値にまとめる。
     void Update() override;
     void Draw(Camera* camera) override;
     void Uninit() override;

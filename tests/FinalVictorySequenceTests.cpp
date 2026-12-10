@@ -22,6 +22,7 @@ int main() {
         assert(sequence.Announce() && sequence.Death() == nullptr);
         assert(sequence.ShowingBanner() && sequence.BannerElapsed() == 0.0f);
 
+        // 勝利表示の時計をフレーム単位で進め、表示時間が終わるまでは画面遷移を許さない。
         int frames = 0;
         while (!sequence.AdvanceBanner(1.0 / fps)) {
             ++frames;
@@ -34,6 +35,7 @@ int main() {
         assert(sequence.BannerElapsed() == FinalVictorySequence::BannerSeconds);
     }
 
+    // 死亡演出の対象が得られない場合は直接勝利を表示し、その場合も表示時間を守る。
     FinalVictorySequence fallback;
     assert(fallback.Announce()); // モデルがない場合も同じ勝利表示を出せる。
     assert(!fallback.AdvanceBanner(-10.0) && fallback.BannerElapsed() == 0.0f);

@@ -21,7 +21,7 @@ void StaticMesh::Load(std::string filename, std::string texturedirectory) {
 
     m_textures = AssimpPerse::GetTextures(); // テクスチャ情報取得
 
-    // 頂点データ作成
+    // メッシュごとに分かれている入力頂点を、描画に使う一つの頂点列に詰める。
     for (const auto& mv : vertices) {
         for (auto& v : mv) {
             VERTEX_3D vertex{};
@@ -42,6 +42,7 @@ void StaticMesh::Load(std::string filename, std::string texturedirectory) {
     }
 
     // サブセットデータ作成
+    // 材質ごとに描くときに必要な、頂点とインデックスの開始位置を保存する。
     for (const auto& sub : subsets) {
         SUBSET subset{};
         subset.VertexBase = sub.VertexBase; // 頂点の開始位置

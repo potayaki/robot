@@ -1,5 +1,6 @@
 ﻿/// @file RunWeaponStats.h
 /// @brief 一度の出撃で各武器が削った敵HPの集計。
+
 #pragma once
 
 #include <array>
@@ -36,6 +37,8 @@ public:
     std::optional<RunWeapon> MainWeapon() const {
         int highest = 0;
         std::optional<RunWeapon> main;
+
+        // 累計が現在の最大値を超えた武器だけを採用する。全武器が0なら候補が空のまま返る。
         for (std::size_t i = 0; i < m_damage.size(); ++i) {
             if (m_damage[i] > highest) {
                 highest = m_damage[i];

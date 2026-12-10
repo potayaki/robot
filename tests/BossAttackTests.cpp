@@ -19,6 +19,7 @@ struct Timeline {
     std::array<float, 4> durations;
 };
 
+// 各ボスの攻撃を一定刻みで進め、段階が切り替わる実時間を記録する。
 Timeline Simulate(BossKind kind, float frameSeconds) {
     BossAttackCycle cycle;
     cycle.Reset(kind);
@@ -167,6 +168,7 @@ void CheckGroundRushAfterImpact() {
     }));
 }
 
+// 足元と移動先の両方を狙う胞子と霊弾について、予告時に決まる位置や方向を調べる。
 void CheckRangedAim() {
     const Vector3 start(0, 55, 0), player(0, 10, 180);
     const Vector3 velocity(60, 0, 0);
@@ -212,6 +214,7 @@ void CheckRangedAim() {
            206);
 }
 
+// ゴーストの二射目がいつ始まり、何回目の射撃で回復段階へ入るかを追う。
 void CheckGhostVolley() {
     BossAttackCycle cycle;
     cycle.Reset(BossKind::Ghost);
@@ -237,6 +240,7 @@ void CheckGhostVolley() {
     assert(advance(true) == P::Approach);
 }
 
+// 壁際に予告円が重なる配置でも、プレイヤーが円を抜けられる方向が残るか調べる。
 void CheckSporeExitAtWalls() {
     using namespace DirectX;
     const auto clamp = [](Vector3 p, float radius) {

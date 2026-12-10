@@ -6,6 +6,8 @@ param(
 )
 # アプリの中間ファイルと混在させず、既存の単体テストをまとめて検証する。
 $ErrorActionPreference = 'Stop'
+
+# コンパイルに使うライブラリと、テスト実行時に読み込む DLL は同じ構成・同じ版にそろえる。
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $installation = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -63,7 +65,9 @@ $originalPath = $env:PATH
 try {
     $env:PATH = "$AssimpRoot\bin;$repoRoot\DX22_01_plane;$originalPath"
     foreach ($case in $cases) {
+        # Suites が空なら全件を実行する。指定した場合は名前の一致するテストだけをビルドする。
         if ($Suites.Count -gt 0 -and $case.Name -notin $Suites) { continue }
+
         # アプリ用objには書き込まない。構造体の大きさが違う古いobjとの混在を防ぐ。
         $output = Join-Path $PSScriptRoot "obj/v143/x64/$Configuration/$($case.Name)"
         New-Item -ItemType Directory -Force -Path $output | Out-Null

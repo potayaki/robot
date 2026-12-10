@@ -1,5 +1,6 @@
 ﻿/// @file EnemySpawnRules.h
 /// @brief 群れの出現数、配置間隔、部屋境界の共通ルール。
+
 #pragma once
 #include "ForestLayout.h"
 #include <algorithm>
@@ -50,25 +51,33 @@ namespace EnemySpawning {
     inline constexpr int InitialMaxAlive = 12;
     inline constexpr float InitialInterval = 2.4f;
     inline constexpr float RampStageSeconds = 60.0f;
+
     /// 6分以降の密度を一定に保ち、時間だけで際限なく敵を増やさない。
     inline constexpr int RampMaxStage = 6;
     inline constexpr int PackLimit = 6;
     inline constexpr int AliveLimit = 60;
     inline constexpr int AlivePerStage = 8;
+
     /// 1段階ごとの出現間隔の短縮幅と、その下限（秒）。
     inline constexpr float IntervalReduction = 0.15f;
     inline constexpr float MinimumInterval = 1.5f;
+
     /// プレイヤーから小隊の中心までの水平距離。
     inline constexpr float SpawnRadiusMin = 280.0f;
     inline constexpr float SpawnRadiusMax = 460.0f;
+
     /// 大型スライムも壁からはみ出さないための最大判定半径。
     inline constexpr float LargestRadius = 18.0f;
+
     /// プレイヤーの目の前で突然接触しないための水平距離。
     inline constexpr float SafePlayerDistance = 220.0f;
+
     /// 同じ場所へ群れを重ねず、大型2体にも余白を残す水平間隔。
     inline constexpr float EnemySpacing = 40.0f;
+
     /// 壁際や密集地で別の出現地点を探す最大回数。
     inline constexpr int PositionAttempts = 24;
+
     /// 多数の支援先検索による負荷と支援の密集を抑えるGhostの同時出現上限。
     inline constexpr int MaxGhosts = 5;
 
@@ -87,6 +96,7 @@ namespace EnemySpawning {
         if (!std::isfinite(stageSeconds) || stageSeconds <= 0) {
             stageSeconds = RampStageSeconds;
         }
+
         // 大きな生存時間も整数へ変換する前に制限する。
         const double stage =
             std::isfinite(elapsedSeconds) && elapsedSeconds > 0
@@ -111,6 +121,7 @@ namespace EnemySpawning {
     }
 
     inline int PackSize(int requested, int living, int maximum) {
+        // すでに場にいる敵を引き、残った枠に収まる分だけ今回の小隊に割り当てる。
         const int remaining = (std::max)(0, maximum - (std::max)(0, living));
         return std::clamp(requested, 0, remaining);
     }
@@ -166,11 +177,14 @@ namespace EnemySpawning {
               const std::vector<DirectX::SimpleMath::Vector3>& occupied, bool forest,
               ForestLayout::Area area) {
         using namespace DirectX::SimpleMath;
+
         // 中央の1体を狙えば左右の敵も爆風に入る。各位置は水平に40以上離す。
         constexpr std::array<Vector2, PackLimit> offsets = {
             {{0, 0}, {-46, 18}, {46, 18}, {-43, -30}, {43, -30}, {0, 52}}};
         std::vector<Vector3> positions;
         requested = std::clamp(requested, 0, PackLimit);
+
+        // 小隊の進行方向に合わせて隊列を回し、既存の敵や地形と重ならない位置を順に採用する。
         positions.reserve(requested);
         const Vector3 right(forward.z, 0, -forward.x);
         for (const auto& offset : offsets) {

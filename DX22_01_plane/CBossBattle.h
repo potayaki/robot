@@ -64,15 +64,17 @@ public:
         Uninit();
     }
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 円形バリアに使う壁面・上下の輪と縦線の描画資源を準備する。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 戦闘中は自機とボスを監視し、通常戦では次のボスが出る条件を調べる。
     void Update() override;
 
-    /// 現在の状態を画面へ描画する。
+    /// 壁の描画は専用の DrawBarrier が担当する。
     void Draw(Camera*) override {} // 半透明の壁は、不透明物の描画後にまとめて描く。
 
-    /// 使用した資源を解放して終了する。
+
+    /// バリアを描画できない状態に戻し、壁の頂点・テクスチャ・シェーダーを解放する。
     void Uninit() override;
     void DrawBarrier(Camera* cam);
     void DrawUI();

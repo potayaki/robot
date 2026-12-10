@@ -18,6 +18,7 @@ void CExperienceOrbManager::Init() {
 }
 
 void CExperienceOrbManager::Drop(const Vector3& position, int dropWeight) {
+    // 粒を落とす高さは敵のいた場所の地形から求める。空中の敵を倒しても地面の位置を基準にできる。
     const auto* ground = Ground::Current();
     const float groundY = ground ? ground->HeightAt(position.x, position.z) : ForestLayout::GroundY;
     AppendExperienceOrbDrop(m_orbs, position, groundY, dropWeight, m_random);
@@ -35,6 +36,8 @@ void CExperienceOrbManager::Update() {
     if (player->IsDead() || player->GetHp() <= 0 || player->IsGameplayPaused()) {
         return;
     }
+
+    // 同じ更新中のすべての粒について、自機の当たり判定と吸い寄せ範囲を共通に使う。
     const auto body = player->GetCollisionSphere();
     const Vector3 receiver = body.center + Vector3::Up * (body.radius * 0.4f);
     const float magnetRadius = player->GetExperienceOrbMagnetRadius();

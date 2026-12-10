@@ -173,17 +173,20 @@ public:
         return m_playerId;
     }
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 自機モデルを用意し、ゲーム開始時の機体の正面をカメラに合わせる。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 移動後の位置で脚と照準を更新し、射撃と自動武器を処理する。撃破後は分解演出を進める。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// このフレームの脚と上半身の姿勢で自機を描く。
     void Draw(Camera* cam) override;
     /// 現在の機体を太陽から見た深度マップへ描く。
     void DrawSunShadow();
     /// ステージを破棄する直前に、分解済みの機体を結果画面へ引き渡す。
     std::unique_ptr<PlayerRobotModel> TakeWreckage();
-    /// 使用した資源を解放して終了する。
+
+    /// 自機がまだ所有している場合だけ、機体モデルを解放する。
     void Uninit() override;
 
     //WASD、SPACEの挙動

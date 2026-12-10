@@ -38,7 +38,7 @@ public:
         ID3D11DeviceContext* devicecontext = nullptr;
         devicecontext = Renderer::GetDeviceContext();
 
-        // 頂点バッファをセットする
+        // GPU が次の頂点へ進む幅は頂点型 T の大きさ。データの先頭から読むため開始位置は 0。
         unsigned int stride = sizeof(T);
         unsigned offset = 0;
         devicecontext->IASetVertexBuffers(0, 1, m_vertexBuffer.GetAddressOf(), &stride, &offset);
@@ -46,7 +46,7 @@ public:
 
     // 頂点バッファを書き換える
     void Modify(const std::vector<T>& vertices) {
-        //頂点データ書き換え
+        // 全頂点を入れ替えるので WRITE_DISCARD で書き込み先を取得し、コピー後に GPU に返す。
         D3D11_MAPPED_SUBRESOURCE msr;
         HRESULT hr =
             Renderer::GetDeviceContext()->Map(m_vertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);

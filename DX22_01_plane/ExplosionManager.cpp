@@ -49,6 +49,7 @@ void ExplosionManager::Uninit() {
     billboard::ReleaseTextures("explosion");
 }
 
+// 空いている枠を一つ使い、再生終了後に Update がその枠を次の爆発へ返す。
 void ExplosionManager::CreateExplosion(DirectX::SimpleMath::Vector3 pos, float sizeMultiplier) {
     for (int i = 0; i < POOL_SIZE; i++) {
         if (!m_active[i]) {

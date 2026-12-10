@@ -70,6 +70,7 @@ void ExperienceOrbRenderer::Draw(Camera* camera, std::span<const ExperienceOrb> 
     context->IASetVertexBuffers(0, 1, m_vertices.GetAddressOf(), &stride, &offset);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+    // 頂点バッファに入る粒だけを書き込んで描き、残りは次の描画に回す。
     while (!orbs.empty()) {
         const auto count = (std::min)(size_t(BatchOrbs), orbs.size());
         D3D11_MAPPED_SUBRESOURCE mapped{};

@@ -23,6 +23,7 @@ namespace {
         return difference.Length();
     }
 
+    // 同じ集団を異なる更新間隔で動かし、高さを保ったまま隣り合う敵が分離するか調べる。
     void CheckCrowd(int fps) {
         constexpr size_t count = 90;
         std::vector<Neighbor> crowd;

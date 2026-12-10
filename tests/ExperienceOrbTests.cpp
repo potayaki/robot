@@ -72,6 +72,7 @@ namespace {
         }
     }
 
+    // 遠くで落ちた粒を着地させてから回収し、途中で経験値が入らないことを確かめる。
     void CheckDistantDropAndPickup(int fps) {
         const float step = 1.0f / fps;
         constexpr float groundY = 26.0f;
@@ -147,6 +148,7 @@ namespace {
         return 0;
     }
 
+    // 斜面に散った複数の粒のうち、回収範囲に入ったものだけが追尾するかを調べる。
     void CheckScatterAndPartialPickup(int fps) {
         const auto slope = [](float x, float z) { return 0.22f * x - 0.17f * z; };
         const float step = 1.0f / fps;

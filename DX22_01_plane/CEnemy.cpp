@@ -80,6 +80,7 @@ void CEnemy::ChasePlayer(const Collision::Sphere& target, float radius, float de
         m_rotation.y = atan2f(direction.x, direction.z);
     }
 
+    // 同じ場所へ群がるスライムが一体に重ならないよう、近くの敵も移動方向の計算に使う。
     std::vector<EnemyCrowd::Neighbor> neighbors;
     const auto slimes = Game::GetInstance()->GetObjects<CEnemy>();
     neighbors.reserve(slimes.size());
@@ -177,6 +178,8 @@ void CEnemy::OnHit(int& damage) {
     }
     // 共通の被弾処理ではダメージだけを扱い、爆発と画面揺れはミサイルの命中処理に任せる。
     m_hp -= SupportedIncomingDamage(damage); // 攻撃元のダメージ値は変更しない。
+
+    // 撃破時点の足元と姿勢を演出に渡すと、生きていた位置から倒れる動きが続く。
     if (m_hp <= 0) {
         const auto hit = HitPose();
         DirectX::SimpleMath::Vector3 feet;

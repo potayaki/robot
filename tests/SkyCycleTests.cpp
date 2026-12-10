@@ -1,5 +1,5 @@
 ﻿/// @file SkyCycleTests.cpp
-/// @brief 動作と境界条件を検証する SkyCycleTests の自動テスト。
+/// @brief 時間帯の切り替え、曇りの抽選回数、空の切り替えに使う補間率を検証する。
 
 #include "../DX22_01_plane/SkyCycle.h"
 #include <cassert>
@@ -67,6 +67,7 @@ int main() {
     catchUp.Update(std::numeric_limits<float>::quiet_NaN(), cloudy);
     assert(catchUp.Progress() == progress);
 
+    // 移行開始・途中・終了後の値を比べ、補間率が両端を越えずに 0 から 1 へ移ることを確かめる。
     assert(SkyWeather::TransitionWeight(0) == 0);
     assert(SkyWeather::TransitionWeight(4) == 0.5f);
     assert(SkyWeather::TransitionWeight(8) == 1);

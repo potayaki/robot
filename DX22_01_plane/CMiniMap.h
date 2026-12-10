@@ -47,12 +47,14 @@ public:
     CMiniMap();
     ~CMiniMap();
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 背景・枠・各マーカーを載せる図形とテクスチャを準備する。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// レーダーの表示位置は描画時に取得するため、ここでは更新しない。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 自機を基準に敵と経験値の位置をレーダー上へ投影する。
     void Draw(Camera* cam) override;
-    /// 使用した資源を解放して終了する。
+
     void Uninit() override;
 };

@@ -15,6 +15,7 @@ class StaticMesh : public Mesh {
 public:
     void Load(std::string filename, std::string texturedirectory = "");
 
+    // この二つの配列は参照で返す。サブセットの材質番号で描画に使う材質を引ける。
     const std::vector<MATERIAL>& GetMaterials() {
         return m_materials;
     }
@@ -27,6 +28,7 @@ public:
         return m_texturenames;
     }
 
+    // 埋め込み画像の所有権を呼び出し側に渡す。取得後の画像は返り値の側が保持する。
     std::vector<std::unique_ptr<Texture>> GetTextures() {
         return std::move(m_textures);
     }

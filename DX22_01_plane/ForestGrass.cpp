@@ -1,4 +1,5 @@
 ﻿/// @brief 地表に根を置いた草株を作成し、可視区画をまとめて描画する。
+
 #include "ForestGrass.h"
 #include "ForestCraterField.h"
 #include "Application.h"
@@ -6,6 +7,7 @@
 #include "ForestLayout.h"
 #include "ForestMeadow.h"
 #include "Renderer.h"
+// 葉が見えなくなる距離を描画側とそろえ、それより遠い区画は GPU に送らない。
 #include "shader/meadowViewDistance.hlsli"
 #include <algorithm>
 #include <cmath>
@@ -20,6 +22,7 @@ namespace {
     struct Blade {
         /// ワールド座標の根元と、色・揺らぎに使う0～1の乱数。
         Vector4 root;
+
         /// 葉の高さ、半幅、方位（ラジアン）、静止時の葉先の倒れ幅。
         Vector4 traits;
     };
@@ -86,6 +89,7 @@ bool ForestGrass::Init() {
         (static_cast<int>(ForestLayout::CampMaxZ) - MeadowStartZ + TileSize - 1) / TileSize;
     // 道や野営地の空きも含め、1セルあたり約5枚を先に確保する。
     blades.reserve(tileColumns * tileRows * CellsPerSide * CellsPerSide * 5);
+
     // 1セルの中で株の中心をずらす。葉は株ごとに近い背丈を持ち、根元から別々の方向へ倒れる。
     for (int z = MeadowStartZ; z < ForestLayout::CampMaxZ; z += TileSize) {
         for (int x = -MeadowHalfWidth; x < MeadowHalfWidth; x += TileSize) {
@@ -108,6 +112,7 @@ bool ForestGrass::Init() {
                         const float spread = 0.5f + unit() * 3.5f;
                         const float bx = cx + std::cos(yaw) * spread;
                         const float bz = cz + std::sin(yaw) * spread;
+
                         // 密生域は境界まで株の広がり以上の余裕がある。境界付近だけ各葉を調べる。
                         if (cover < 1.0f && ForestMeadow::Cover(bx, bz) <= 0.0f) {
                             continue;
@@ -145,6 +150,8 @@ bool ForestGrass::Init() {
     if (FAILED(device->CreateBuffer(&desc, &initial, m_instances.GetAddressOf()))) {
         return false;
     }
+
+    // 草の頂点は作り直さず、セルごとの着火時刻を別のテクスチャでシェーダーへ渡す。
     D3D11_TEXTURE2D_DESC burnDesc{};
     burnDesc.Width = BurnWidth;
     burnDesc.Height = BurnHeight;
@@ -199,6 +206,8 @@ bool ForestGrass::Ignite(const Vector3& center, float radius, std::vector<Vector
     std::vector<FireRoot> fireGroups(groupWidth * groupHeight);
     std::vector<int> bareSoil;
     FireRoot fallback;
+
+    // 爆発位置から毎回同じ優先順を作り、燃えた区画の中から炎を表示する根を選ぶ。
     const uint32_t impactSeed = (left + front * BurnWidth) * 0x9e3779b9u;
     for (int z = front; z <= back; ++z) {
         for (int x = left; x <= right; ++x) {
@@ -239,6 +248,7 @@ bool ForestGrass::Ignite(const Vector3& center, float radius, std::vector<Vector
     for (int cell : bareSoil) {
         m_ignition[cell] = stamp;
     }
+
     // 各株に1/8の確率を与え、当たった区画ごとに1点だけ残す。外縁の小さな区画ほど間引かれる。
     for (const auto& pick : fireGroups) {
         if (pick.cell >= 0 && pick.priority < UINT32_MAX / 8) {
@@ -283,6 +293,7 @@ void ForestGrass::Draw(Camera* camera) const {
     if (!camera || !m_instances) {
         return;
     }
+
     // 呼び出し側が設定した3Dカメラと風の定数バッファを、地表と共有する。
     const Matrix view = camera->GetViewMatrix();
     const float tanY = std::tan(camera->GetVerticalFieldOfView() * 0.5f);
@@ -313,6 +324,8 @@ void ForestGrass::Draw(Camera* camera) const {
     for (const auto& tile : m_tiles) {
         const Vector3 center = Vector3::Transform(tile.center, view);
         const float farZ = center.z + tile.radius;
+
+        // 区画の端だけが描画距離に入る場合もあるので、中心からの距離に区画の半径を考慮する。
         const float farDistance = GrassBladeFadeEnd + tile.radius;
         if (farZ > 0 && center.LengthSquared() < farDistance * farDistance &&
             std::abs(center.x) <= farZ * tanX + tile.radius &&

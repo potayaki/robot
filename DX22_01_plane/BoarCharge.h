@@ -80,9 +80,12 @@ public:
                     const DirectX::SimpleMath::Vector3& player, float triggerRange) {
         using DirectX::SimpleMath::Vector3;
         Movement movement;
+
         if (!std::isfinite(deltaSeconds) || deltaSeconds <= 0) {
             return movement;
         }
+
+        // 一回の更新で状態の境目を越えられるよう、使い切っていない秒数を次の動作に回す。
         float remaining = deltaSeconds;
         while (remaining > 0.000001f) {
             if (m_state == State::Chase) {
@@ -127,6 +130,7 @@ public:
                     m_elapsed = 0;
                 }
             } else {
+                // 構えと硬直では移動せず、各動作の終了までに使った秒数だけを引く。
                 const float duration = m_state == State::Windup ? m_windup : m_recovery;
                 const float step = (std::min)(remaining, duration - m_elapsed);
                 m_elapsed += step;

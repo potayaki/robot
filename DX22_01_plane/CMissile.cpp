@@ -47,6 +47,7 @@ void CMissile::Update() {
         }
     }
 
+    // 今回飛んだ曲線上の二点を結び、途中に敵や地面がなかったか後で調べる。
     const DirectX::SimpleMath::Vector3 previousPosition = m_position;
     m_bezier.Update(GameTime::DeltaSeconds());
     const float progress = m_bezier.GetTime();
@@ -93,6 +94,8 @@ void CMissile::Update() {
     // 直撃も爆風に含め、重なった敵は1体につき一度だけ撃破処理へ渡す。
     SetActive(false);
     GameSettings::PlayExplosionSound();
+
+    // 爆発の中心と範囲をステージにも知らせる。地面に届く爆発なら地形や草にも跡が残る。
     for (auto* stage : game->GetObjects<CForestStage>()) {
         stage->OnMissileImpact(m_position, UpgradeBalance::BaseMissileFullDamageRadius * m_blastScale);
     }

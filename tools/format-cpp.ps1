@@ -1,6 +1,8 @@
 #requires -Version 7.0
 param([switch]$Check)
 $ErrorActionPreference = 'Stop'
+
+# Visual Studio に付属する clang-format を使い、手元でもプロジェクトの規則どおりに整形する。
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $installation = & $vswhere -latest -version '[17.0,18.0)' -products '*' -property installationPath
@@ -13,6 +15,7 @@ $files = @(Get-ChildItem (Join-Path $repoRoot 'DX22_01_plane') -File |
 $files += Get-ChildItem (Join-Path $repoRoot 'tests') -File | Where-Object { $_.Extension -in '.h', '.cpp' }
 
 foreach ($file in $files) {
+    # -Check はファイルを書き換えず、整形が必要な行を報告する。通常実行はその場で整形する。
     if ($Check) {
         & $formatter --dry-run --Werror $file.FullName
     } else {

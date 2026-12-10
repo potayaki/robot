@@ -76,6 +76,7 @@ void GolfBall::Update() {
         m_stopCount++;
     } else {
         m_stopCount = 0;
+
         //減速度(１フレームでのどれくらい減速するか)
         float decelerationPower = 0.03f;
         Vector3 deceleration = -m_velocity; //速度の逆ベクトルを計算
@@ -90,9 +91,11 @@ void GolfBall::Update() {
         m_velocity = Vector3(0.0f, 0.0f, 0.0f);
         m_state = 1;
     }
+
     //重力
     const float gravity = 0.1f;
     m_velocity.y -= gravity;
+
     //速度に重力を加算
     m_position += m_velocity;
 
@@ -127,6 +130,7 @@ void GolfBall::Update() {
             float md = 0;
             Vector3 np = Collision::moveSphere(collisionsegment, radius, collisionPolygon, cp, md);
 
+            // 面が複数当たる場合は、移動前の位置から最も近い候補を接触点として残す。
             if (moveDistance > md) {
                 moveDistance = md;
                 m_position = np;

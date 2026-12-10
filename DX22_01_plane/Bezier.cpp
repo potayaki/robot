@@ -13,6 +13,7 @@ void Bezier::Create(const DirectX::SimpleMath::Vector3& StartPos, const DirectX:
                     float angleOffsetDebug) {
     m_positions.clear();
 
+    // 始点と終点を結ぶ水平方向を基準にすると、高低差があっても左右の発射角を決められる。
     DirectX::SimpleMath::Vector3 dir = EndPos - StartPos;
     dir.y = 0.0f; // 水平方向のみにする
     float dist = dir.Length();
@@ -43,6 +44,8 @@ void Bezier::Create(const DirectX::SimpleMath::Vector3& StartPos, const DirectX:
     constexpr int segments = 64;
     float pathLength = 0.0f;
     DirectX::SimpleMath::Vector3 previous = StartPos;
+
+    // 隣り合うサンプル点間の距離を足すと、直線距離に含まれない弧の長さも飛行時間に反映できる。
     for (int i = 1; i <= segments; ++i) {
         const DirectX::SimpleMath::Vector3 position = GetCulvePosition(static_cast<float>(i) / segments);
         pathLength += (position - previous).Length();

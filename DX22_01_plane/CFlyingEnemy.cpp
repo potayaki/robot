@@ -104,6 +104,8 @@ void CFlyingEnemy::Update() {
     }
     const float deltaSeconds = GameTime::DeltaSeconds();
     const float speed = EnemyVariants::Get(GetRarity()).speedMultiplier;
+
+    // 次の急降下を待つ時間と浮遊の動きを、同じ経過秒数で進める。
     GameTime::CountDown(m_attackCooldown, deltaSeconds);
     m_hoverPhase += m_hoverAngularSpeed * deltaSeconds; // 上下運動・回転翼も経過秒数に合わせる。
     m_rotorAngle += m_rotorSpeed * deltaSeconds;
@@ -231,6 +233,7 @@ void CFlyingEnemy::OnHit(int& damage) {
         return;
     }
 
+    // 飛行中に壊れた位置・姿勢を記録してから、機体の各部を撃破演出に引き継ぐ。
     const auto hit = HitPose();
     const Vector3 center = m_position + hit.offset;
     if (m_model) {

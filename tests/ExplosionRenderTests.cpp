@@ -25,6 +25,8 @@ namespace {
     std::array<ComPtr<ID3D11Buffer>, 6> constantBuffers;
 
 #ifdef _DEBUG
+
+    // 爆風を発生させた瞬間の半径・命中記録を、後でデバッグ画面が参照できるか確かめる。
     void CheckMissileBlastHistory() {
         ExplosionManager manager;
         assert(!manager.m_debugShowMissileBlast && manager.GetDisplayedDebugMissileBlast() == nullptr);
@@ -194,6 +196,7 @@ void Renderer::Uninit() {
     m_pDevice->Release();
 }
 
+// 爆発画像を実際に描き、透明部分に奥の物体が見えるかを読み戻した画素で確かめる。
 int main() {
 #ifdef _DEBUG
     CheckMissileBlastHistory();

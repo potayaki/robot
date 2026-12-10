@@ -118,6 +118,8 @@ void CBossBattle::BeginBattle(CPlayer* player) {
     }
     const Ground* ground = Ground::Current();
     m_position.y = ground ? ground->HeightAt(m_position.x, m_position.z) : ForestLayout::GroundY;
+
+    // 通常戦の敵と残っている死亡演出を片付けてから、ボスを配置する。
     RemoveNormalEnemies();
     for (auto* death : Game::GetInstance()->GetObjects<EnemyDeath>(true)) {
         death->Destroy();
@@ -239,6 +241,7 @@ void CBossBattle::Update() {
     }
 }
 
+// 撃破通知は現在の戦闘と種類が一致したときだけ受け付け、古い通知で進行が変わるのを防ぐ。
 void CBossBattle::OnBossDefeated(BossKind kind, EnemyDeath* death) {
     if (!IsBattleActive() || kind != m_activeKind) {
         return;
@@ -409,6 +412,8 @@ void CBossBattle::DrawBarrier(Camera* cam) {
     if (!IsBattleActive() || !m_ready || !cam) {
         return;
     }
+
+    // バリアを置く地点ごとに地表の高さを求め、坂でも壁の下端を地面に合わせる。
     const GroundProjection ground(Ground::Current(), m_position.y);
     constexpr float bottom = 0.8f;
     const Vector3 wallHeight(0, 100, 0);

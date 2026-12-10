@@ -84,6 +84,7 @@ int main() {
         desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
         assert(SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &staging)));
 
+        // 頂点シェーダーでテスト用の形と入力色を固定し、ピクセルシェーダーが変えた色を測れるようにする。
         const char* vertexSource = R"(
 struct Pixel { float4 pos : SV_POSITION; float4 col : COLOR0; float2 tex : TEXCOORD0; };
 Pixel main(uint id : SV_VertexID) {
@@ -168,6 +169,7 @@ Pixel main(uint id : SV_VertexID) {
             assert(flash[i].w == texels[i].w && flash[i].x > flash[i].z && flash[i].z > flash[i].y + 0.15f);
         }
         assert(flash[0].x > flash[1].x && flash[1].x > flash[2].x);
+
         assert(variant[0].z > variant[0].x && variant[1].z > variant[1].x);
         assert(variant[0].z > variant[1].z && rare[0].x > rare[1].x);
         assert(rare[0].x > rare[0].z && variant[0] != rare[0]);

@@ -12,6 +12,8 @@ inline float LowHealthGlitchStrength(int hp, int maxHp) {
     if (maxHp <= 0 || hp >= startHp) {
         return 0;
     }
+
+    // 瀕死から撃破まで表示をつなぐため、残りHPが1以下の範囲は同じ最大強度を返す。
     if (hp <= 1) {
         return PeakLowHealthGlitchStrength;
     }

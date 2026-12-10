@@ -17,6 +17,8 @@ EyePixelInput main(VS_IN input)
     float4 worldPosition = mul(input.pos, World);
     float4 viewPosition = mul(worldPosition, View);
     output.position = mul(viewPosition, Projection);
+
+    // 瞳の模様を描く位置は眼球に固定する。陰影と光沢の計算にはカメラから見た位置と法線を渡す。
     output.localPosition = input.pos.xyz;
     output.viewPosition = viewPosition.xyz;
     output.viewNormal = mul(mul(float4(input.nrm.xyz, 0), World), View).xyz;

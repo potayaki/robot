@@ -173,6 +173,7 @@ void Camera::Update() {
                                     std::cos(m_cameraDirection) * m_previewRadius);
 }
 
+// 先に自機の位置を基準に追従位置を決める。その後で反動やボス戦の構図を加える。
 void Camera::UpdateFollow(const Vector3& player, float seconds) {
     const Ground* ground = Ground::Current();
     const Vector3 orbit(std::sin(m_cameraDirection), 0, std::cos(m_cameraDirection));
@@ -198,6 +199,8 @@ void Camera::UpdateFollow(const Vector3& player, float seconds) {
     const float decay = std::exp(-damping * seconds);
     m_impactTravel = (m_impactTravel + slope * seconds) * decay;
     m_impactVelocity = (m_impactVelocity - slope * (damping * seconds)) * decay;
+
+    // 衝撃が重なってもカメラが離れすぎないよう、移動量と外向きの速度を一緒に制限する。
     constexpr float maxTravel = 6.2f;
     const float travel = m_impactTravel.Length();
     if (travel > maxTravel) {
@@ -270,6 +273,7 @@ Vector3 Camera::FrameBoss(ViewPose& pose, const Vector3& player, const Vector3& 
                        seconds, weight);
 }
 
+// 森が視線を塞ぐときは、障害物と自機までの見通しを調べてカメラの位置を補正する。
 void Camera::AvoidScenery(ViewPose& pose, const Vector3& player, const Ground* ground, float seconds) {
     const CForestStage* forest = CForestStage::Current();
     if (!forest) {
@@ -288,6 +292,8 @@ void Camera::AvoidScenery(ViewPose& pose, const Vector3& player, const Ground* g
                                  std::lerp(23.0f, m_revealBounds.radius, revealBlend)};
     const Collision::Sphere boss =
         reveal && !returningToFight ? Collision::Sphere{lead.center, 0} : m_bossModel;
+
+    // 直前の位置が使えるときだけ移動先を予測する。瞬間移動や登場演出の寄りを速度として外挿しない。
     const bool continuous =
         m_hasSceneryPose && Vector3::DistanceSquared(m_lastSceneryPlayer, player) < 40.0f * 40.0f;
     const auto forecast = [&](Vector3 delta) {
@@ -361,6 +367,8 @@ void Camera::AvoidScenery(ViewPose& pose, const Vector3& player, const Ground* g
         m_hasSceneryPose = true;
         m_sceneryActive = true;
     };
+
+    // 遮る物が一瞬消えただけで元に戻すと、柱の縁で視点が左右に揺れる。見通せた時間をここで数える。
     m_sceneryClearTime = clear ? m_sceneryClearTime + seconds : 0.0f;
     if (clear && (m_sceneryClearTime >= WallHoldTime || m_sceneryOrbit < 0)) {
         const auto returning = advance(pose);
@@ -421,6 +429,8 @@ void Camera::AvoidScenery(ViewPose& pose, const Vector3& player, const Ground* g
                            std::cos(heading) * std::cos(pitch));
         const float distance = reveal && !returningToFight ? (std::max)(175.0f, focus.radius * 4.8f) : 175.0f;
         ViewPose shot{focus.center + boom * distance, focus.center};
+
+        // 見切れを直すためにカメラを引いた後、その位置を地面の上へ持ち上げると画角が変わる。必要な間だけ再調整する。
         for (int pass = 0; pass < 3; ++pass) {
             auto subjects = world;
             const Vector3 headroom =
@@ -453,6 +463,8 @@ void Camera::AvoidScenery(ViewPose& pose, const Vector3& player, const Ground* g
             const float ahead = moving ? obstruction(shot, true) : blocked;
             const ViewPose passage{Vector3::Lerp(previous.eye, shot.eye, 0.35f), shot.target};
             const float via = continuous ? obstruction(passage) : 0.0f;
+
+            // 今の位置で遮られる候補に最大の罰点を付ける。見通しが同程度なら先の移動や回り込みの小さい側を選ぶ。
             const float cost =
                 blocked * 1000.0f + ahead * 35.0f + via * 14.0f +
                 Vector3::Distance(lead.center, shot.eye) / 280.0f +
@@ -730,6 +742,7 @@ void Camera::SetTarget(DirectX::SimpleMath::Vector3 target) {
     m_target = target;
 }
 
+// 描画と照準が同じ視点を使えるよう、演出による補正を含めた位置と注視点を返す。
 Camera::ViewPose Camera::GetViewPose() const {
     ViewPose pose{m_position, m_target};
 #ifdef _DEBUG
@@ -781,9 +794,8 @@ bool Camera::GetMouseRay(DirectX::SimpleMath::Vector3& rayOrigin,
     const float halfWidth = Application::GetWidth() * 0.5f; //ウィンドウ幅の半分
     const float halfHeight = Application::GetHeight() * 0.5f; //ウィンドウ高さの半分
 
-    //-1.0 ～ 1.0 に正規化
+    // 入力側で画面の中心が原点、上が正の座標に直してある。縦横を半分の大きさで割ると、画面端が ±1 になる。
     const float ndcX = mouse.x / halfWidth;
-    // Y軸はウィンドウ座標と3D空間で上下逆転するため、マイナスをつける
     const float ndcY = mouse.y / halfHeight;
 
     // 3D空間での視野角とアスペクト比を考慮して、レイの方向を計算する

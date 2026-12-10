@@ -26,6 +26,8 @@ int EnemyTarget::OnWeaponHit(RunWeapon weapon, int damage, const DirectX::Simple
     const int previousHp = GetHp();
     m_hitReaction.Start(Game::GetInstance()->m_gameTime, incoming);
     OnHit(damage);
+
+    // 武器の戦績には実際に減ったHPを加える。残りHPを超えた分は集計から外れる。
     const int hpLost = previousHp - GetHp();
     CombatEvents::RecordWeaponDamage(weapon, hpLost);
     return hpLost;
@@ -62,8 +64,11 @@ void EnemyTarget::Defeat(int orbDropWeight, int presentChance) {
     if (IsDead()) {
         return;
     }
+
     // Destroy は死亡フラグを立てる。敵本体を一覧から取り除くのは更新後の Game::FlushObjects。
+    // 通知を受けて処理が始まる時点では、すでに死亡フラグが立っている。
     Destroy();
+
     // 位置・当たり判定・報酬をコピーして渡すので、受け手は撃破時点の値だけで演出やドロップを決められる。
     CombatEvents::NotifyEnemyDefeated({
         .position = m_position,

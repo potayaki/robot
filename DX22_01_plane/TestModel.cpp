@@ -68,6 +68,7 @@ struct TestModel::Resources {
     std::shared_ptr<EnemyTint> m_tint;
 };
 
+// 同じモデルが生きていればその参照を返し、最後の利用者が手放した後は読み込み直す。
 std::shared_ptr<TestModel> TestModel::AcquireShared(std::weak_ptr<TestModel>& cachedModel,
                                                     const char* modelFile, const char* textureDirectory) {
     if (auto model = cachedModel.lock()) {
@@ -133,6 +134,8 @@ void TestModel::DrawWorld(Camera* camera, Matrix world, const Color& tint, float
     Renderer::SetWorldMatrix(&world);
     m_shader.SetGPU();
     EnemyTintScope tintScope(m_resources->m_tint, tint, false, hitFlash);
+
+    // 描画範囲ごとに材質を切り替えるので、複数の材質を持つモデルを一体として描ける。
     m_resources->m_mesh.BeforeDraw();
 
     for (const auto& subset : m_resources->m_subsets) {

@@ -12,16 +12,20 @@ namespace EnemyCrowd {
     struct Neighbor {
         /// 隣の敵の判定球中心（ワールド座標）。分離にはXZだけを使う。
         DirectX::SimpleMath::Vector3 center;
+
         /// 隣の敵の判定半径（ワールド単位）。
         float radius;
+
         /// 同じ中心にいる個体を反対方向へ分けるための、個体ごとに異なる識別値。
         std::uintptr_t id;
     };
 
     /// 球が接触する距離よりわずかに近づけ、厳密な小なりの接触攻撃判定を維持する。
     inline constexpr float ContactRatio = 0.95f;
+
     /// 隣接する敵同士に残す余白（ワールド単位）。
     inline constexpr float BodyGap = 2.0f;
+
     /// 接近より分離を優先する強さ。半径が接する付近では反発を弱くする。
     inline constexpr float SeparationStrength = 60.0f;
 
@@ -39,6 +43,8 @@ namespace EnemyCrowd {
         }
         radius = (std::max)(0.0f, radius);
         const float contact = (radius + (std::max)(0.0f, playerRadius)) * ContactRatio;
+
+        // まず自分とプレイヤーの中心を地面に投影し、接触できる距離までの移動量を求める。
         Vector3 toward = player - position;
         toward.y = 0;
         const float distance = toward.Length();
@@ -92,7 +98,9 @@ namespace EnemyCrowd {
             separate(player, contact, 0);
         }
         Vector3 result = limitTravel(position + steering * limit);
+
         // 周囲から押されてもプレイヤーの中心までめり込まない。
+        // 移動先が接触距離より内側なら、今回の経路がプレイヤーの円に最初に触れる点まで戻す。
         Vector3 fromPlayer = result - player;
         fromPlayer.y = 0;
         const float finalDistance = fromPlayer.Length();

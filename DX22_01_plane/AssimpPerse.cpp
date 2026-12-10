@@ -139,6 +139,7 @@ namespace AssimpPerse {
             mtrl.Specular = specular;
             mtrl.Emission = emission;
             mtrl.Shiness = shiness;
+
             if (texpaths.size() == 0) {
                 mtrl.texturename = "";
             } else {
@@ -148,6 +149,7 @@ namespace AssimpPerse {
         }
     }
 
+    // 解析結果はこの名前空間内に保管する。次のモデルを読むときは前のモデルの結果を消す。
     void GetModelData(std::string filename, std::string texturedirectory) {
         //データを一度クリア
         g_vertices.clear(); // 頂点データ
@@ -245,7 +247,7 @@ namespace AssimpPerse {
             }
         }
 
-        // サブセット情報を生成
+        // 描画時に材質ごとに描き分けられるよう、各メッシュの頂点とインデックスの範囲を記録する。
         g_subsets.resize(pScene->mNumMeshes);
         for (unsigned int m = 0; m < g_subsets.size(); m++) {
             g_subsets[m].IndexNum = (unsigned int)g_indices[m].size();

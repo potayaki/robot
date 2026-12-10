@@ -43,6 +43,8 @@ void CMushroomEnemy::Update() {
     Vector3 direction = player->position - m_position;
     direction.y = 0;
     const float distance = direction.Length();
+
+    // 自機までの水平距離を使って、導火線の状態とこのフレームで進める距離を一緒に求める。
     const float travel = m_fuse.Update(GameTime::DeltaSeconds(), distance);
     if (travel > 0 && distance > 0.0001f) {
         m_position += direction * (travel / distance);
@@ -86,6 +88,8 @@ void CMushroomEnemy::OnHit(int& damage) {
     if (IsDead() || damage <= 0) {
         return;
     }
+
+    // 自爆前に武器で倒した場合は、傘が地面に倒れる演出と通常の撃破報酬へ進む。
     m_hp -= SupportedIncomingDamage(damage);
     if (m_hp <= 0) {
         MushroomGhostDeath::SpawnMushroom(

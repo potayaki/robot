@@ -15,6 +15,7 @@ using namespace DirectX::SimpleMath;
 //=======================================
 void Ground::Init() {
     m_craters = {};
+
     // 4つの頂点で1枚の平らな床を作る
     m_vertices.resize(4);
 
@@ -98,12 +99,15 @@ std::optional<float> Ground::FirstHit(const Vector3& from, const Vector3& to, fl
     if (gap <= 0) {
         return 0.0f;
     }
+
     // 地面の三角形の辺は X、Z、X+Z がセル幅の整数倍になる直線上にある。
     // 線分をこれらの辺で区切ると、各区間の地表との高低差は一次式で解ける。
     const Vector3 delta = to - from;
     const std::array<double, 3> start{from.x, from.z, double(from.x) + from.z};
     const std::array<double, 3> travel{delta.x, delta.z, double(delta.x) + delta.z};
     std::array<double, 3> next, stride{};
+
+    // クレーターがある地表は細かい格子で調べ、通常の地形では元の格子の間隔を使う。
     const int cellSize = m_craters.Offsets().empty() ? ForestLayout::TerrainCell : ForestCraterField::Cell;
     next.fill(std::numeric_limits<double>::infinity());
     for (size_t i = 0; m_forestSurface && i < next.size(); ++i) {
@@ -138,6 +142,7 @@ void Ground::Draw(Camera* cam) {
     if (m_forestSurface) {
         return;
     }
+
     //カメラを選択する
     cam->SetCamera();
 

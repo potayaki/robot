@@ -7,6 +7,7 @@
 // 焼き付けた射撃ポーズ。台座の回転は呼び出し側の行列から一度だけ受け取る。
 class TitleRobotFigure {
 public:
+    // 開始演出の時刻と反動を受け取り、表示中の機体とその影で同じ発砲姿勢を再現する。
     struct FirePose {
         float sensor = 0;
         float recoil = 0;
@@ -15,6 +16,8 @@ public:
 
     bool Init();
     void Draw(const DirectX::SimpleMath::Matrix& world, const FirePose& pose);
+
+    // 本体と左右の銃身の深度を影用に描く。銃口の光は影を落とさない。
     void DrawBodyDepth(const DirectX::SimpleMath::Matrix& world, float recoil);
 
 private:

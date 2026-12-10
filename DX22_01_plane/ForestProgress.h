@@ -1,4 +1,5 @@
 ﻿/// @brief 各エリアのボス撃破、3つの門の開門演出、城内の最終戦の進行。
+
 #pragma once
 #include "BossCatalog.h"
 #include "ForestLayout.h"
@@ -8,10 +9,13 @@
 class ForestGateProgress {
     /// 各門に対応するエリアのボスを順に倒したか。
     std::array<bool, ForestLayout::GateCount> m_unlocked{};
+
     /// 各門の開門演出の進行率（0～1）。
     std::array<float, ForestLayout::GateCount> m_openAmount{};
+
     /// 城内でマッシュルームキングを倒し、最後のゴーストロードへ進んだか。
     bool m_keepMushroomDefeated = false;
+
     /// 城内の最後のボスを倒してステージを完了したか。
     bool m_complete = false;
 
@@ -24,6 +28,8 @@ public:
         if (index > static_cast<size_t>(OpenGateCount()) || IsAreaCleared(area) || kind != NextBoss(area)) {
             return false;
         }
+
+        // 城内のキノコ撃破で最終ボスへ進み、その撃破でクリアが確定する。他エリアでは次の門を開ける。
         if (area == ForestLayout::Area::Keep) {
             if (kind == BossKind::Mushroom) {
                 m_keepMushroomDefeated = true;

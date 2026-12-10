@@ -16,7 +16,7 @@
 # Mono auto generated files
 mono_crash.*
 
-# Build results
+# ビルドで作り直せる実行ファイルや中間出力のフォルダーは Git の管理から外す。
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/

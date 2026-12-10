@@ -46,8 +46,9 @@ Application::~Application() {
 // 実行
 //-----------------------------------------------------------------------------
 void Application::Run() {
+    // 保存した表示設定を先に読み、最初のウィンドウ作成にも反映する。
     GameSettings::Load();
-    //初期化
+
     bool okfg = InitApp();
     if (okfg) {
         MainLoop();
@@ -134,6 +135,8 @@ void Application::ApplyDisplayMode(bool fullscreen) {
     if (!GetMonitorInfoW(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
         return;
     }
+
+    // 全画面ではモニター全体を覆う。ウィンドウ表示では枠の分を足して、ゲームを描く内側の大きさを確保する。
     DWORD style = fullscreen ? (WS_POPUP | WS_MINIMIZEBOX) : WS_OVERLAPPEDWINDOW;
     RECT bounds = monitor.rcMonitor;
     if (!fullscreen) {
@@ -180,6 +183,8 @@ void Application::MainLoop() {
             if (msg.message == WM_QUIT) {
                 break;
             }
+
+            // Windowsの入力や終了要求はここでウィンドウ側に渡す。メッセージがなくなるとゲームを進める。
             TranslateMessage(&msg);
             DispatchMessage(&msg);
             continue;
@@ -187,6 +192,8 @@ void Application::MainLoop() {
 
         LARGE_INTEGER current{};
         QueryPerformanceCounter(&current);
+
+        // 終了確認をキャンセルした直後は時計の基準だけ戻す。確認にかかった時間で敵や弾が飛ぶのを防ぐ。
         if (resumeAfterCloseDialog) {
             previous = current;
             resumeAfterCloseDialog = false;
@@ -223,6 +230,8 @@ void Application::MainLoop() {
 //-----------------------------------------------------------------------------
 LRESULT CALLBACK Application::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     static bool isMessageBoxShowed = false;
+
+    // 設定パネルなどが入力を処理したときは、そのメッセージをゲーム側で二重に処理しない。
     if (ImGui::GetCurrentContext() && ImGui_ImplWin32_WndProcHandler(hWnd, uMsg, wParam, lParam)) {
         return true;
     }
@@ -234,6 +243,7 @@ LRESULT CALLBACK Application::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 
         case WM_CLOSE: // 「x」ボタンが押されたら
         {
+            // 確認ダイアログを表示している間は、新しい終了確認を重ねて開かない。
             if (!isMessageBoxShowed) {
                 isMessageBoxShowed = true;
                 const int choice = MessageBoxW(hWnd, L"ゲームを終了しますか？", L"ゲーム終了",
@@ -254,6 +264,8 @@ LRESULT CALLBACK Application::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
                 const bool titlePanelOpen = ImGui::GetCurrentContext() && game &&
                                             dynamic_cast<TitleScene*>(game->GetScene()) &&
                                             ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+
+                // lParam の 30 ビット目は直前の押下状態。最初の一押しだけを終了要求として扱う。
                 if (!titlePanelOpen && (lParam & (1L << 30)) == 0) {
                     PostMessage(hWnd, WM_CLOSE, 0, 0);
                 }

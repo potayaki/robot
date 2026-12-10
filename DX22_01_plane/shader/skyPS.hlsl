@@ -5,7 +5,7 @@ cbuffer SkyBuffer : register(b7)
     float4 RayForward;
     float4 TintA;
     float4 TintB;
-    float4 SkyParameters; // blend, brightness, rotation A, rotation B
+    float4 SkyParameters; // 空の切り替えの進行度、明るさ、前後のパノラマの回転角。
 };
 
 Texture2D PreviousSky : register(t0);
@@ -16,13 +16,14 @@ float3 ReadSky(Texture2D panorama, float3 direction, float rotation, float4 tint
 {
     float s, c;
     sincos(rotation, s, c);
-    // Inverse yaw. Source panoramas use +Y up, -Z ahead; this game is left-handed.
+
+    // 空の画像を回転させた分だけ視線を逆向きに回し、その経度と緯度をパノラマ画像の位置に直す。
     float3 d = float3(c * direction.x - s * direction.z, direction.y,
                      s * direction.x + c * direction.z);
     float2 uv = float2(0.5 - atan2(d.z, d.x) / 6.28318530718,
                        acos(clamp(d.y, -1.0, 1.0)) / 3.14159265359);
 
-    // Correct the longitude derivative at the wrap seam to avoid a blurry vertical line.
+    // 左右の継ぎ目では UV が1から0へ戻る。微分の整数分を除き、そこだけ大きくぼけるのを防ぐ。
     float2 dx = ddx(uv);
     float2 dy = ddy(uv);
     dx.x -= round(dx.x);
@@ -35,6 +36,8 @@ float3 ReadSky(Texture2D panorama, float3 direction, float rotation, float4 tint
 float4 main(float4 position : SV_POSITION, float3 direction : TEXCOORD0) : SV_Target
 {
     direction = normalize(direction);
+
+    // 切り替え前後の空を同じ視線で読み、指定された進行度で混ぜると空の色が連続して変わる。
     float3 a = ReadSky(PreviousSky, direction, SkyParameters.z, TintA);
     float3 b = ReadSky(CurrentSky, direction, SkyParameters.w, TintB);
     return float4(saturate(lerp(a, b, SkyParameters.x) * SkyParameters.y), 1);

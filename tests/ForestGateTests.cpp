@@ -43,6 +43,7 @@ namespace {
         assert(!restarted.IsUnlocked() && !restarted.IsOpen());
     }
 
+    // 複数の部屋を順に進み、撃破したボスと通れるようになった門の対応を確認する。
     void CheckSequentialProgress() {
         ForestGateProgress progress;
         int clearRequests = 0;
@@ -148,6 +149,7 @@ namespace {
         assert(ForestLayout::GetArea(beyond, 100) == Area::Keep);
     }
 
+    // 同じ門に両方向から近づき、一度に大きく動いても閉じた門を通り抜けないか調べる。
     void CheckGateMovement(int gate) {
         const float gateZ = ForestLayout::GatePositions[gate];
         const float gateX = ForestLayout::GateCentersX[gate];

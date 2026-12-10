@@ -61,6 +61,8 @@ namespace BossFraming {
         const float keep = std::exp(-returnRate * (std::max)(seconds, 0.0f));
         float retreat = (std::max)(
             {0.0f, previousShift.z * keep, horizontal.RequiredRetreat(), vertical.RequiredRetreat()});
+
+        // 左右・上下が枠内でもカメラに近すぎると手前で像が切れる。球の手前側まで確認する。
         for (const auto& subject : subjects) {
             retreat = (std::max)(retreat, nearPlane + subject.radius - subject.center.z);
         }
@@ -68,6 +70,7 @@ namespace BossFraming {
                 vertical.ConstrainPan(previousShift.y * keep, retreat), retreat};
     }
 
+    // プレイヤーとボスの中心をそれぞれ半径付きの球として渡し、二体の体全体が入る画角を求める。
     inline Vector3 Fit(const Vector3& playerView, const Vector3& bossView, float bossRadius,
                        float verticalFieldOfView, float aspect, const Vector3& previousShift, float seconds) {
         const std::array<Collision::Sphere, 2> subjects{{{playerView, 23.0f}, {bossView, bossRadius}}};

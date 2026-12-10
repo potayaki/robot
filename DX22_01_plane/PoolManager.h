@@ -9,6 +9,7 @@ template <typename T, int Capacity> class PoolManager : public Object {
 private:
     /// プールが所有する全要素。非アクティブな要素も、次の発射やエフェクト生成まで保持する。
     std::vector<T*> m_pool;
+
     /// 空きがないときに次に使い直す要素の番号。末尾まで使ったら先頭に戻る。
     int m_nextReuseIndex = 0;
 
@@ -68,6 +69,7 @@ public:
             }
         }
 
+        // 空きがないときは前回と別の枠から順に上書きし、同じ枠だけが繰り返し使われるのを避ける。
         T* obj = m_pool[m_nextReuseIndex];
         obj->SetActive(true);
         m_nextReuseIndex = (m_nextReuseIndex + 1) % Capacity;

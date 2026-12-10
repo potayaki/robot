@@ -1,6 +1,6 @@
 #include "common.hlsl"
 
-// Each vertex of this rigid mech follows exactly one bone.
+// ロボットの装甲は硬い部品として動く。各頂点に割り当てた1本の骨で位置と法線を変換する。
 cbuffer RobotBones : register(b6)
 {
     matrix Bones[128];
@@ -35,7 +35,8 @@ RobotPixel main(ROBOT_IN input)
     float3 normal = normalize(mul(mul(float4(input.nrm, 0), Bones[input.bone]), World).xyz);
     float diffuse = saturate(-dot(light.Direction.xyz, normal));
     output.col.xyz = input.col.xyz * (diffuse * light.Diffuse.xyz + light.Ambient.xyz) + material.Emission.xyz;
-    // Light nearby barrel and armor faces for the instant the gun fires.
+
+    // 発射した側の銃口からの距離と面の向きで光量を決め、近くの砲身と装甲に橙色の反射を足す。
     [unroll] for (int side = 0; side < 2; ++side)
     {
         if (MuzzleLights[side].w > 0)
@@ -50,6 +51,8 @@ RobotPixel main(ROBOT_IN input)
     }
     output.col.a = input.col.a * material.Diffuse.a;
     output.tex = input.tex;
+
+    // 被弾時だけカメラに対する面の傾きを計算する。ピクセル側はこの値で装甲の縁を強く光らせる。
     output.hit = 0;
     if (HitFlash.x > 0)
     {

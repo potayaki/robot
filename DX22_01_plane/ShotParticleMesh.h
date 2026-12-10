@@ -10,6 +10,7 @@
 namespace ShotParticleMesh {
     using DirectX::SimpleMath::Vector3;
 
+    // 各形状は同じ配列の末尾に頂点を追加し、描画時にはこの範囲だけを指定する。
     struct Range {
         /// 共有頂点バッファ内の開始頂点と頂点数。
         UINT first = 0;
@@ -26,6 +27,8 @@ namespace ShotParticleMesh {
                       float halfY, float halfZ, float rootLight, float bodyLight, float tipLight) {
         const std::array<Vector3, 4> rim{Vector3(0, halfY, 0), Vector3(0, 0, halfZ), Vector3(0, -halfY, 0),
                                          Vector3(0, 0, -halfZ)};
+
+        // 隣り合う二点を根元と先端の両方につなぎ、一周すると閉じた立体になる。
         for (size_t i = 0; i < rim.size(); ++i) {
             const auto a = Vertex(widest + rim[i], bodyLight);
             const auto b = Vertex(widest + rim[(i + 1) % rim.size()], bodyLight);
@@ -43,6 +46,7 @@ namespace ShotParticleMesh {
             Spike(vertices, {}, Vector3(0.20f, 0, 0) + lateral * 0.17f,
                   Vector3(lengths[i], 0, 0) + lateral * 0.5f, 0.12f, 0.12f, 0.65f, 0.32f, 0);
         }
+
         Spike(vertices, {}, {0.19f, 0, 0}, {1, 0, 0}, 0.23f, 0.23f, 1, 0.95f, 0.12f);
         return {first, static_cast<UINT>(vertices.size()) - first};
     }

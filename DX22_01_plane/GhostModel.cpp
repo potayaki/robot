@@ -1,5 +1,6 @@
 ﻿/// @file GhostModel.cpp
 /// @brief FBXの材質色を保ったGhostと半透明の支援線を描く。
+
 #include "GhostModel.h"
 #include "EnemyTint.h"
 #include "FbxImportSettings.h"
@@ -14,10 +15,12 @@ using namespace DirectX::SimpleMath;
 namespace {
     /// 支援線・霊弾は外側と芯の2枚の板で構成する。
     constexpr size_t BeamVertexCount = 12;
+
     /// ボスの霊弾は中心の扇、3本のグラデーション帯と後方の尾で構成する。
     constexpr size_t BossSpiritSegments = 20;
     constexpr size_t BossSpiritVertexCount = BossSpiritSegments * (3 + 3 * 6) + 6;
     constexpr float BossSpiritTrailSeconds = 0.19f;
+
     /// ほどける3本の光の筋。各区間は中心線の両側の四角形で描く。
     constexpr int UnravelStrands = 3;
     constexpr int UnravelSegments = 10;
@@ -122,6 +125,7 @@ bool GhostModel::Init() {
 void GhostModel::Draw(Camera* camera, Vector3 center, float yaw, float scale, const Color& tint,
                       float hitFlash) {
     camera->SetCamera();
+
     // 元モデルは-Z方向が顔。プレイヤーへ向く角度は+Z基準。
     Matrix world = Matrix::CreateScale(scale) * Matrix::CreateRotationY(yaw + DirectX::XM_PI) *
                    Matrix::CreateTranslation(center);
@@ -258,6 +262,8 @@ void GhostModel::DrawBeam(Camera* cam, Vector3 start, Vector3 end, float width, 
 
 void GhostModel::DrawBossSpirit(Camera* camera, Vector3 center, Vector3 velocity, float radius) {
     camera->SetCamera();
+
+    // カメラの右と上を使って霊弾の正面を作る。どの方向から見ても弾頭が手前に見える。
     const Matrix inverseView = camera->GetViewMatrix().Invert();
     const Vector3 right = inverseView.Right() * radius;
     const Vector3 up = inverseView.Up() * radius;
@@ -305,6 +311,7 @@ void GhostModel::DrawBossSpirit(Camera* camera, Vector3 center, Vector3 velocity
 }
 
 void GhostModel::DrawEffectVertices(Shader& shader, EBlendState blend) {
+    // ビームや霊弾が今回組み立てた頂点列を、共用の描画バッファへ転送する。
     m_buffer.Modify(m_vertices);
 
     ID3D11DeviceContext* context = Renderer::GetDeviceContext();
@@ -324,6 +331,7 @@ void GhostModel::DrawEffectVertices(Shader& shader, EBlendState blend) {
     context->IAGetPrimitiveTopology(&previousTopology);
 
     Renderer::SetBlendState(blend);
+
     // このプロジェクトのfalse設定は、深度テストを残して深度の書き込みだけを止める。
     // 地形や敵に隠れる部分は隠しつつ、透明な光で他の描画を遮らないようにする。
     Renderer::SetDepthEnable(false);

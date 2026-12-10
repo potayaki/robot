@@ -9,7 +9,9 @@ class Mesh {
 protected:
     /// 頂点座標群
     std::vector<VERTEX_3D> m_vertices;
+
     /// インデックスデータ群
+    /// 各値は m_vertices の添字。同じ頂点を別の三角形でも共有できる。
     std::vector<unsigned int> m_indices;
 
 public:

@@ -20,6 +20,7 @@ public:
         return m_active;
     }
 
+    // 通算撃破数から前のボス戦終了時の記録を引き、次のボスに必要な残り数を求める。
     int RemainingKills(int kills) const {
         const int earned = (std::max)(0, kills - m_checkpointKills);
         return (std::max)(0, (std::max)(1, m_killsPerBoss) - earned);
@@ -47,6 +48,8 @@ namespace BossArena {
         using DirectX::SimpleMath::Vector3;
         Vector3 offset = position - center;
         offset.y = 0.0f;
+
+        // 壁の内側に体全体が収まるよう、中心が進める距離から当たり判定の半径を差し引く。
         const float limit = (std::max)(0.0f, radius - bodyRadius);
         const float distance = offset.Length();
         if (distance <= limit || distance <= 0.00001f) {

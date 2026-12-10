@@ -43,12 +43,16 @@ public:
                            const Collision::Sphere& target, float blastScale = 1.0f,
                            bool* fullHit = nullptr) {
         const float squaredDistance = (center - target.center).LengthSquared();
+
+        // 敵の中心が境界より外でも、体の端が爆風に触れれば届くように敵の半径を足す。
         const float fullRadius = UpgradeBalance::BaseMissileFullDamageRadius * blastScale + target.radius;
         const float outerRadius = UpgradeBalance::BaseMissileBlastRadius * blastScale + target.radius;
         const bool full = damage > 0 && squaredDistance <= fullRadius * fullRadius;
         if (fullHit) {
             *fullHit = full;
         }
+
+        // 外周より遠い敵のダメージはゼロ。内側では爆心に近い帯と外周の帯で威力を変える。
         if (damage <= 0 || squaredDistance > outerRadius * outerRadius) {
             return 0;
         }

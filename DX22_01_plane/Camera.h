@@ -137,12 +137,13 @@ private:
 #endif
 
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 視点を開始位置に置き、前のシーンの反動とボス演出をリセットする。
     void Init();
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 自機の追従やボスの演出に合わせて、視点と注視点を次の位置へ進める。
     void Update();
     void SetCamera(int mode = 0);
-    /// 使用した資源を解放して終了する。
+
     void Uninit();
 #ifdef _DEBUG
     void SetDebugFreeCamera(bool enabled);

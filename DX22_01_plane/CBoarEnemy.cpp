@@ -100,6 +100,8 @@ void CBoarEnemy::Update() {
         m_model->Update(BoarMotion::Idle, dt);
         return;
     }
+
+    // 突進の開始位置を動く前に控える。あとで開始位置から終了位置までの接触を調べる。
     const Vector3 previousPosition = m_position;
     auto movement = m_charge.Update(dt, m_position, player->position, m_chargeStartRange);
     for (auto forest : Game::GetInstance()->GetObjects<CForestStage>()) {
@@ -118,6 +120,7 @@ void CBoarEnemy::Update() {
     const auto direction = m_charge.Direction();
     m_rotation.y = std::atan2(direction.x, direction.z);
 
+    // 突進で通過した分だけを判定し、一度当たった突進では再びダメージを与えない。
     if (movement.charged && !m_charge.HasHit()) {
         movement.start.y = standingHeight(movement.start);
         movement.end.y = standingHeight(movement.end);
@@ -131,6 +134,7 @@ void CBoarEnemy::Update() {
         }
     }
 
+    // 行動状態をモデルの動作に対応させる。追跡中でも動けなかったフレームは待機姿勢にする。
     BoarMotion motion = BoarMotion::Run;
     switch (m_charge.GetState()) {
         case BoarCharge::State::Chase:

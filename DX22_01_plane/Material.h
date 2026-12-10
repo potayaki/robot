@@ -16,6 +16,7 @@ class Material {
 
     /// 描画時に使用する色・反射・テクスチャ有効状態。
     MATERIAL m_material{};
+
     /// 材質の各パラメータをGPUへ渡す定数バッファ。
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_pConstantBufferMaterial;
 
@@ -43,6 +44,7 @@ public:
             return false;
         }
 
+        // 材質情報を CPU 側へ保持し、描画時に同じ値をシェーダーの定数バッファへ転送できるようにする。
         m_material.Ambient = mtrl.Ambient;
         m_material.Diffuse = mtrl.Diffuse;
         m_material.Speclar = mtrl.Speclar;
@@ -55,7 +57,7 @@ public:
         return true;
     }
 
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// 保持している色や反射の値を GPU へ転送し、両シェーダーの定数バッファ b4 に設定する。
     void Update() {
         ConstantBufferMaterial cb{};
 
@@ -92,6 +94,7 @@ public:
         ID3D11DeviceContext* devcontext;
         devcontext = Renderer::GetDeviceContext();
 
+        // この描画で使う材質を GPU に送り、頂点とピクセルの両方から同じ b4 を参照できるようにする。
         devcontext->UpdateSubresource(m_pConstantBufferMaterial.Get(), 0, nullptr, &cb, 0, 0);
 
         // コンスタントバッファ4をｂ4レジスタへセット（頂点シェーダー用）
@@ -101,7 +104,7 @@ public:
         devcontext->PSSetConstantBuffers(4, 1, m_pConstantBufferMaterial.GetAddressOf());
     }
 
-    /// 使用した資源を解放して終了する。
+    /// 材質バッファは ComPtr が所有し、Material の破棄時に解放する。
     void Uninit() {}
 
     void SetDiffuse(DirectX::XMFLOAT4 diffuse) {

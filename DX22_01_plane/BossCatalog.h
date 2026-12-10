@@ -12,6 +12,7 @@ enum class BossKind {
     Ghost,
     Count
 };
+
 inline constexpr int BossTypeCount = static_cast<int>(BossKind::Count);
 
 /// 森の出現順に設定した最大HP。終盤の火力に合わせるが、プレイヤーの装備では変化させない。
@@ -66,6 +67,7 @@ public:
         m_next = kind;
     }
 
+    // 倒した種類を記録して次の候補へ進む。再戦時も撃破済みの印は一種類につき一つだけ残る。
     void RecordDefeat(BossKind kind) {
         m_defeated.set(static_cast<size_t>(kind));
         m_next = static_cast<BossKind>((static_cast<int>(kind) + 1) % BossTypeCount);

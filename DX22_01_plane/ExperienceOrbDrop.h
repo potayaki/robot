@@ -1,4 +1,5 @@
 ﻿/// @brief 敵を倒した地点から散る経験値の粒の個数・価値・初速を決める。
+
 #pragma once
 #include "ExperienceOrb.h"
 #include <random>
@@ -10,6 +11,7 @@ inline void AppendExperienceOrbDrop(std::vector<ExperienceOrb>& orbs,
     if (dropWeight <= 0) {
         return;
     }
+
     // 8粒・9粒の重みは各1。強い敵ほど10粒が出やすく、各粒の価値は同じ範囲で抽選する。
     std::discrete_distribution<int> extraOrbs({1.0, 1.0, static_cast<double>(dropWeight)});
     const int count = 8 + extraOrbs(random);
@@ -18,6 +20,8 @@ inline void AppendExperienceOrbDrop(std::vector<ExperienceOrb>& orbs,
     std::uniform_real_distribution<float> sectorJitter(-0.22f, 0.22f);
     std::uniform_real_distribution<float> outwardSpeed(24.0f, 50.0f);
     std::uniform_real_distribution<float> upwardSpeed(35.0f, 56.0f);
+
+    // 全体をランダムに回した後、一周を粒の数だけ分割して同じ向きへの偏りを抑える。
     const float rotation = turn(random);
     const float sector = DirectX::XM_2PI / count;
     for (int i = 0; i < count; ++i) {

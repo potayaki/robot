@@ -34,6 +34,7 @@ void CSpanner::UnloadResource() {
 }
 
 void CSpanner::Init() {
+    // 共有モデルの準備と同時出現数を先に確認し、表示できないスパナを取得対象に残さない。
     if (!m_sharedModel || m_instanceCount >= MaxCount) {
         Destroy();
         return;
@@ -84,6 +85,8 @@ void CSpanner::Update() {
         m_position.y = ground->HeightAt(m_position.x, m_position.z);
     }
     m_elapsed += GameTime::DeltaSeconds();
+
+    // 回復が必要な自機だけが拾える。HP が満タンならスパナを地面に残す。
     for (auto player : Game::GetInstance()->GetObjects<CPlayer>()) {
         if (player->IsDead() || player->GetHp() <= 0 || player->GetHp() >= player->GetMaxHp()) {
             continue;

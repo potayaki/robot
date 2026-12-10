@@ -86,6 +86,7 @@ Game::~Game() {
 void Game::Init() {
     //インスタンス作成
     m_instance = new Game;
+
     // 描画初期化処理
     Renderer::Init();
     Input::Create();
@@ -123,6 +124,8 @@ void Game::Init() {
 // 更新
 void Game::Update(double elapsedSeconds) {
     static int slowMoLevel = 1;
+
+    // 切り替えを予約したフレームの先頭で新しいシーンを作る。ロードを挟んだ時間は移動や衝突の計算から外す。
     const bool sceneChanged = m_instance->m_sceneChangePending;
     const bool discardElapsed = sceneChanged || m_instance->m_skipNextElapsed;
     m_instance->m_skipNextElapsed = sceneChanged;
@@ -130,6 +133,7 @@ void Game::Update(double elapsedSeconds) {
         m_instance->ApplySceneChange();
         FlushObjects();
         slowMoLevel = 1;
+
         // 読み込み時間や前画面の入力を新しいプレイへ持ち越さない。
     }
     if (discardElapsed) {
@@ -152,9 +156,11 @@ void Game::Update(double elapsedSeconds) {
     // スロー再生はフレームを間引かず、ゲーム内で進む秒数を小さくする。
     // 一時停止中も毎フレーム計測し、再開時に停止時間を加算しない。
     GameTime::BeginFrame(elapsedSeconds, 1.0f / slowMoLevel, paused);
+    // 勝利バナーは実時間で計るため、スロー再生中に倒しても終了画面までの待ち時間は同じ。
     if (m_instance->m_finalVictory.AdvanceBanner(GameTime::UnscaledDeltaSeconds())) {
         m_instance->ChangeScene(GAME_CLEAR);
     }
+
     // 低FPSで戦闘を複数回更新しても、今回の被弾は最初の描画で明るく見せる。
     if (player) {
         player->AdvanceHitFlash(GameTime::UnscaledDeltaSeconds());
@@ -164,6 +170,7 @@ void Game::Update(double elapsedSeconds) {
         Input::ConsumeTriggers();
     }
 
+    // 入力を一度読んだ後、経過時間を分割して戦闘を更新する。下の UI はこのループを抜けてから一度だけ組み立てる。
     while (GameTime::NextStep()) {
         if (m_instance->IsFinishingStage()) {
             // 撃破時の視点と戦績を保つ。残っている爆発・粒子・電撃だけは最後まで動かす。
@@ -198,10 +205,13 @@ void Game::Update(double elapsedSeconds) {
             }
             continue;
         }
+
         //シーン更新
         m_instance->m_scene->Update();
+
         // シーンが切り替わった場合は、破棄済みのプレイヤーを参照しない。
         player = m_instance->FindPlayer();
+
         // 自機が照準を計算する前に、このステップの視点を確定する。以降で発生した射撃・着弾の反動は次の更新で反映する。
         m_instance->m_camera.Update();
 
@@ -213,11 +223,12 @@ void Game::Update(double elapsedSeconds) {
         // ゲームと同じ実測秒数で空も進める。一時停止・レベルアップ中は昼夜も止まる。
         m_instance->m_sky.Update(GameTime::DeltaSeconds());
 
-        // テストオブジェクト更新
+        // ステージに登録された自機・敵・弾などを順に更新する。
         for (auto& a : m_instance->m_objects) {
             if (!a->IsDead()) {
                 a->Update();
             }
+
             // 更新途中でレベルアップした場合も、それ以降の敵から被弾させない。
             if (m_instance->m_sceneChangePending || m_instance->IsFinishingStage() ||
                 (player && (player->GetHp() <= 0 || player->IsGameplayPaused()))) {
@@ -272,6 +283,7 @@ void Game::Update(double elapsedSeconds) {
 #ifdef _DEBUG
     // 数字キー1～3は報酬選択に使用するため、以前のHPデバッグショートカットは廃止。
     std::vector<CPlayer*> GUIPlayer = GetInstance()->GetObjects<CPlayer>();
+
     // Debugの一時停止中もCollisionや各種数値を確認・変更できるように表示する。
     if (!m_instance->m_gameOver && !GUIPlayer.empty() &&
         (!GUIPlayer[0]->IsGameplayPaused() || GUIPlayer[0]->IsDebugPaused())) {
@@ -302,6 +314,7 @@ void Game::Update(double elapsedSeconds) {
             //  ミサイルの最大数を変更するスライダー
             //-------------------------------------------------------------------------------------------
             int currentRocket = GUIPlayer[0]->getCurRocket();
+
             //1から20までの範囲でスライダーを作成※MaxRocketは20なので、20以上に設定しても20に制限される
             if (ImGui::SliderInt("Current Rocket", &currentRocket, 1, 20)) {
                 // UI上で数値が変更されたら、プレイヤーのミサイル数にセットし直す
@@ -324,6 +337,7 @@ void Game::Update(double elapsedSeconds) {
                         GUIPlayer[0]->GetMissileTime());
 
             ImGui::Text("GameTime:%.2f", GetInstance()->m_gameTime);
+
             // 成長UIと実際の箱の取得を、待ち時間なしで確認するためのデバッグ操作。
             if (ImGui::Button("Test kill (drop EXP orbs)")) {
                 GUIPlayer[0]->OnEnemyDefeated(GUIPlayer[0]->GetPosition(), 1);
@@ -349,6 +363,7 @@ void Game::Update(double elapsedSeconds) {
             std::vector<ParticleManager*> pMgrs = GetInstance()->GetObjects<ParticleManager>();
             if (!pMgrs.empty()) {
                 int active = pMgrs[0]->GetActiveCount();
+
                 // 500は最大数。プログレスバーで視覚的に表示！
                 ImGui::Text("Particles:");
                 float MAX = ParticleManager::MAXSIZE;
@@ -360,6 +375,7 @@ void Game::Update(double elapsedSeconds) {
                 int active = bMgrs[0]->GetActiveCount();
                 ImGui::Text("Bullets:");
                 float maxCount = (float)BulletManager::MAXSIZE;
+
                 // わかりやすいように色を変えることもできます（例：黄色）
                 ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.8f, 0.8f, 0.0f, 1.0f));
                 ImGui::ProgressBar((float)active / maxCount, ImVec2(0.0f, 0.0f));
@@ -371,6 +387,7 @@ void Game::Update(double elapsedSeconds) {
                 int active = mMgrs[0]->GetActiveCount();
                 ImGui::Text("Missiles:");
                 float maxCount = (float)MissileManager::MAXSIZE;
+
                 // ミサイルは赤色にしてみる
                 ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
                 ImGui::ProgressBar((float)active / maxCount, ImVec2(0.0f, 0.0f));
@@ -395,6 +412,7 @@ void Game::Update(double elapsedSeconds) {
                 enemy->SetScale(1.0f, 1.0f, 1.0f);
             }
             ImGui::EndDisabled();
+
             //-------------------------------------------------------------------------------------------
             //  スローモーションスライダー
             //-------------------------------------------------------------------------------------------
@@ -406,6 +424,7 @@ void Game::Update(double elapsedSeconds) {
             if (ImGui::DragFloat3("Camera Offset", offsetArr, 0.5f)) {
                 cam->Setoffset(DirectX::SimpleMath::Vector3(offsetArr[0], offsetArr[1], offsetArr[2]));
             }
+
             //-------------------------------------------------------------------------------------------
             // 当たり判定のサイズをリアルタイムに変更するスライダー
             //-------------------------------------------------------------------------------------------
@@ -517,7 +536,7 @@ void Game::FlushObjects() {
         return false;
     });
 
-    //追加待ちオブジェクトの追加
+    // 更新中に生まれた弾や敵はここで所有権を本体の一覧へ移す。これなら更新ループの途中で一覧が伸びない。
     for (auto& addObj : m_instance->m_addObjects) {
         m_instance->m_objects.emplace_back(std::move(addObj));
     }
@@ -557,6 +576,7 @@ void Game::Draw() {
     if (m_instance->m_scene) {
         m_instance->m_scene->Draw(&m_instance->m_camera);
     }
+
     // 地形の深度で手前の壁を判定しつつ、奥の敵には爆発の色を重ねる。
     for (auto& a : m_instance->m_objects) {
         if (!a->IsDead() && isEffect(a.get())) {
@@ -652,6 +672,7 @@ void Game::Draw() {
             }
         }
     }
+
     // 命中後に敵が移動・消滅しても、着弾時の爆心・命中位置と実際の半径を表示する。
     for (auto* manager : m_instance->GetObjects<ExplosionManager>()) {
         if (!manager->m_debugShowMissileBlast) {
@@ -688,6 +709,7 @@ void Game::Draw() {
         m_instance->m_lowHealthGlitch.Draw(LowHealthGlitchStrength(player->GetHp(), player->GetMaxHp()),
                                            glitchTime);
     }
+
     // Collisionの線でHP・クロスヘア・ミニマップを隠さないよう、HUDは最後に重ねる。
     Renderer::SetDepthEnable(false);
     if (!m_instance->IsFinishingStage()) {
@@ -729,6 +751,7 @@ void Game::Uninit() {
     ImGui::DestroyContext();
 
     Input::Release();
+
     // 描画終了処理
     Renderer::Uninit();
 }
@@ -747,6 +770,8 @@ void Game::FinishStageAfterDefeat(EnemyDeath* death) {
     if (IsFinishingStage() || m_sceneChangePending) {
         return;
     }
+
+    // 最後の敵に消滅演出があれば終了を待つ。すでに消えている場合はここから勝利表示を始める。
     if (death && !death->IsDead()) {
         m_finalVictory.WatchDeath(*death);
     } else {
@@ -789,12 +814,15 @@ void Game::CaptureGameOver(CPlayer* player) {
         return;
     }
     m_gameOver = true;
+
     // 死亡後は通常のカメラ更新が止まるので、ここでボス注視や突進の引きを解除して自機を映す。
     m_camera.EndBossCamera();
+
     // 死亡演出中は戦闘時間が止まるため、連鎖中の稲妻を空中に残さない。
     for (auto* lightning : GetObjects<ChainLightningEffect>()) {
         lightning->Destroy();
     }
+
     // 死亡演出では粒子プールの時間が止まる。分解前の放電を空中に残さない。
     for (auto pool : GetObjects<ParticleManager>()) {
         for (auto particle : pool->GetPool()) {
@@ -813,6 +841,8 @@ void Game::ApplySceneChange() {
     m_sceneChangePending = false;
     std::unique_ptr<PlayerRobotModel> wreckage;
     ClearReport clearReport;
+
+    // シーンのオブジェクトを片付ける前に、結果画面へ渡す戦績と残骸をプレイヤーから受け取る。
     if (m_nextScene == RESULT) {
         if (auto* player = FindPlayer()) {
             if (!m_gameOver) {
@@ -830,6 +860,7 @@ void Game::ApplySceneChange() {
             clearReport = player->CaptureClearReport();
         }
     }
+    // 引き継ぐデータを取り出したので、古い画面とオブジェクトを片付ける。カメラも次の画面の初期状態に戻す。
     delete m_scene;
     m_scene = nullptr;
     DeleteAllObject();
@@ -858,6 +889,7 @@ void Game::ApplySceneChange() {
 
 void Game::DeleteAllObject() {
     m_finalVictory = {};
+
     // 子UIを参照するオブジェクトがあるため、先に全Uninitを済ませてからメモリを解放する。
     for (auto& o : m_instance->m_objects) {
         o->Uninit();

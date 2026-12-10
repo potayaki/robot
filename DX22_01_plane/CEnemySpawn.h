@@ -74,12 +74,16 @@ public:
     ~CEnemySpawn();
     /// 一時停止を除く生存時間（秒）から、現在の出現数・上限・間隔を求める。
     EnemySpawning::Pressure GetPressure(double elapsedSeconds) const;
-    /// 使用前の状態と必要な資源を初期化する。
+
+    /// 敵の共有モデルを準備し、次の集団が湧くまでの待ち時間をゼロから数える。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 生存時間・エリア・生存敵数から、次に出す敵の集団を決める。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 敵の姿は生成した各個体の Draw が担当する。
     void Draw(Camera* cam) override;
-    /// 使用した資源を解放して終了する。
+
+    /// ステージ中に保持していた各種の敵モデルへの参照を手放す。
     void Uninit() override;
 };

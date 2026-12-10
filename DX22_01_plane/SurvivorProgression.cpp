@@ -195,6 +195,7 @@ int SurvivorProgression::SelectionCount(UpgradeId id) const {
     return index < m_selectionCounts.size() ? m_selectionCounts[index] : 0;
 }
 
+// 次の選択画面とプレゼント抽選で共通に使う、まだ取得できるスキルの一覧を作る。
 std::vector<UpgradeId> SurvivorProgression::EligibleUpgrades() const {
     std::vector<UpgradeId> candidates;
 
@@ -267,6 +268,7 @@ bool SurvivorProgression::Select(size_t index, UpgradeId& granted) {
     granted = m_choices[index];
     Grant(granted);
     if (granted != UpgradeId::Heal) {
+        // 同じスキルを選んだ回数を戦績用にも記録する。スキル自体の効果はランクで管理する。
         const int count = ++m_selectionCounts[static_cast<size_t>(granted)];
         if (!m_mostSelectedSkill || count > SelectionCount(*m_mostSelectedSkill)) {
             m_mostSelectedSkill = granted;

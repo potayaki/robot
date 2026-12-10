@@ -1,5 +1,7 @@
 #requires -Version 7.0
 $ErrorActionPreference = 'Stop'
+
+# 実際のロボットの FBX を読むため、ゲームの Debug 構成に合わせてコンパイラーと Assimp を探す。
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $installation = & $vswhere -latest -version '[17.0,18.0)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -18,12 +20,13 @@ $originalPath = $env:PATH
 try {
     $env:PATH = "$repoRoot\DX22_01_plane;$assimpRoot\bin;$originalPath"
     foreach ($case in $cases) {
-        # Never put standalone objects in the application's intermediate directory.
+        # テストごとに専用フォルダーを作る。同名の .obj がゲーム本体のビルドに混ざるのを防ぐ。
         $output = Join-Path $PSScriptRoot "obj/v143/x64/Debug/$($case.Name)"
         New-Item -ItemType Directory -Force -Path $output | Out-Null
         $sources = @((Join-Path $PSScriptRoot "$($case.Name).cpp"))
         $sources += $case.Sources | ForEach-Object { Join-Path $repoRoot "DX22_01_plane/$_" }
-        # Relative source names keep non-ASCII workspace paths out of cmd.exe's batch parser.
+
+        # 日本語を含む絶対パスがバッチ内で文字化けしないよう、ソース名をテスト出力先からの相対パスにする。
         $arguments = ($sources | ForEach-Object { '"' + [IO.Path]::GetRelativePath($output, $_) + '"' }) -join ' '
         $batch = @"
 @echo off
@@ -39,6 +42,8 @@ exit /b %errorlevel%
             & cmd.exe /d /c build.cmd
             if ($LASTEXITCODE -ne 0) { throw "$($case.Name) compilation failed." }
         } finally { Pop-Location }
+
+        # モデルのパスはリポジトリ直下が基準なので、ビルドした場所から戻ってテストを起動する。
         Push-Location $repoRoot
         try {
             & (Join-Path $output "$($case.Name).exe")

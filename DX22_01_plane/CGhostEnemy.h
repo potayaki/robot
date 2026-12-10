@@ -36,6 +36,8 @@ public:
 #endif
 
 private:
+
+    // 自機に向けて放った後も弾は独立して進むため、弾ごとに位置・速度・残り時間を持つ。
     struct SpiritShot {
         /// 霊弾の現在位置（ワールド座標）。
         DirectX::SimpleMath::Vector3 position;

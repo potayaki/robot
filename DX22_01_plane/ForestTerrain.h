@@ -1,4 +1,5 @@
 ﻿/// @brief 森と野営地の地表。描画・接地・照準が同じ三角形を参照する。
+
 #pragma once
 #include <SimpleMath.h>
 #include <algorithm>
@@ -33,6 +34,7 @@ namespace ForestLayout {
             const float weight = (std::max)(0.0f, 1.0f - dx * dx - dz * dz);
             y += form.rise * weight * weight;
         }
+
         // 後景の土手も格子の端で基準面へ戻し、場外まで伸びる射線を連続にする。
         const float edge = std::clamp((z - TerrainMinZ) / 200.0f, 0.0f, 1.0f);
         return std::lerp(GroundY, y, edge * edge * (3.0f - 2.0f * edge));
@@ -40,6 +42,7 @@ namespace ForestLayout {
 
     struct TerrainSample {
         float height;
+
         // この三角形の面をセル幅だけ +X、+Z に進んだときの高低差。
         float riseX, riseZ;
     };
@@ -61,6 +64,8 @@ namespace ForestLayout {
             }
             return grid;
         }();
+
+        // ワールド座標から格子上の位置を求め、足元のセルを構成する四つの頂点を取り出す。
         const float gx = (x - TerrainMinX) / TerrainCell;
         const float gz = (z - TerrainMinZ) / TerrainCell;
         const int col = (std::min)(static_cast<int>(gx), columns - 2);

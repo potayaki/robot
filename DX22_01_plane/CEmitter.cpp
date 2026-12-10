@@ -10,6 +10,7 @@ using namespace DirectX::SimpleMath;
 
 namespace {
     /// プール内の前回の用途に関係なく、粒子の姿勢・運動・寿命を初期化する。
+    /// 発生位置・色・寿命を一か所で粒子に写し、各演出は必要な粒の形や配置を決める。
     void EmitParticle(ParticleManager& particles, ParticleType type, const Vector3& position,
                       const Vector3& velocity, float life, const Vector3& size, const Color& color) {
         CParticle* particle = particles.Spawn();
@@ -18,6 +19,7 @@ namespace {
         particle->SetRotation(Vector3::Zero);
         particle->SetVelocity(velocity);
         particle->SetLife(life);
+
         particle->SetScale(size);
         particle->SetColor(color);
     }
@@ -103,6 +105,7 @@ void CEmitter::EmitElectricalLeak(ParticleManager& particles, const Vector3& pos
     }
 }
 
+// 着地点と地面の法線を受け取り、傾いた地面でも足元に沿う衝撃の輪を作る。
 void CEmitter::EmitLandingPulse(ParticleManager& particles, const Vector3& foot, const Vector3& groundNormal,
                                 float radius) {
     if (radius <= 0.0f) {
@@ -202,6 +205,7 @@ void CEmitter::EmitDefeat(ParticleManager& particles, const Collision::Sphere& s
 
 void CEmitter::EmitRushWake(ParticleManager& particles, BossKind kind, const BossRushPath& path, int sample,
                             int count) {
+    // フレームごとの時刻ではなく突進経路上の距離で発生位置を決め、残光を進路に並べる。
     const float distance = static_cast<float>(sample) / count;
     const Vector3 center = path.Position(distance);
     const Vector3 tangent = path.Tangent(distance);

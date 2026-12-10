@@ -82,6 +82,7 @@ HRESULT Sound::Init() {
         ReadChunkData(hFile, &m_wfx[i], dwChunkSize, dwChunkPosition);
 
         //fill out the audio data buffer with the contents of the fourccDATA chunk
+        // WAV の data チャンクには実際に鳴らすサンプルが入っている。先頭位置と長さを調べる。
         FindChunk(hFile, fourccDATA, dwChunkSize, dwChunkPosition);
         m_dataBuffer[i] = new BYTE[dwChunkSize];
         ReadChunkData(hFile, m_dataBuffer[i], dwChunkSize, dwChunkPosition);
@@ -191,6 +192,8 @@ HRESULT Sound::FindChunk(HANDLE hFile, DWORD fourcc, DWORD& dwChunkSize, DWORD& 
         if (0 == ReadFile(hFile, &dwChunkDataSize, sizeof(DWORD), &dwRead, NULL)) {
             hr = HRESULT_FROM_WIN32(GetLastError());
         }
+
+        // チャンクの種類を見て読み進め、求める種類が見つかった位置を呼び出し側に返す。
         switch (dwChunkType) {
             case fourccRIFF:
                 dwRIFFDataSize = dwChunkDataSize;

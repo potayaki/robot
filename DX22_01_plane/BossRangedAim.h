@@ -22,6 +22,8 @@ namespace BossRangedAim {
         void Observe(Vector3 center, float seconds) {
             Vector3 step = center - m_previous;
             m_previous = center;
+
+            // ジャンプの上下動は予測から外し、地面に沿ってどちらへ進んでいるかを測る。
             step.y = 0;
             constexpr float maxWalkSpeed = 110.0f;
             if (!m_sampled || seconds <= 0.000001f || seconds > 0.25f ||
@@ -45,6 +47,7 @@ namespace BossRangedAim {
     /// 部屋の対角でも予告・実弾が届く最大飛行秒数。実際には地形とバリアまで。
     inline constexpr float SpiritLifetime = 5.0f;
 
+    // 予告中に歩く分と、発射してから弾が届くまでに歩く分を順に見積もる。
     inline Vector3 SpiritTarget(Vector3 origin, Vector3 target, Vector3 velocity, float warningSeconds) {
         const Vector3 launchTarget = target + velocity * warningSeconds;
         const float flightSeconds = Vector3::Distance(launchTarget, origin) / SpiritSpeed;

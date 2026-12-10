@@ -82,6 +82,8 @@ namespace PrimitiveMesh {
             const auto& va = mesh.vertices[a];
             const auto cross =
                 (mesh.vertices[b].position - va.position).Cross(mesh.vertices[c].position - va.position);
+
+            // 頂点の順番から求めた面の向きと頂点の法線が逆なら、二つの番号を入れ替えて表面をそろえる。
             if (cross.Dot(va.normal) < 0) {
                 std::swap(b, c);
             }
@@ -149,6 +151,8 @@ namespace PrimitiveMesh {
                      {-0.5f, -0.5f, -0.5f}, {-1, 0, 0});
                 break;
             case Shape::Sphere:
+
+                // 球は緯度ごとの輪として頂点を並べ、隣の段とつないで表面を作る。
                 for (int row = 1; row < stacks; ++row) {
                     const float latitude = Pi * row / stacks;
                     for (int i = 0; i <= slices; ++i) {

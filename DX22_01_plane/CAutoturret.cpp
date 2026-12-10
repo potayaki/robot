@@ -25,6 +25,7 @@ void CAutoturret::Update() {
     const float deltaSeconds = GameTime::DeltaSeconds();
     // 残光が消えるフレームでは、消えた後に残っている秒数だけ回転に使う。
     const float turnSeconds = (std::max)(0.0f, deltaSeconds - m_laserTime);
+
     // 相棒には寿命を設けない。プレイヤーがいない間や死亡中は非表示にする。
     GameTime::CountDown(m_laserTime, deltaSeconds);
     const auto players = Game::GetInstance()->GetObjects<CPlayer>();
@@ -35,9 +36,11 @@ void CAutoturret::Update() {
         return;
     }
 
+    // 自機への追従で移動した量は、発射済みの光線を目の位置に合わせ直すのにも使う。
     const Vector3 oldPosition = m_position;
     m_position =
         EyeTurretShape::FollowPosition(m_position, players[0]->GetTurretFollowPosition(), deltaSeconds);
+
     if (m_laserTime > 0.0f) {
         // 短い残光も目と一緒に移動させ、追従中に瞳と光線が離れないようにする。
         // 残光は表示のみで、追加のダメージ判定は行わない。

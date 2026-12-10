@@ -50,6 +50,8 @@ namespace EyeTurretShape {
         const Vector3 desired = DirectionTo(Vector3(0, 0, 0), targetDirection, forward);
         Vector3 axis = forward.Cross(desired);
         const float axisLength = axis.Length();
+
+        // 軸の長さと内積から、現在の視線と目標方向との角度を求める。内積は丸め誤差を考慮して範囲内に収める。
         const float dot = std::clamp(forward.Dot(desired), -1.0f, 1.0f);
         const float angle = std::atan2(axisLength, dot);
 
@@ -93,6 +95,7 @@ namespace EyeTurretShape {
     struct SphereMesh {
         /// 位置のキー、または形状を構成する座標の配列。
         std::vector<Vector3> positions;
+
         /// 三角形を構成する頂点番号の配列。
         std::vector<unsigned int> indices;
     };
@@ -119,6 +122,7 @@ namespace EyeTurretShape {
             for (unsigned int segment = 0; segment < segments; ++segment) {
                 const unsigned int a = ring * (segments + 1) + segment;
                 const unsigned int b = a + segments + 1;
+
                 // 球の両端では面積0の三角形を作らない。表側が外を向く順に並べる。
                 if (ring < rings - 1) {
                     mesh.indices.insert(mesh.indices.end(), {a, b, b + 1});

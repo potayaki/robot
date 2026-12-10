@@ -5,6 +5,7 @@
 /*
 ベジエ曲線CMissileで使われている
 */
+
 #include <DirectXMath.h>
 #include <vector>
 #include "Object.h"
@@ -27,9 +28,10 @@ public:
     /// ミサイルが軌道を進む基準速度（ワールド単位/秒）。
     static constexpr float FlightSpeed = 600.0f;
 
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// 発射時に求めた飛行時間を基準に、曲線上の進み具合を経過秒数ぶん更新する。
     void Update(float tick);
 
+    // t は飛行時間の割合。0 で発射位置、1 で目標位置になる。
     DirectX::XMFLOAT3 GetCulvePosition(float t);
 
     float GetTime() {
@@ -40,6 +42,7 @@ public:
         return m_active;
     }
 
+    // 追尾中は終点だけを動かし、発射時に決めた進行時間を引き継ぐ。
     void UpdateTargetPosition(DirectX::SimpleMath::Vector3 targetpos) {
         if (!m_positions.empty()) {
             m_positions.back() = targetpos;

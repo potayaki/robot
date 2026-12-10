@@ -1,4 +1,5 @@
 ﻿/// @brief ボスのバリアと攻撃予告の頂点を、描画地点にある地表へ合わせる。
+
 #pragma once
 #include "Ground.h"
 #include <algorithm>
@@ -7,12 +8,14 @@
 class GroundProjection {
     /// 描画中の地面。未配置のシーンでは呼び出し側の高さを使用する。
     const Ground* m_ground;
+
     /// 地面オブジェクトがない場合のワールドY座標。
     float m_flatY;
 
 public:
     GroundProjection(const Ground* ground, float flatY) : m_ground(ground), m_flatY(flatY) {}
 
+    // X と Z はそのままにして、地面の高さに lift を足す。床と描画面が重なるちらつきを避けられる。
     DirectX::SimpleMath::Vector3 Point(DirectX::SimpleMath::Vector3 position, float lift) const {
         position.y = (m_ground ? m_ground->HeightAt(position.x, position.z) : m_flatY) + lift;
         return position;
@@ -36,6 +39,7 @@ public:
                      const DirectX::SimpleMath::Color& color, float endWidthScale = 1.0f) const {
         using DirectX::SimpleMath::Vector3;
         start.y = end.y = 0;
+
         // 長い予告線が尾根を貫いたり谷に橋を架けたりしないよう、途中でも接地させる。
         constexpr float segmentLength = 16.0f;
         const int count = std::clamp(

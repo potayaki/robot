@@ -1,5 +1,7 @@
 BasedOnStyle: LLVM
 Language: Cpp
+
+# インデントと折り返しの基準。長い式は 110 桁を目安に次の行へ送る。
 IndentWidth: 4
 TabWidth: 4
 UseTab: Never
@@ -20,6 +22,8 @@ AllowShortBlocksOnASingleLine: Never
 AllowShortEnumsOnASingleLine: false
 AllowShortCaseLabelsOnASingleLine: false
 InsertBraces: true
+
+# 関数などの定義の間に空行を置き、日本語コメントは書いたときの改行を保つ。
 SeparateDefinitionBlocks: Always
 MaxEmptyLinesToKeep: 1
 KeepEmptyLinesAtTheStartOfBlocks: false

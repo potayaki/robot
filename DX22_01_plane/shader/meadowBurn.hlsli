@@ -1,4 +1,4 @@
-// Each texel stores the first ignition time plus one. Zero is unburned.
+// The CPU and shader use the same grid origin and cell width. A zero timestamp means unburned.
 static const int MeadowBurnMinX = -1288;
 static const int MeadowBurnMinZ = -1448;
 static const int MeadowBurnCell = 8;
@@ -20,7 +20,7 @@ float MeadowBurnAt(int2 cell)
 
 float MeadowGroundBurn(float2 worldXZ)
 {
-    // Blend progress, since adjacent ignition times can be hours apart.
+    // Adjacent cells can ignite at different times. Blend their burn amounts after sampling each cell.
     float2 grid = MeadowBurnGrid(worldXZ) - 0.5;
     int2 cell = (int2)floor(grid);
     float2 f = smoothstep(0, 1, frac(grid));

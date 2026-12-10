@@ -14,7 +14,7 @@ struct BOAR_IN
 
 PS_IN main(BOAR_IN input)
 {
-    // Animals use blended skin weights rather than the mech's rigid one-bone vertices.
+    // イノシシの各頂点は最大4本の骨にまたがる。骨ごとに変形した位置と法線を、頂点の重みで混ぜる。
     float4 position = 0;
     float3 normal = 0;
     [unroll] for (uint i = 0; i < 4; ++i)
@@ -22,6 +22,8 @@ PS_IN main(BOAR_IN input)
         position += mul(input.position, Bones[input.bones[i]]) * input.weights[i];
         normal += mul(float4(input.normal, 0), Bones[input.bones[i]]).xyz * input.weights[i];
     }
+
+    // 変形した位置を画面に投影し、毛皮の明るさは変形後の法線と光の向きから求める。
     PS_IN output;
     output.pos = mul(mul(mul(position, World), View), Projection);
     normal = normalize(mul(float4(normal, 0), World).xyz);

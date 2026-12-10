@@ -70,13 +70,16 @@ public:
     billboard();
     ~billboard();
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// アニメーションを表示する四角形の頂点と描画資源を準備する。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 経過秒数をコマ数に変換し、最後のコマではループ設定に従う。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// カメラの方を向く板に、現在のコマの画像を貼って表示する。
     void Draw(Camera* cam) override;
-    /// 使用した資源を解放して終了する。
+
+    /// 板の使用数を一つ減らす。画像は次の個体でも使うため、ここでは保持する。
     void Uninit() override;
 
     // アニメーション設定（速度とループ）
@@ -88,6 +91,7 @@ public:
 
     static void ReleaseTextures(const std::string& groupKey); // 静的に読み込んだ画像を解放する関数
 
+    // 使い回すエフェクトも、Play を呼ぶたびに指定位置で最初のコマから始まる。
     void Play(DirectX::SimpleMath::Vector3 pos) {
         m_position = pos;
         m_currentFrame = 0;
@@ -101,6 +105,7 @@ public:
         return m_finished;
     }
 
+    // 画像の分割数と使用するコマ数を別に指定できるので、末尾の空きマスは再生せずに済む。
     void SetSpriteSheet(int splitX, int splitY, int maxFrame) {
         m_splitX = splitX;
         m_splitY = splitY;

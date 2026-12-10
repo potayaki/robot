@@ -29,6 +29,7 @@ namespace {
         if (!player || player->GetHp() <= 0) {
             return;
         }
+
         // 撃破数はここで増える。経験値は、ここで落としたオーブをプレイヤーが回収したときに加算する。
         player->OnEnemyDefeated(event.position, event.orbDropWeight);
 
@@ -55,7 +56,9 @@ namespace {
 
 void CombatEvents::NotifyEnemyDefeated(const EnemyDefeated& event) {
     Game& game = *Game::GetInstance();
+
     // プレイヤーの生死にかかわらず撃破演出を出す。報酬を渡せるかは、その後で判定する。
+    // 撃破音と粒子は敵の位置で発生する。報酬の種類や数は撃破通知の値を使う。
     PlayDefeatEffects(game, event.sphere);
     GrantDefeatRewards(game, event);
 }

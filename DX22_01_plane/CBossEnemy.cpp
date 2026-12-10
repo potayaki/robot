@@ -159,6 +159,7 @@ void CBossEnemy::EnterPhase(const PlayerTarget& player) {
     }
 }
 
+// 予告と実際の攻撃が一致するよう、攻撃の種類に合わせて進路や着地点をここで準備する。
 void CBossEnemy::PrepareAttack(const PlayerTarget& player) {
     m_attackHit = false;
     // 予告を出す時点の位置で狙いを定める。プレイヤーは予告を見てから攻撃の進路を外れられる。
@@ -233,6 +234,8 @@ void CBossEnemy::AimSpiritVolley() {
         if (SpiritOutsideArena(end)) {
             Vector3 inside = m_attackStart;
             constexpr int boundarySteps = 13; // 最大射程1050を0.13ワールド単位以内まで絞る。
+
+            // 内側の点と外側の点の中点を繰り返し調べ、射線の向きを保ったまま境界ぎりぎりまで長さを詰める。
             for (int step = 0; step < boundarySteps; ++step) {
                 const Vector3 mid = (inside + end) * 0.5f;
                 if (SpiritOutsideArena(mid)) {
@@ -257,6 +260,8 @@ void CBossEnemy::Update() {
         return;
     }
     float remaining = GameTime::DeltaSeconds();
+
+    // 移動先を狙うキノコとゴーストだけが、自機の移動の向きと速さを記録する。
     if (m_kind == BossKind::Mushroom || m_kind == BossKind::Ghost) {
         m_playerMotion.Observe(player->position, remaining);
     }
@@ -306,6 +311,8 @@ void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float
     offset.y = 0;
     const float distance = offset.Length();
     const Ground* ground = Ground::Current();
+
+    // 追跡中はボスごとに構える距離が違う。残りの距離を上限にして、次の攻撃の間合いで止まる。
     if (phase == Phase::Approach) {
         float speed = 22.0f;
         float stop = 37.0f;
@@ -328,6 +335,7 @@ void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float
             m_position += side * (m_orbitSign * 30.0f * seconds);
         }
     } else if (rushing) {
+        // 突進中に地面が掘られたら経路の高さだけ合わせ直す。予告済みの水平位置はそのまま使う。
         if (m_kind != BossKind::Fly && ground && !ground->Craters().Offsets().empty()) {
             m_rushPath.ReprojectGround(BossHeight(m_kind),
                                        [ground](float x, float z) { return ground->HeightAt(x, z); });
@@ -372,6 +380,8 @@ void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float
         }
         return distanceSq <= hitRadius * hitRadius;
     };
+
+    // 坂や段差では始点と終点を直線で結ぶと実際の進路から外れる。突進中はたどった区間を順に調べる。
     const bool contact =
         rushing ? m_rushPath.AnySegment(from, to, touchesPlayer) : touchesPlayer(before, m_position);
     if (contact && m_damageCooldown <= 0 && (!striking || !m_attackHit)) {
@@ -417,6 +427,8 @@ void CBossEnemy::UpdateMovement(const PlayerTarget& player, float seconds, float
 void CBossEnemy::UpdateShots(const PlayerTarget& player, float seconds) {
     const auto& target = player.sphere;
     const Ground* ground = m_shots.empty() ? nullptr : Ground::Current();
+
+    // 霊弾ごとに移動前の位置を残し、この更新で通過した区間まで命中判定に含める。
     for (auto& shot : m_shots) {
         const Vector3 before = shot.position;
         shot.position += shot.velocity * (std::min)(seconds, shot.remaining);
@@ -446,6 +458,8 @@ void CBossEnemy::EmitRushWake(float fromDistanceFraction, float toDistanceFracti
     if (length < 1.0f) {
         return;
     }
+
+    // 前回と今回の距離を発生位置の番号に直す。低いフレームレートで複数箇所を通り越したときも軌跡をつなげる。
     const int count = static_cast<int>(std::ceil(length / wakeSpacing));
     const int last = static_cast<int>(fromDistanceFraction * count);
     const int now = static_cast<int>(toDistanceFraction * count);
@@ -519,6 +533,8 @@ void CBossEnemy::OnHit(int& damage) {
     if (m_hp > 0) {
         return;
     }
+
+    // ボスが倒れたら飛行中の弾を消し、死亡演出を戦闘管理側に引き渡す。
     m_shots.clear();
     EnemyDeath* death = CreateDeathAnimation();
     constexpr int BossOrbDropWeight = 15;

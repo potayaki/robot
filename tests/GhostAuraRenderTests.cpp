@@ -160,6 +160,7 @@ void Renderer::Uninit() {
     m_pDevice->Release();
 }
 
+// ゴーストと遮蔽物を描ける小さな描画先を用意し、オーラの色と前後関係を画素から判定する。
 int main() {
     assert(SUCCEEDED(Renderer::Init()));
     {
@@ -272,6 +273,7 @@ float4 PS() : SV_Target { return color; }
         assert(purplePixels(animatedAura) > 16);
         assert(initialAura != animatedAura);
         assert(auraFrame(0) == initialAura); // 同じゲーム時間では一時停止しても姿が変わらない。
+
         assert(initialAura[0] == 0 && initialAura[1] == 0 && initialAura[2] == 0);
 
         for (double seconds : {0.0, 0.25, 0.75, 2.0}) {

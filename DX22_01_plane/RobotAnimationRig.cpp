@@ -39,6 +39,8 @@ namespace {
         if (time >= keys.back().time) {
             return keys.back().value;
         }
+
+        // 再生時刻を挟む前後のキーを探し、その間のどこまで進んだかを0～1の割合で求める。
         const auto next = std::upper_bound(keys.begin(), keys.end(), time,
                                            [](double t, const auto& key) { return t < key.time; });
         const auto previous = next - 1;
@@ -107,6 +109,7 @@ bool RobotAnimationRig::Load(const std::string& directory, std::string& error) {
         m_inverseRoot = scene->mRootNode->mTransformation;
         m_inverseRoot.Inverse();
 
+        // 親を登録してから子へ降りる。後で配列を先頭からたどるだけで、親の姿勢を子の座標に反映できる。
         const std::function<void(aiNode*, int)> addNode = [&](aiNode* node, int parent) {
             Node entry;
             entry.name = node->mName.C_Str();
@@ -129,6 +132,7 @@ bool RobotAnimationRig::Load(const std::string& directory, std::string& error) {
 
         for (unsigned i = 0; i < scene->mNumMeshes; ++i) {
             const auto mesh = scene->mMeshes[i];
+
             // FBXにはLOD0とLOD1の両方がある。プレイヤー1体分の詳細版だけを描く。
             if (std::string(mesh->mName.C_Str()).find("_LOD0") == std::string::npos) {
                 continue;
@@ -140,6 +144,8 @@ bool RobotAnimationRig::Load(const std::string& directory, std::string& error) {
             std::vector<int> boneForVertex(mesh->mNumVertices, -1);
             Part part;
             std::vector<int> boneNodes(mesh->mNumBones);
+
+            // 素材にある骨の名前から機体の骨格上の番号を探し、その骨に付いて動く頂点を対応付ける。
             for (unsigned b = 0; b < mesh->mNumBones; ++b) {
                 const auto bone = mesh->mBones[b];
                 boneNodes[b] = FindNode(bone->mName.C_Str());
@@ -201,6 +207,7 @@ bool RobotAnimationRig::Load(const std::string& directory, std::string& error) {
             clip.duration = (std::max)(1.0, animation->mDuration);
             clip.ticksPerSecond = animation->mTicksPerSecond > 0 ? animation->mTicksPerSecond : 30;
             clip.channels.resize(m_nodes.size());
+            // 動きのファイルと本体で骨の並び順は仮定しない。骨名を使って、本体側の骨の番号へ各キーを振り分ける。
             for (unsigned c = 0; c < animation->mNumChannels; ++c) {
                 const auto source = animation->mChannels[c];
                 const int node = FindNode(source->mNodeName.C_Str());
@@ -253,6 +260,7 @@ void RobotAnimationRig::Update(RobotMotion motion, float deltaSeconds, float pla
         m_time = 0;
         m_blendTime = 0;
     }
+    // クリップのキーの時刻は素材固有の単位なので、経過秒数に ticksPerSecond を掛ける。末尾まで来たら先頭へ戻す。
     const auto& clip = m_clips[static_cast<size_t>(m_motion)];
     m_time = std::fmod(m_time + deltaSeconds * (std::max)(0.0f, playbackRate) * clip.ticksPerSecond,
                        clip.duration);
@@ -281,6 +289,7 @@ void RobotAnimationRig::Evaluate() {
         pose.position = lerp(m_blendFrom[i].position, target.position, blend);
         pose.scale = lerp(m_blendFrom[i].scale, target.scale, blend);
         pose.rotation = BlendRotation(m_blendFrom[i].rotation, target.rotation, blend);
+        // 各骨の姿勢は親から見た座標で保存される。親の行列を順に掛け、最後に素材のルート変換を除いて機体モデル内の座標にする。
         const aiMatrix4x4 local(pose.scale, pose.rotation, pose.position);
         hierarchy[i] = node.parent < 0 ? local : hierarchy[node.parent] * local;
         m_globals[i] = m_inverseRoot * hierarchy[i];
@@ -329,6 +338,7 @@ void RobotAnimationRig::ApplyUpperBodyAim() {
     aiMatrix4x4 yaw, pitch;
     aiMatrix4x4::RotationY(m_upperBodyYaw, yaw);
     aiMatrix4x4::RotationX(m_upperBodyPitch, pitch);
+
     // 素材の正面は-Zなので、X軸の正回転が上向き。上下を付けてから左右へ旋回する。
     aiMatrix4x4 turn = yaw * pitch;
     const aiVector3D translation = pivot - turn * pivot;

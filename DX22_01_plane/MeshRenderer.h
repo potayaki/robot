@@ -10,13 +10,15 @@ class MeshRenderer {
 protected:
     /// 頂点バッファ
     VertexBuffer<VERTEX_3D> m_vertexBuffer;
+
     /// インデックスバッファ
     IndexBuffer m_indexBuffer;
+
     /// インデックス数
     int m_indexNum = 0;
 
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// メッシュから頂点・インデックスを GPU へ写し、全体を描くときのインデックス数を記録する。
     virtual void Init(Mesh& mesh) {
         m_vertexBuffer.Create(mesh.GetVertices());
         m_indexBuffer.Create(mesh.GetIndices());
@@ -30,6 +32,7 @@ public:
         // トポロジーをセット（旧プリミティブタイプ）
         devicecontext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+        // 頂点の属性と、三角形を作る順番は別のバッファにある。両方を設定してから DrawIndexed を呼ぶ。
         m_vertexBuffer.SetGPU(); // 頂点バッファをセット
         m_indexBuffer.SetGPU(); // インデックスバッファをセット
     }
@@ -42,7 +45,7 @@ public:
     }
 
     // 描画
-    /// 現在の状態を画面へ描画する。
+    /// 自分のバッファを設定し、登録したインデックスの先頭から末尾までを一度に描く。
     virtual void Draw() {
         BeforeDraw(); // 描画前処理
 

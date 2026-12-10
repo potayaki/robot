@@ -1,7 +1,7 @@
 Texture2D g_Texture : register(t0);
 SamplerState g_SamplerState : register(s0);
 
-// ★ C++から「1個分のゲージの割合と色」を受け取るように変更
+// CPU がリング1個ごとに、残りの割合と表示色を指定する。
 cbuffer UIBUFFER : register(b6)
 {
     float rate; // ゲージの残り割合 (0.0 ～ 1.0)
@@ -23,7 +23,7 @@ float4 main(PS_IN In) : SV_TARGET
     if (texColor.r < 0.05f)
         return float4(0, 0, 0, 0);
 
-    // 画像の中心からの角度を計算
+    // 画像の真上を0として中心から時計回りの角度を求め、1周を0～1の割合に換算する。
     float2 center = float2(0.5f, 0.5f);
     float2 offset = In.tex - center;
     float angle = atan2(offset.x, -offset.y);
@@ -32,7 +32,7 @@ float4 main(PS_IN In) : SV_TARGET
         angle += 6.2831853f;
     float angleRate = angle / 6.2831853f;
 
-    // ★ C++から送られた色(ringColor)に、画像の明るさ(texColor.r)を掛ける
+    // 画像の明るさでリングの濃淡を残し、CPU が選んだ色をのせる。
     float4 outColor = float4(ringColor * texColor.r, texColor.r);
     
     // ゲージの割合を超えている部分は透明にして削る

@@ -14,6 +14,7 @@ struct Pixel {
     float2 uv : TEXCOORD0;
 };
 
+// HP 低下時は描画済みのゲーム画面を1枚の画像として読み直す。頂点番号から画面を覆う三角形を作る。
 Pixel VSMain(uint id : SV_VertexID) {
     Pixel p;
     p.uv = float2((id << 1) & 2, id & 2);
@@ -44,7 +45,7 @@ void applyFineTears(Pixel p, inout float4 color) {
         return;
     }
 
-    // The tear narrows and rejoins the original image at both ends.
+    // 帯の両端ほど裂け目を細くし、元の映像に自然につなぐ。
     float dx = p.uv.x - noise(seed + 1u);
     float reach = lerp(0.15, 0.55, noise(seed + 2u));
     float taper = 1.0 - smoothstep(0.0, reach, abs(dx));
@@ -58,7 +59,7 @@ void applyFineTears(Pixel p, inout float4 color) {
         return;
     }
 
-    // Pull a slice sideways and let it retract slightly before the next signal change.
+    // 細い帯だけ元画像の横にずれた位置を読む。次のノイズに切り替わる前に元の位置へ少し戻す。
     float direction = noise(seed + 7u) < 0.5 ? -1.0 : 1.0;
     float pull = tear * strength * (1.0 - 0.45 * smoothstep(0.1, 1.0, frac(clock)));
     float2 shift = float2(direction * pull * lerp(0.016, 0.065, noise(seed + 8u)), 0);
@@ -68,7 +69,7 @@ void applyFineTears(Pixel p, inout float4 color) {
     float3 leading = scene.SampleLevel(linearClamp, uv + fringe, 0).rgb;
     float3 trailing = scene.SampleLevel(linearClamp, uv - 2.5 * fringe, 0).rgb;
 
-    // Pick out scene contours with colored echoes. On flat surfaces only a fading hairline remains.
+    // 周辺の画素との色の差で輪郭を拾い、色のにじみを足す。平坦な部分には細い線だけを残す。
     float3 contrast = max(abs(leading - color.rgb), abs(trailing - color.rgb));
     float edge = smoothstep(0.025, 0.30, dot(contrast, float3(0.299, 0.587, 0.114)));
     float tailLength = reach * (dx * direction > 0.0 ? 0.48 : 0.12);
@@ -80,7 +81,7 @@ void applyFineTears(Pixel p, inout float4 color) {
 }
 
 float burstTravel(float phase) {
-    // The image snaps sideways, overshoots slightly on the way back, then settles.
+    // 大きなずれの戻り方。まず横に跳ね、戻り際に一度行き過ぎてから止まる。
     float kick = 1.0 - smoothstep(0.12, 0.68, phase);
     float recoil = smoothstep(0.42, 0.72, phase) * (1.0 - smoothstep(0.72, 1.0, phase));
     return kick - 0.24 * recoil;
@@ -89,13 +90,13 @@ float burstTravel(float phase) {
 void applyBurst(Pixel p, inout float4 base) {
     applyFineTears(p, base);
 
-    // Fade in the wide tear, then extend its displacement and RGB split up to 200% intensity.
+    // 演出の強度が半分を超えると幅の広い裂け目を加える。さらに強くなると横ずれと色ずれを大きくする。
     float critical = smoothstep(0.5, 1.0, strength);
     if (critical <= 0.0) {
         return;
     }
 
-    // One longer rupture holds its position for the burst while the fine interference keeps moving.
+    // 大きな裂け目の位置は、演出1回分の番号を種に固定する。その間も細い帯は別の周期で揺れる。
     uint seed = burstIndex * 167u;
     float dx = p.uv.x - lerp(0.35, 0.65, noise(seed + 1u));
     float taper = 1.0 - smoothstep(0.10, 0.60, abs(dx));
@@ -109,7 +110,7 @@ void applyBurst(Pixel p, inout float4 base) {
         return;
     }
 
-    // The narrow seam slips in the opposite direction, separating the two sides of the tear.
+    // 細い境目だけを逆方向に動かし、裂け目の上下で映像が食い違うようにする。
     float direction = noise(seed + 3u) < 0.5 ? -1.0 : 1.0;
     float shear = seam > 0.0 ? -0.42 : 1.0;
     float distance = direction * shear * taper * strength * saturate(strength)
@@ -122,7 +123,7 @@ void applyBurst(Pixel p, inout float4 base) {
     displaced.r = scene.SampleLevel(linearClamp, shiftedUv + rgbOffset, 0).r;
     displaced.b = scene.SampleLevel(linearClamp, shiftedUv - rgbOffset, 0).b;
 
-    // Sample the same contour at a delayed position so a colored copy lingers during recovery.
+    // 少し前のずれ方で同じ輪郭を読み直し、画面が戻る途中に色付きの残像を残す。
     float delayed = smoothstep(0.0, 0.19, burstPhase) * burstTravel(saturate(burstPhase - 0.19));
     float2 echoUv = p.uv + float2(distance * delayed, 0);
     float3 echo = scene.SampleLevel(linearClamp, echoUv, 0).rgb;
@@ -145,7 +146,7 @@ float4 PSMain(Pixel p) : SV_Target {
         applyBurst(p, color);
     }
 
-    // Screen-space interference persists between tears. The game clock freezes the grain on pause.
+    // 大きなずれが途切れても走査線と粒状ノイズは続く。ゲーム内の時刻を使うのでポーズ中は同じ模様で止まる。
     uint2 pixel = (uint2)p.position.xy;
     uint frame = (uint)floor(time * 20.0);
     float grain = noise(pixel.x + pixel.y * 65537u + frame * 2654435761u) - 0.5;

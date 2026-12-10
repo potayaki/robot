@@ -26,9 +26,10 @@ public:
     /// @param textureDirectory モデルが参照するテクスチャの検索先。
     static std::shared_ptr<TestModel> AcquireShared(std::weak_ptr<TestModel>& cachedModel,
                                                     const char* modelFile, const char* textureDirectory);
-    /// 使用前の状態と必要な資源を初期化する。
+
+    /// 姿勢を初期値に戻して照明用シェーダーを用意する。モデルデータは Load で読み込む。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// モデル単体の更新処理は空。移動中の個体は描画時に位置と向きを指定できる。
     void Update() override;
     /// このモデル自身が保持する位置・回転・倍率で描画する。
     void Draw(Camera* camera) override;
@@ -36,6 +37,7 @@ public:
     DirectX::SimpleMath::Matrix GetWorldMatrix() const;
     /// 現在の姿勢で個体色を適用する。tintのAは着色率で、透明度は変更しない。
     void Draw(Camera* camera, const DirectX::SimpleMath::Color& tint);
+
     /// 同じモデルを共有する弾などが、自分の位置・回転・倍率で描画するときに使う。
     /// @param worldPosition モデルの原点を配置するワールド座標。
     /// @param rotationRadians X 軸のピッチ、Y 軸のヨー、Z 軸のロール（ラジアン）。
@@ -48,7 +50,8 @@ public:
     /// 素材の軸補正後に接地面に沿って変形した姿勢で描画する。
     void DrawWorld(Camera* camera, DirectX::SimpleMath::Matrix world, const DirectX::SimpleMath::Color& tint,
                    float hitFlash);
-    /// 使用した資源を解放して終了する。
+
+    /// 共有のメッシュや材質への参照を手放す。ほかの個体が使っている間は資源が残る。
     void Uninit() override;
 
     // モデル、FBX が参照するテクスチャのフォルダ、必要なら明示的に割り当てる画像

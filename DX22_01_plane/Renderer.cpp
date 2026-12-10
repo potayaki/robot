@@ -14,12 +14,16 @@ D3D_FEATURE_LEVEL Renderer::m_featureLevel = D3D_FEATURE_LEVEL_11_0;
 
 // デバイス＝DirectXの各種機能を作る ※ID3D11で始まるポインタ型の変数は、解放する必要がある
 ID3D11Device* Renderer::m_pDevice{};
+
 // コンテキスト＝描画関連を司る機能
 ID3D11DeviceContext* Renderer::m_pDeviceContext{};
+
 // スワップチェイン＝ダブルバッファ機能
 IDXGISwapChain* Renderer::m_pSwapChain{};
+
 // レンダーターゲット＝描画先を表す機能
 ID3D11RenderTargetView* Renderer::m_pRenderTargetView{};
+
 // デプスバッファ
 ID3D11DepthStencilView* Renderer::m_pDepthStencilView{};
 
@@ -92,6 +96,7 @@ HRESULT Renderer::Init() {
 
     UINT colorQualityLevels = 0;
     UINT depthQualityLevels = 0;
+
     // 色と深度の両方が4倍サンプリングに対応する場合だけ有効にする。
     g_supportsMsaa4x =
         SUCCEEDED(
@@ -189,6 +194,7 @@ HRESULT Renderer::Init() {
         return hr;
     }
 
+    // 透明な粒子などは、手前の地形に隠れる必要がある。深度を比較しつつ、ここでは書き込みだけを止める。
     depthStencilDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
     hr = m_pDevice->CreateDepthStencilState(&depthStencilDesc, &m_pDepthStateDisable); //深度無効ステート
     if (FAILED(hr)) {
@@ -214,6 +220,7 @@ HRESULT Renderer::Init() {
 
     m_pDeviceContext->PSSetSamplers(0, 1, &samplerState);
     samplerState->Release();
+
     // 定数バッファ生成
     D3D11_BUFFER_DESC bufferDesc{};
     bufferDesc.ByteWidth = sizeof(Matrix);
@@ -253,6 +260,7 @@ HRESULT Renderer::Init() {
     light.Enable = true;
     light.Direction = Vector4(0.5f, -1.0f, 0.8f, 0.0f);
     light.Direction.Normalize();
+
     // 強すぎる直射光を抑え、少し暖かい日光と青みのある環境光で自然な陰影にする。
     light.Diffuse = Color(1.05f, 1.02f, 0.96f, 1.0f);
     light.Ambient = Color(0.28f, 0.31f, 0.34f, 1.0f);
@@ -296,6 +304,7 @@ HRESULT Renderer::CreateRenderAndDepthResources() {
     D3D11_TEXTURE2D_DESC backbufferDesc{};
     g_backBufferTexture->GetDesc(&backbufferDesc);
 
+    // 表示用のテクスチャに描き込むためのビューを作る。この後、必要なら輪郭を滑らかにするための別の描画先も作る。
     hr = m_pDevice->CreateRenderTargetView(g_backBufferTexture, NULL, &m_pRenderTargetView);
     if (FAILED(hr)) {
         return hr;
@@ -340,6 +349,7 @@ HRESULT Renderer::CreateRenderAndDepthResources() {
     textureDesc.ArraySize = 1; // テクスチャの配列サイズ（通常1）
     // 遠くのスライムの目と体が同じ深度に丸められてちらつかないよう、32ビット浮動小数点の深度を使う。
     textureDesc.Format = DXGI_FORMAT_D32_FLOAT;
+
     // 実際の描画先と深度バッファのサンプル数を揃える。
     textureDesc.SampleDesc.Count = g_msaaSampleCount;
     textureDesc.SampleDesc.Quality = 0;
@@ -404,14 +414,16 @@ void Renderer::Uninit() {
 //描画開始
 //--------------------------------------------------------------------------------------
 void Renderer::DrawStart(const Color& clearColor) {
-    // 対応GPUでは高精細な描画先へ、それ以外では従来の画面バッファへ描く。
+    // 4倍サンプリングのときは一時的な描画先へ描く。画面に表示する画像への変換は DrawEnd が行う。
     ID3D11RenderTargetView* renderTarget =
         g_msaaRenderTargetView ? g_msaaRenderTargetView : m_pRenderTargetView;
 
     // 描画先のキャンバスと使用する深度バッファを指定する
     m_pDeviceContext->OMSetRenderTargets(1, &renderTarget, m_pDepthStencilView);
+
     // 描画先キャンバスを塗りつぶす
     m_pDeviceContext->ClearRenderTargetView(renderTarget, &clearColor.x);
+
     // 深度バッファをリセットする
     m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView, D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
@@ -426,7 +438,9 @@ void Renderer::DrawEnd() {
         m_pDeviceContext->ResolveSubresource(g_backBufferTexture, 0, g_msaaColorTexture, 0,
                                              DXGI_FORMAT_R8G8B8A8_UNORM);
     }
+
     // ダブルバッファの切り替えを行い画面を更新する
+    // 垂直同期を使うときは次の画面更新を待って切り替え、無効なら待ち時間を指定しない。
     m_pSwapChain->Present(GameSettings::VSync() ? 1 : 0, 0);
 }
 
@@ -435,10 +449,10 @@ void Renderer::DrawEnd() {
 //--------------------------------------------------------------------------------------
 void Renderer::SetDepthEnable(bool Enable) {
     if (Enable) {
-        // 深度テストを有効にするステンシルステートをセット
+        // 深度を比較し、通った画素の奥行きを深度バッファに書き込む。
         m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateEnable, NULL);
     } else {
-        // 深度テストを無効にするステンシルステートをセット
+        // 手前の不透明物による遮蔽は保ち、この描画の奥行きは書き込まない。
         m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateDisable, NULL);
     }
 }
@@ -518,6 +532,7 @@ HRESULT Renderer::ResizeWindow(int width, int height) {
     if (!m_pSwapChain) {
         return S_FALSE;
     }
+    // 最小化中は幅や高さが0になることがある。有効なサイズが届くまで今のバッファを保つ。
     if (width <= 0 || height <= 0) {
         return S_FALSE;
     }
@@ -590,6 +605,8 @@ namespace {
         if (!MultiByteToWideChar(932, 0, fileName, -1, sourcePath, ARRAYSIZE(sourcePath))) {
             return HRESULT_FROM_WIN32(GetLastError());
         }
+
+        // 同名のコンパイル済みシェーダーを先に探す。見つからない場合は下でソースをコンパイルする。
         std::filesystem::path compiledPath(sourcePath);
         compiledPath.replace_extension(L".cso");
         if (SUCCEEDED(D3DReadFileToBlob(compiledPath.c_str(), bytecode))) {
@@ -628,6 +645,7 @@ HRESULT Renderer::CreateVertexShader(ID3D11VertexShader** ppVertexShader, ID3D11
     if (FAILED(hr)) {
         return hr;
     }
+    // 頂点の位置・法線・UVなどを、渡された配列のどの位置から読むかをシェーダーの入力と突き合わせる。
     hr = m_pDevice->CreateInputLayout(pLayout, numElements, bytecode->GetBufferPointer(),
                                       bytecode->GetBufferSize(), ppVertexLayout);
     if (FAILED(hr)) {
@@ -799,6 +817,7 @@ void Renderer::SetLight(LIGHT light) {
 //マテリアル設定
 void Renderer::SetMaterial(MATERIAL material) {
     m_pDeviceContext->UpdateSubresource(m_materialBuffer, 0, NULL, &material, 0, 0);
+
     // 個別モデルの材質も同じb4を使う。直前に描いたモデルやHUDの有無に左右されないように戻す。
     m_pDeviceContext->VSSetConstantBuffers(4, 1, &m_materialBuffer);
     m_pDeviceContext->PSSetConstantBuffers(4, 1, &m_materialBuffer);

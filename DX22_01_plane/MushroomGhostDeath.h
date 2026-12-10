@@ -1,5 +1,6 @@
 ﻿/// @file MushroomGhostDeath.h
 /// @brief キノコとGhostの生前のモデルを、戦闘判定のない撃破演出に引き継ぐ。
+
 #pragma once
 #include <SimpleMath.h>
 #include <memory>
@@ -10,6 +11,7 @@ class MushroomModel;
 
 namespace MushroomGhostDeath {
     /// feetは撃破時の茎の根元（ジャンプを含むワールド座標）。yawはラジアン。
+    /// 撃破前に使っていたキノコのモデルを演出側が引き取り、同じ位置・姿勢から倒れる動きを始める。
     EnemyDeath* SpawnMushroom(std::unique_ptr<MushroomModel> model, const DirectX::SimpleMath::Vector3& feet,
                               float yaw, float scale, const DirectX::SimpleMath::Color& tint,
                               bool warningRed = false);

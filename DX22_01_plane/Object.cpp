@@ -5,6 +5,7 @@
 
 using namespace DirectX::SimpleMath;
 
-//今のところ記述内容は無し
+// 基底クラスにはここで個別に解放する資源はない。
 
+// 派生クラスを Object のポインターから破棄できるようにした仮想デストラクターの定義。
 Object::~Object() {}

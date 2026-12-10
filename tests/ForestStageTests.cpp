@@ -20,6 +20,7 @@
 using DirectX::SimpleMath::Vector3;
 
 namespace {
+    // 着弾地点の地面にくぼみを作り、中心や縁の高さがどう変わるかを測る。
     void CheckMissileCraters() {
         ForestCraterField field;
         const auto surfacePoint = [&](float x, float z) {
@@ -212,6 +213,7 @@ namespace {
         Require(dimension(16) > 0 && dimension(20) > 0, std::string(path) + ": empty palette");
     }
 
+    // カメラが壁の内側に入った場合にも、視線を塞ぐ面を検出できるかを調べる。
     void CheckCameraInsideWall() {
         ForestCameraMesh mesh;
         mesh.Build({{-1, -1, -1},
@@ -230,6 +232,7 @@ namespace {
         assert(!mesh.ObstructsEye({0, 0, 1.1f}, 0.02f));
     }
 
+    // 開口部を持つアーチでは、壁の外接箱だけでは通路まで塞いでしまう。実際の面を使って試す。
     void CheckArchOpening(const aiScene& scene, const aiVector3D& low, const aiVector3D& high) {
         // 描画と同じく、全サブメッシュを高さ1・底面中央原点へ変換する。
         std::vector<Vector3> vertices;

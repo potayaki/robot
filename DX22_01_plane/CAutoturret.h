@@ -60,14 +60,17 @@ public:
     CAutoturret();
     ~CAutoturret();
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 追従砲台の眼球と、発射時の光線を描く資源を準備する。
     void Init() override; // 初期化処理
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 自機に追従し、射程内の敵に目が向いたらレーザーを発射する。
     void Update() override; // 更新処理
-    /// 現在の状態を画面へ描画する。
+
+    /// 眼球を追従位置に描く。光線は後続の DrawLaser で重ねる。
     void Draw(Camera* cam) override; // 描画処理
     void DrawLaser(Camera* cam); // 地形・敵の描画後に呼び、光線だけを重ねる。
-    /// 使用した資源を解放して終了する。
+
+    /// 光線の残り時間と頂点を消し、眼球とレーザーそれぞれの描画資源を解放する。
     void Uninit() override; // 終了処理(モデルの破棄)
 
     float GetAttackCooldown() const {

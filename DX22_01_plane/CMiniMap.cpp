@@ -43,6 +43,7 @@ namespace {
             return;
         }
 
+        // 経験値の粒は密集しやすいので、レーダーを格子に分けて各マスの粒数と位置の合計を集める。
         struct Cell {
             Vector2 sum{};
             unsigned count = 0;
@@ -244,6 +245,8 @@ void CMiniMap::Draw(Camera* cam) {
         if (enemy == nullptr || enemy->IsDead()) {
             continue;
         }
+
+        // レーダーの外の敵も方向が分かるよう、円の外へ出た点は同じ向きの縁まで戻す。
         Vector2 point = radar.Project(enemy->GetPosition());
         if (point.LengthSquared() > 1.0f) {
             point.Normalize();

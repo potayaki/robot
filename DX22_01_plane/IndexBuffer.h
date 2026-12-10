@@ -31,6 +31,7 @@ public:
         assert(sts == true); //結果を確認
     }
 
+    // DrawIndexed が頂点をたどる順番を設定する。作成時の unsigned int に合わせて 32 ビットとして読む。
     void SetGPU() {
         // デバイスコンテキスト取得
         ID3D11DeviceContext* devicecontext = nullptr;

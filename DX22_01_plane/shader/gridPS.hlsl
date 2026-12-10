@@ -8,6 +8,7 @@ struct VS_OUT {
 // Pristine Grid 処理
 // ====================================================================
 float PristineGrid(float2 uv, float lineWidth) {
+    // 隣の画素までに格子座標がどれだけ進むかを縦横で測り、格子線をぼかす幅を決める。
     float2 ddx_uv = ddx(uv);
     float2 ddy_uv = ddy(uv);
     float2 uvDeriv = float2(length(float2(ddx_uv.x, ddy_uv.x)), length(float2(ddx_uv.y, ddy_uv.y)));
@@ -22,6 +23,7 @@ float PristineGrid(float2 uv, float lineWidth) {
     float2 gridUV = abs(frac(uv) * 2.0 - 1.0);
     gridUV = lerp(1.0 - gridUV, gridUV, invertLine);
 
+    // 線が1画素より細い場所では塗る割合を減らす。遠くの格子が点滅するのを抑える。
     float2 grid2 = smoothstep(drawWidth + lineAA, drawWidth - lineAA, gridUV);
     grid2 *= saturate(targetWidth / drawWidth);
     grid2 = lerp(grid2, targetWidth, saturate(uvDeriv * 2.0 - 1.0));

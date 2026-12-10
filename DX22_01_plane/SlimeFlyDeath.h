@@ -17,11 +17,13 @@ namespace SlimeFlyDeath {
     EnemyDeath* StartSlime(std::unique_ptr<TestModel> model, const DirectX::SimpleMath::Matrix& world,
                            const DirectX::SimpleMath::Vector3& feet,
                            const DirectX::SimpleMath::Color& tint = {1, 1, 1, 0}, float flash = 0);
+
     /// ドローンのFBX原点は胴体から離れているため、回転の中心と正面方向を別に渡す。
     EnemyDeath* StartFly(std::unique_ptr<TestModel> model, const DirectX::SimpleMath::Matrix& world,
                          const DirectX::SimpleMath::Vector3& center, float yaw, float radius,
                          const DirectX::SimpleMath::Color& tint = {1, 1, 1, 0}, float flash = 0);
 
+    // 簡易ドローンでは、各部品と撃破時の行列が同じ添字で対応する。
     using DroneParts = std::array<std::unique_ptr<TestCube>, 9>;
     using PartWorlds = std::array<DirectX::SimpleMath::Matrix, 9>;
     /// FBX未配置時は、ローターを含む九つの部品をそのまま引き継ぐ。

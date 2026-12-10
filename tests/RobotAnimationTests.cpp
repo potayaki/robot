@@ -1,5 +1,5 @@
 ﻿/// @file RobotAnimationTests.cpp
-/// @brief 動作と境界条件を検証する RobotAnimationTests の自動テスト。
+/// @brief ロボットの歩行アニメーション、上半身の照準と銃の反動が脚に及ぼす影響を検証する。
 
 #include "../DX22_01_plane/RobotAnimationRig.h"
 #include <assimp/Importer.hpp>
@@ -183,6 +183,7 @@ int main() {
         rig.Update(motion, 0);
         assert(Difference(a, rig.GetMatrices()) == 0); // Pause freezes the pose.
 
+        // 同じモデルを二つの更新間隔で動かし、再生がフレーム数に依存していないかを比較する。
         auto slow = original, fast = original;
         for (int i = 0; i < 30; ++i) {
             slow.Update(motion, 1.0f / 30, 1.0f, 0.7f, 0.4f);

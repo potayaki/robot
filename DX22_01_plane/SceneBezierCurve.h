@@ -11,13 +11,14 @@
 
 class SceneBezierCurve : public SceneBase {
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 四つの制御点を置き、それぞれの位置を示す球を用意する。
     void Init();
-    /// 使用した資源を解放して終了する。
+    /// この試作では終了時に個別に解放するものはない。
     void Uninit();
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 曲線上の進行率を進め、軌跡として描く線分を追加する。
     void Update(float tick);
-    /// 現在の状態を画面へ描画する。
+    /// 制御点を結ぶ折れ線と、制御点の位置を示す球を描く。
     void Draw();
 
 private:
@@ -28,11 +29,12 @@ private:
     /// ベジェ曲線上の進行率（0～1）。
     float m_progress = 0.0f;
 
-    /// 位置のキー、または形状を構成する座標の配列。
+    /// 先頭と末尾が曲線の両端。間の二点を動かすと曲がり方が変わる。
     std::vector<DirectX::XMFLOAT3> m_positions;
     /// ベジェ曲線の制御点を表示する球の一覧。
     std::vector<Ball> m_ball;
 
+    // t は曲線上の進行率。0 が最初の点、1 が最後の点に対応する。
     DirectX::XMFLOAT3 GetBezierCurvePosition(float t);
     void Beem(float t, DirectX::XMFLOAT3 end, int loop);
 };

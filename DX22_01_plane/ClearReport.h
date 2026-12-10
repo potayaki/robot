@@ -37,10 +37,14 @@ struct ClearReport {
 
     static ClearReport Capture(const RunWeaponStats& weapons, const SurvivorProgression& skills) {
         ClearReport report;
+
+        // まず与えたダメージで武器を選ぶ。与えたダメージがなければ武器は未選択のままにする。
         report.mainWeapon = weapons.MainWeapon();
         if (report.mainWeapon) {
             report.damage = weapons.Damage(*report.mainWeapon);
         }
+
+        // スキルは選択回数で選ぶ。画面に表示する回数と最終ランクをここで一緒に控える。
         report.topSkill = skills.MostSelectedSkill();
         if (report.topSkill) {
             report.choices = skills.SelectionCount(*report.topSkill);

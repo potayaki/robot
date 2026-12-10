@@ -18,5 +18,6 @@
 
 #pragma comment(lib, "winmm.lib")
 
+// 起動時に Application へ渡すウィンドウサイズ。単位はピクセル。
 constexpr uint32_t SCREEN_WIDTH = 1280;
 constexpr uint32_t SCREEN_HEIGHT = 720;

@@ -25,6 +25,7 @@ namespace {
         bool Load() {
             Assimp::Importer importer;
             ConfigureFbxImport(importer);
+
             // Replace the FBX's flat normals; GenSmoothNormals alone keeps existing normals.
             importer.SetPropertyFloat(AI_CONFIG_PP_GSN_MAX_SMOOTHING_ANGLE, 80.0f);
             const auto scene = importer.ReadFile("assets/model/mushroom/Mushroom.fbx",
@@ -43,6 +44,7 @@ namespace {
                     VERTEX_3D vertex{};
                     const auto p = mesh->mVertices[v];
                     const auto n = mesh->mNormals[v];
+
                     // This FBX stands along -Z. Rotate +90 degrees around X
                     // before measuring its height and aligning its feet to Y=0.
                     vertex.position = Vector3(p.x, -p.z, p.y);
@@ -89,18 +91,25 @@ namespace {
 struct MushroomModel::Resources {
     /// 足裏・傘の張り出しを表すローカル座標。撃破時の地面へのめり込みを抑える。
     std::vector<Vector3> m_contactPoints;
+
     /// キノコモデルの頂点とインデックス。
     MeshRenderer m_mesh;
+
     /// 通常の照明付き描画シェーダー。
     Shader m_normalShader;
+
     /// 個体色より優先する自爆警告の赤色シェーダー。
     Shader m_redShader;
+
     /// 材質ごとの描画範囲。
     std::vector<SUBSET> m_subsets;
+
     /// サブセットごとの材質。
     std::vector<std::unique_ptr<Material>> m_materials;
+
     /// 同梱のベースカラー画像。
     Texture m_texture;
+
     /// 個体色を描画時だけ適用する共有資源。
     std::shared_ptr<EnemyTint> m_tint;
 };
@@ -117,8 +126,11 @@ bool MushroomModel::Init() {
         return false;
     }
     resources->m_mesh.Init(mesh);
+
     // 放射状に実頂点を拾い、茎を支点に倒すと傘の縁へ自然に接地点が移るようにする。
     const auto& vertices = mesh.GetVertices();
+
+    // 傘や茎の表面を代表する接地点をいくつかの向きから選び、横倒しの姿勢でも地面に合わせられるようにする。
     constexpr int Directions = 16;
     constexpr std::array elevations{-1000.0f, -3.8f, -1.9f, -1.15f, -0.67f, -0.35f, 0.0f, 0.45f, 1.0f};
     auto& contacts = resources->m_contactPoints;
@@ -184,6 +196,7 @@ void MushroomModel::DrawPose(Camera* camera, Matrix world, bool red, const Color
     camera->SetCamera();
     Renderer::SetWorldMatrix(&world);
     (red ? m_resources->m_redShader : m_resources->m_normalShader).SetGPU();
+
     // 赤点滅は亜種・希少種でも優先し、自爆の予備動作を識別できるようにする。
     EnemyTintScope tintScope(m_resources->m_tint, red ? Color(1, 1, 1, 0) : tint, false,
                              red ? 0.0f : hitFlash);

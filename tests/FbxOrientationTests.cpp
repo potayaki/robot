@@ -16,6 +16,7 @@ namespace {
         }
     }
 
+    // 読み込んだ全頂点を囲む箱を実測する。見た目の寸法が似ていても、軸の交換は各軸の範囲に現れる。
     void CheckAssetAxes(const char* path, const aiVector3D& expectedLow, const aiVector3D& expectedHigh) {
         Assimp::Importer importer;
         ConfigureFbxImport(importer);
@@ -63,6 +64,7 @@ namespace {
             const auto muzzle = gun.Muzzle(matrix);
             Require((muzzle - position) * direction > 290.0f, "Socket is not at the front of the barrel");
 
+            // 同じ姿勢を複製して片方だけ反動を与え、指定した銃身以外が動いていないかを比較する。
             auto recoiling = rig;
             recoiling.ApplyBarrelRecoil(side, 80.0f);
             const auto offset = -direction * 80.0f;

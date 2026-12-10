@@ -25,6 +25,8 @@ public:
     }
 
     void Init() override;
+
+    // 出現位置と HP に加え、どのモデル・攻撃パターンを使うかを戦闘の開始時に決める。
     void Configure(int hp, const DirectX::SimpleMath::Vector3& position, BossKind kind = BossKind::Slime);
     void Update() override;
     void Draw(Camera* camera) override;
@@ -128,6 +130,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_effectRasterizer;
     /// 攻撃エフェクトのGPU資源が使用できるか。
     bool m_effectsReady = false;
+
+    // 攻撃の段階が切り替わる瞬間の処理。狙いを決める処理を毎フレームの移動から分けている。
     void EnterPhase(const PlayerTarget& player);
     void PrepareAttack(const PlayerTarget& player);
     void AimSpiritVolley();

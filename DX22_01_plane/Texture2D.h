@@ -38,19 +38,20 @@ private:
     float m_numU = 1;
     /// 縦方向の画像コマの選択位置。
     float m_numV = 1;
+
     /// テクスチャを横方向に分割するコマ数。
     float m_splitX = 1;
     /// テクスチャを縦方向に分割するコマ数。
     float m_splitY = 1;
 
 public:
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 画像を貼る四角形を用意する。表示する画像は SetTexture で後から指定する。
     void Init();
-    /// 経過時間と入力に合わせて状態を更新する。
+    /// 位置や画像のコマは呼び出し側から指定するので、自動で進める処理はない。
     void Update();
-    /// 現在の状態を画面へ描画する。
+    /// 2D 用のカメラに切り替え、画像の指定されたコマを画面に描く。
     void Draw(Camera* cam);
-    /// 使用した資源を解放して終了する。
+    /// 頂点バッファや材質はメンバーが所有し、オブジェクトと一緒に破棄される。
     void Uninit();
 
     // テクスチャを指定
@@ -68,6 +69,6 @@ public:
     void SetScale(const float& x, const float& y, const float& z);
     void SetScale(const DirectX::SimpleMath::Vector3& scl);
 
-    // UV座標を指定
+    // nu・nv は表示するコマの列・行（1 始まり）、sx・sy は画像全体を横・縦に分ける数。
     void SetUV(const float& nu, const float& nv, const float& sx, const float& sy);
 };

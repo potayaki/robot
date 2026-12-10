@@ -34,6 +34,8 @@ void Shader::Create(std::string vertexShaderPath, std::string pixelShaderPath) {
     static std::vector<std::weak_ptr<const Program>> cachedPrograms;
     const std::scoped_lock lock(cacheMutex);
     std::erase_if(cachedPrograms, [](const auto& entry) { return entry.expired(); });
+
+    // シェーダーは作成したデバイスに属するため、ファイル名とデバイスの両方を照合する。
     ID3D11Device* device = Renderer::GetDevice();
     for (const auto& entry : cachedPrograms) {
         auto program = entry.lock();
@@ -48,6 +50,8 @@ void Shader::Create(std::string vertexShaderPath, std::string pixelShaderPath) {
     program->m_device = device;
     program->m_vertexShaderPath = std::move(vertexShaderPath);
     program->m_pixelShaderPath = std::move(pixelShaderPath);
+
+    // 二つのシェーダーと頂点レイアウトがそろった組だけを、次の描画でも再利用する。
     if (program->CreateGpuResources()) {
         cachedPrograms.emplace_back(program);
         m_program = std::move(program);

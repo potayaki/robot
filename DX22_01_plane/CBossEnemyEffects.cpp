@@ -146,6 +146,8 @@ void CBossEnemy::DrawEffects(Camera* camera) {
     if (IsDead() || !GetActive()) {
         return;
     }
+
+    // 予告中はこれから攻撃する場所を示す。発動後は同じ攻撃の弾や胞子の見た目に切り替える。
     const bool warning = GetPhase() == Phase::Windup;
     if (m_ghost) {
         if (warning) {
@@ -198,6 +200,8 @@ void CBossEnemy::DrawEffects(Camera* camera) {
                              MarkParameters(AttackMark::DivePath, m_kind, travel, active), &eye);
         }
     }
+
+    // そのフレームのエフェクト用頂点を組み終えてから、一度に描画バッファへ渡す。
     assert(vertices.size() <= EffectVertexCapacity);
     m_effectBuffer.Modify(vertices);
     auto context = Renderer::GetDeviceContext();

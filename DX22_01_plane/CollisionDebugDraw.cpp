@@ -14,6 +14,8 @@ namespace {
 
 void CollisionDebugDraw::Init() {
     Uninit();
+
+    // 球を表す線は原点に一組だけ作る。描画時に各マーカーの位置と半径に合わせて使い回す。
     std::vector<VERTEX_3D> vertices;
     vertices.reserve(3 * CircleVertices);
 
@@ -85,6 +87,7 @@ void CollisionDebugDraw::Draw(Camera* camera, const std::vector<Marker>& markers
     context->IAGetPrimitiveTopology(&topology);
     context->VSGetConstantBuffers(4, 1, previousMaterial.GetAddressOf());
 
+    // 3Dカメラに切り替え、以下の線をゲーム中の当たり判定と同じ空間に描く。
     camera->SetCamera();
     Renderer::SetBlendState(BS_ALPHABLEND);
     context->OMSetDepthStencilState(m_depth.Get(), 0);

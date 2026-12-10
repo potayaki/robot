@@ -39,6 +39,7 @@ namespace AimCursor {
         Region(const Vector3& origin, const Vector3& target, const Vector2& cursor, float screenHeight,
                float verticalFov)
             : m_origin(origin), m_forward(target - origin), m_cursor(cursor) {
+            // 画面の高さ・画角・視線の向きが揃って初めて、ワールド座標をカーソルと比べられる。
             if (screenHeight <= 0 || !(verticalFov > 0 && verticalFov < DirectX::XM_PI) ||
                 m_forward.LengthSquared() < 0.000001f) {
                 return;
@@ -50,6 +51,7 @@ namespace AimCursor {
             }
             m_right.Normalize();
             m_up = m_forward.Cross(m_right);
+
             m_focalLength = screenHeight * 0.5f / std::tan(verticalFov * 0.5f);
             m_cursorRay = m_forward * m_focalLength + m_right * cursor.x + m_up * cursor.y;
             m_cursorRay.Normalize();
@@ -72,6 +74,7 @@ namespace AimCursor {
             return std::isfinite(hudPosition.x) && std::isfinite(hudPosition.y);
         }
 
+        // カーソルと敵を同じ画面座標にそろえ、中心同士の距離を二乗のまま比較する。
         bool TryGetCursorDistanceSquared(const Vector3& enemyCenter, float& distanceSquared) const {
             Vector2 position;
             float pixelsPerWorld;

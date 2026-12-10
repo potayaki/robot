@@ -1,4 +1,5 @@
 ﻿/// @brief 森、キャンプ、中庭、城内の移動範囲と、門を含めた掃引衝突。
+
 #pragma once
 #include "ForestTerrain.h"
 #include <SimpleMath.h>
@@ -24,9 +25,11 @@ namespace ForestLayout {
     inline constexpr float CampMaxZ = 2600.0f;
     inline constexpr float CourtyardMaxZ = 4250.0f;
     inline constexpr float KeepMaxZ = 5900.0f;
+
     /// 各部屋から次の部屋へ進む門の数とワールドZ座標。
     inline constexpr int GateCount = 3;
     inline constexpr std::array<float, GateCount> GatePositions{GateZ, CampMaxZ, CourtyardMaxZ};
+
     /// 入口から順に、右手の森の門、左手の砦の門、右手の城門へ向かう。
     inline constexpr std::array<float, GateCount> GateCentersX{300.0f, -310.0f, 245.0f};
 
@@ -141,15 +144,18 @@ namespace ForestLayout {
             previous = ConstrainRoom(previous, radius, GetArea(previous, openGateCount));
         }
         previous.y = requested.y;
+
         // 先に外周へ丸めると移動方向が変わるため、要求された経路のまま門を判定する。
         const float sweepMinX = (std::min)(MinX - radius, requested.x);
         const float sweepMaxX = (std::max)(MaxX + radius, requested.x);
+
         // 2軸の衝突まで解決すれば、残りの移動は壁沿いか停止になる。
         for (int contact = 0; contact < 2; ++contact) {
             float hitTime = 1.0f;
             bool blockX = false;
             float boundary = 0.0f;
             for (int gate = 0; gate < openGateCount; ++gate) {
+                // 開いた門にも左右の壁は残る。プレイヤーの半径だけ壁を広げて中心の移動経路と比べる。
                 const float lowZ = GatePositions[gate] - GateHalfDepth - radius;
                 const float highZ = GatePositions[gate] + GateHalfDepth + radius;
                 const float gateX = GateCentersX[gate];

@@ -29,6 +29,8 @@ unsigned ForestCameraMesh::BuildNode(unsigned first, unsigned count) {
     }
     const auto index = static_cast<unsigned>(m_nodes.size());
     m_nodes.push_back({{(low + high) * 0.5f, (high - low) * 0.5f}, first, count});
+
+    // 三角形が多い箱は二つに分ける。視線が通らない箱に入った三角形はまとめて検査を省ける。
     if (count > 8) {
         const Vector3 span = high - low;
         const auto axis = span.x > span.y && span.x > span.z ? Vector3::UnitX
@@ -108,7 +110,9 @@ bool ForestCameraMesh::ObstructsEye(const Vector3& center, float radius) const {
     if (m_nodes.front().box.Contains(center) == DISJOINT) {
         return false;
     }
+
     // Odd crossings in both directions distinguish a closed interior from an open face or arch.
+    // 閉じたモデルの内側では、外へ向かう線が表面を横切る回数が奇数になる。
     Vector3 direction(0.719f, 0.413f, 0.559f);
     direction.Normalize();
     for (const auto& side : {direction, -direction}) {

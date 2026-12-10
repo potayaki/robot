@@ -32,6 +32,8 @@ int main() {
         TestDeath death;
         death.Init();
         assert(death.GetCollisionSphere().radius == 0);
+
+        // 演出の寿命はゲーム内の時間で数える。停止中に実時間だけを進めても消えないことを試す。
         Frame(death, 5, true);
         assert(!death.IsDead());
         for (int i = 0; i < fps / 2; ++i) {
@@ -40,6 +42,7 @@ int main() {
         assert(!death.IsDead());
         Frame(death, 9, true);
         assert(!death.IsDead());
+
         Frame(death, 0.26, false);
         assert(death.IsDead());
     }

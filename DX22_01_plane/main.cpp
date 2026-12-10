@@ -15,6 +15,7 @@ int main(void) {
     //FreeConsole();
 
     // アプリケーション実行
+    // 初期サイズでウィンドウを持つ Application を作り、Run に入力・更新・描画の繰り返しを任せる。
     Application app(SCREEN_WIDTH, SCREEN_HEIGHT);
     app.Run();
 

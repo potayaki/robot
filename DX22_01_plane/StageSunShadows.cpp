@@ -100,6 +100,7 @@ void StageSunShadows::Capture(const Vector3& center, const Vector3& lightDirecti
                                     Vector4(1.0f / MapSize, DepthBias, 1, 0)};
     context->UpdateSubresource(m_constants.Get(), 0, nullptr, &constants, 0, 0);
 
+    // 影を描く間だけ描画先と深度設定を切り替えるので、通常描画に戻すための状態を控える。
     ComPtr<ID3D11RenderTargetView> previousTarget;
     ComPtr<ID3D11DepthStencilView> previousDepth;
     context->OMGetRenderTargets(1, previousTarget.GetAddressOf(), previousDepth.GetAddressOf());
@@ -114,6 +115,7 @@ void StageSunShadows::Capture(const Vector3& center, const Vector3& lightDirecti
     ComPtr<ID3D11PixelShader> previousPixelShader;
     context->PSGetShader(previousPixelShader.GetAddressOf(), nullptr, nullptr);
 
+    // このテクスチャに深度を書き込む前に、地面側で使った読み取り用の接続を外す。
     ID3D11ShaderResourceView* noMap = nullptr;
     context->PSSetShaderResources(TextureSlot, 1, &noMap);
     context->OMSetRenderTargets(0, nullptr, m_depth.Get());

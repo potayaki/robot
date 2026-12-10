@@ -28,6 +28,8 @@ int main() {
     }
     assert(Normalize(static_cast<EnemyRarity>(-1)) == EnemyRarity::Normal);
     assert(Normalize(static_cast<EnemyRarity>(3)) == EnemyRarity::Normal);
+
+    // 通常種は元の色を残し、亜種と希少種には見分けられる着色が設定されているかを調べる。
     for (const auto species : {EnemySpecies::Slime, EnemySpecies::Fly, EnemySpecies::Boar,
                                EnemySpecies::Mushroom, EnemySpecies::Ghost}) {
         assert(Tint(species, EnemyRarity::Normal).w == 0);
@@ -42,6 +44,8 @@ int main() {
     for (const auto chances : {std::array{20, 3}, std::array{0, 0}, std::array{60, 20}, std::array{100, 100},
                                std::array{-20, -3}}) {
         int counts[3]{};
+
+        // 乱数の全候補を一回ずつ与え、実際の出現数を指定した百分率と照合する。
         for (int roll = 0; roll < 100; ++roll) {
             ++counts[static_cast<int>(Choose(roll, chances[0], chances[1]))];
         }

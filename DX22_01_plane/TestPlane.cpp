@@ -64,7 +64,7 @@ void TestPlane::Draw(Camera* cam) {
     //カメラを選択する
     cam->SetCamera();
 
-    // SRT情報作成
+    // ローカル座標の板を拡大し、回転させてからワールド上の表示位置へ移す。
     Matrix r = Matrix::CreateFromYawPitchRoll(m_rotation.y, m_rotation.x, m_rotation.z);
     Matrix t = Matrix::CreateTranslation(m_position.x, m_position.y, m_position.z);
     Matrix s = Matrix::CreateScale(m_scale.x, m_scale.y, m_scale.z);
@@ -77,7 +77,7 @@ void TestPlane::Draw(Camera* cam) {
     ID3D11DeviceContext* devicecontext;
     devicecontext = Renderer::GetDeviceContext();
 
-    // トポロジーをセット（プリミティブタイプ）
+    // 直前の二頂点を共有する三角形の列として、板の表面を描く。
     devicecontext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
     m_shader.SetGPU();

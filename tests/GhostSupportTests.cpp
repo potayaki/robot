@@ -25,6 +25,8 @@ int main() {
     assert(Select({{0, 300 * 300, true}}, settings, true).size() == 1);
     assert(Select({}, settings, true).empty());
     assert((Select({{0, 100, true}, {1, 100, true}}, settings, true) == std::vector<size_t>{0, 1}));
+
+    // 同じ攻撃量を防御側と攻撃側の倍率に通し、端数が出るときやダメージがゼロのときの結果を比べる。
     assert(Incoming(10, settings.incomingMultiplier) == 7);
     assert(Incoming(2, settings.incomingMultiplier) == 1);
     assert(Incoming(1, settings.incomingMultiplier) == 1);
@@ -32,6 +34,8 @@ int main() {
     assert(Outgoing(8, settings.outgoingMultiplier) == 12);
     assert(Outgoing(3, settings.outgoingMultiplier) == 5);
     assert(Outgoing(0, settings.outgoingMultiplier) == 0);
+
+    // 範囲の外では近づき、近すぎれば離れる。描画 FPS が違っても同じ間合いに落ち着くか確認する。
     for (int fps : {15, 30, 60, 144}) {
         for (float initial : {0.0f, 100.0f, 220.0f, 400.0f}) {
             float distance = initial;

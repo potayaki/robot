@@ -68,8 +68,9 @@ void Arrow::Update() {
         return; // 非表示ならreturn
     }
 
-    // ゴルフボールの位置を取得
+    // 位置はボールに合わせる。向きと長さはこの後、プレイヤーが選択中の状態に応じて動かす。
     vector<GolfBall*> ballpt = Game::GetInstance()->GetObjects<GolfBall>();
+
     if (ballpt.size() > 0) {
         // 矢印の位置を更新
         m_position = ballpt[0]->GetPosition();
@@ -146,7 +147,7 @@ void Arrow::SetState(int s) {
     m_state = s;
 }
 
-// 矢印のベクトルを取得
+// ここで求めるベクトルには、画面で選んだ方向とパワーの両方が含まれる。
 Vector3 Arrow::GetVector() {
     //矢印の初期状態の向き
     Vector3 res = {0, 0, -1};

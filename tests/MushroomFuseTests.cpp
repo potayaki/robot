@@ -1,5 +1,5 @@
 ﻿/// @file MushroomFuseTests.cpp
-/// @brief 動作と境界条件を検証する MushroomFuseTests の自動テスト。
+/// @brief キノコが跳ねる高さと、自爆の予告から爆発までの時間・発生回数を検証する。
 
 #include "../DX22_01_plane/MushroomFuse.h"
 #include <cassert>
@@ -23,6 +23,7 @@ int main() {
     hopping.Update(0.4f, 500);
     assert(hopping.HopHeight() == 0);
 
+    // いったん起爆すると標的が離れても予告は進む。一度爆発した後にダメージが再発しないかを確認する。
     MushroomFuse fuse;
     assert(fuse.Update(1, 100) == 24 && !fuse.Armed());
     assert(fuse.Update(0.1f, 45) == 0 && fuse.Armed() && fuse.FlashRed());

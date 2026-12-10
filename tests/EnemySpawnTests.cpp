@@ -75,6 +75,7 @@ int main() {
     assert(longestDouble.maxAlive == 60);
     assert(std::abs(longestDouble.interval - 1.5f) < 0.0001f);
 
+    // プレイ時間を一秒ずつ進め、群れの数や同時出現数は上限まで増え、出現間隔は下限まで縮むかを比べる。
     auto previous = EnemySpawning::GetPressure(0);
     for (int seconds = 1; seconds <= 3600; ++seconds) {
         const auto pressure = EnemySpawning::GetPressure(static_cast<float>(seconds));
@@ -185,6 +186,8 @@ int main() {
 
     using Area = ForestLayout::Area;
     using EnemySpawning::Kind;
+
+    // 入口から砦の奥へ進むにつれ、その部屋で抽選できる種類だけが候補になるかを確かめる。
     CheckAreaEnemies(Area::Entrance, {Kind::Slime});
     CheckAreaEnemies(Area::Camp, {Kind::Slime, Kind::Fly});
     CheckAreaEnemies(Area::Courtyard, {Kind::Slime, Kind::Fly, Kind::Boar, Kind::Mushroom});

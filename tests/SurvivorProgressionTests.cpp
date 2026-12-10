@@ -1,5 +1,5 @@
 ﻿/// @file SurvivorProgressionTests.cpp
-/// @brief 動作と境界条件を検証する SurvivorProgressionTests の自動テスト。
+/// @brief 経験値の繰り越し、強化候補の抽選、選択回数と各スキルの上限を検証する。
 
 #include "../DX22_01_plane/SurvivorProgression.h"
 #include <cassert>
@@ -38,6 +38,7 @@ namespace {
         assert(false); // 種類数より多く選べば、必ずどれかが2回選ばれる。
     }
 
+    // 磁石を選択画面から最大まで強化し、各ランクの回収半径が説明文の数字と一致するかを確かめる。
     void CheckOrbMagnetRewards() {
         SurvivorProgression growth(124);
         const auto id = UpgradeId::OrbMagnet;
@@ -65,6 +66,7 @@ namespace {
         assert(growth.Experience() == UpgradeBalance::ExperienceUnit);
     }
 
+    // 被弾後の無敵時間が、シールドの取得ランクごとにどれだけ延びるかを確かめる。
     void CheckEmergencyShield() {
         const auto id = UpgradeId::EmergencyShield;
         const int maxRank = GetUpgradeDefinition(id).maxRank;

@@ -8,7 +8,11 @@ class TitleFigureShadows {
 public:
     /// 台座の表示倍率に合わせ、照明から見た影の範囲も同じ比率で広げる。
     bool Init(float displayScale = 1.0f);
+
+    // フィギュアを照明から描いて深度を記録する。何を描くかは drawCasters で指定する。
     void Capture(const std::function<void()>& drawCasters);
+
+    // 台座を描く直前に深度マップを渡し、描画が終わったら接続を外す。
     void BindGround() const;
     void UnbindGround() const;
 

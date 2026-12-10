@@ -20,11 +20,13 @@ public:
         bool horizontalOnly = false;
     };
 
-    /// 使用前の状態と必要な資源を初期化する。
+    /// 球の輪郭を三方向から示す円の頂点と、線用の描画設定を準備する。
     void Init();
-    /// 現在の状態を画面へ描画する。
+
+    /// 指定した中心・半径・色で、各マーカーの当たり判定をゲーム画面に重ねる。
     void Draw(Camera* camera, const std::vector<Marker>& markers);
-    /// 使用した資源を解放して終了する。
+
+    /// 判定球の線と専用の描画設定を解放し、再初期化まで描画を停止する。
     void Uninit();
 
 private:

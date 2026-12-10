@@ -172,6 +172,7 @@ void billboard::Update() {
     UpdateSpriteUV();
 }
 
+// 一枚の画像に全コマが並ぶ場合は、現在のコマだけを切り出すよう四隅の UV を動かす。
 void billboard::UpdateSpriteUV() {
     if (m_splitX <= 0 || m_splitY <= 0 || m_vertices.size() < 4) {
         return;
@@ -218,6 +219,8 @@ void billboard::Draw(Camera* cam) {
 
     // --- 3. 描画処理 ---
     ID3D11DeviceContext* devicecontext = Renderer::GetDeviceContext();
+
+    // 描画前の深度設定を退避し、この板を描いた後に元の設定へ戻せるようにする。
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> previousDepth;
     UINT previousStencilRef = 0;
     devicecontext->OMGetDepthStencilState(previousDepth.GetAddressOf(), &previousStencilRef);

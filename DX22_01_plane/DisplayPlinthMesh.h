@@ -1,4 +1,5 @@
 ﻿/// @brief タイトルと結果画面に共通の、真鍮の縁が付いた円形展示台。
+
 #pragma once
 #include "Mesh.h"
 #include <cmath>
@@ -8,10 +9,13 @@ class DisplayPlinthMesh : public Mesh {
 public:
     /// 台座ローカル座標での天板の高さ。
     static constexpr float TopY = -1.14f;
+
     /// 部品を置ける平らな天板の半径（台座ローカル単位）。
     static constexpr float TopRadius = 10.10f;
+
     /// 真鍮の縁を含む台座全体の半径（台座ローカル単位）。
     static constexpr float OuterRadius = 10.23f;
+
     /// 台座ローカル座標での底の高さ。
     static constexpr float BottomY = -2.26f;
 
@@ -33,6 +37,8 @@ public:
             {OuterRadius, -1.32f, brass}, {OuterRadius, -1.36f, charcoal}, {10.15f, -1.42f, charcoal},
             {10.15f, -2.06f, brushed},    {10.03f, -2.16f, charcoal},      {9.82f, -2.16f, charcoal},
             {9.82f, BottomY, charcoal}};
+
+        // 断面の隣り合う二つの輪を一組にし、円周を一周する帯としてつなぐ。
         constexpr unsigned Sides = 128;
         for (unsigned row = 0; row + 1 < std::size(profile); ++row) {
             const auto& top = profile[row];

@@ -45,11 +45,12 @@ namespace Collision {
         return CheckHit(line, polygon, p);
     }
 
+    // 無限に広がる平面との交点を出してから、その点が実際の三角形の内側か調べる。
     bool CheckHit(const Line& line, const Polygon& polygon, DirectX::SimpleMath::Vector3& contact) {
         // 三角形の法線を計算
         Vector3 normal = GetNormal(polygon);
 
-        // 線と法線が平行である場合
+        // 線の方向と平面の法線の内積がほぼ 0 なら、平面を横切る交点は一つに決まらない。
         float denom = Dot(normal, line.vec);
         if (fabs(denom) < 1e-6f) {
             return false; // 交差なし
@@ -155,6 +156,7 @@ namespace Collision {
         return CheckHit(sphere1, sphere2, p);
     }
 
+    // 接触点も必要な呼び出しでは、中心同士の距離で重なりを確認してから球面上の点を求める。
     bool CheckHit(Sphere sphere1, Sphere sphere2, Vector3& contact) {
         float len2 = (sphere1.center - sphere2.center).LengthSquared();
         float r2 = (sphere1.radius + sphere2.radius) * (sphere1.radius + sphere2.radius);
@@ -162,6 +164,7 @@ namespace Collision {
             // 接触点を計算 ※sphere1がsphere2に後からぶつかって来たとしている
             Vector3 v = (sphere1.center - sphere2.center);
             v.Normalize();
+
             contact = sphere2.center + v * sphere2.radius;
 
             return true;
@@ -174,6 +177,7 @@ namespace Collision {
     // AABBとAABBの当たり判定
     //==================================
     bool CheckHit(AABB p1, AABB p2) {
+        // 箱同士は三つの軸すべてで範囲が重なる必要がある。一方向でも離れていればここで判定を終える。
         // X座標
         if (p1.max.x < p2.min.x) {
             return false;

@@ -1,5 +1,5 @@
 ﻿/// @file RobotDebrisTests.cpp
-/// @brief 動作と境界条件を検証する RobotDebrisTests の自動テスト。
+/// @brief ロボットの撃破姿勢を残骸に引き継ぎ、部品の形・落下・着地後の静止を検証する。
 
 #include "../DX22_01_plane/RobotDebris.h"
 #include <cassert>
@@ -192,6 +192,7 @@ int main() {
     assert(std::abs(displayMin.y - topY) < 0.001f && displayMax.y > topY);
     assert(MatrixDifference(settled, slow.GetMatrices()) == 0); // ステージの破片と影の姿勢を保つ。
 
+    // 平地で求めた着地点を流用していないか、傾きのある地面でも部品を落として確かめる。
     const auto slope = [](float x, float z) { return -5 + (x - 120) * 0.14f + (z + 400) * 0.08f; };
     RobotDebris hillside;
     hillside.Start(rig, world, groundY);

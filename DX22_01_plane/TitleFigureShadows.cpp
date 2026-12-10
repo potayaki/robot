@@ -1,4 +1,5 @@
-﻿#include "TitleFigureShadows.h"
+﻿// タイトルの影を二段階で描く。まず照明側から深度を記録し、次に台座側からその深度を参照する。
+#include "TitleFigureShadows.h"
 using namespace DirectX::SimpleMath;
 using Microsoft::WRL::ComPtr;
 
@@ -54,6 +55,7 @@ bool TitleFigureShadows::Init(float displayScale) {
     return m_ready;
 }
 
+// 影を落とすモデルは呼び出し側が選び、ここで用意した照明視点で一度描く。
 void TitleFigureShadows::Capture(const std::function<void()>& drawCasters) {
     if (!m_ready) {
         return;

@@ -40,13 +40,17 @@ public:
     static constexpr float HoverHeight = 10.0f;
     CPresentBox();
     ~CPresentBox();
-    /// 使用前の状態と必要な資源を初期化する。
+
+    /// 共有モデルを箱に割り当て、ステージ上の箱の数に加える。
     void Init() override;
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 地面上の距離を見て、自機が箱に届いたら報酬を一度だけ渡す。
     void Update() override;
-    /// 現在の状態を画面へ描画する。
+
+    /// 取得できる位置に、回転中の箱を表示する。
     void Draw(Camera* cam) override;
-    /// 使用した資源を解放して終了する。
+
+    /// この箱を出現数から引き、次の箱も使う共有モデルへの参照を外す。
     void Uninit() override;
 
     static void UnloadResource();

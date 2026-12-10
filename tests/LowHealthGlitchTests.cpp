@@ -1,5 +1,5 @@
 ﻿/// @file LowHealthGlitchTests.cpp
-/// @brief 動作と境界条件を検証する LowHealthGlitchTests の自動テスト。
+/// @brief HP とノイズの強さの関係、および実際の描画に現れる横ずれ・色ずれを検証する。
 
 // Standalone WARP render test: supplies the small Renderer API used by the effect.
 #include "../DX22_01_plane/LowHealthGlitch.h"
@@ -50,6 +50,7 @@ int TotalChroma(const std::vector<unsigned char>& pixels) {
     return sum;
 }
 
+// 同じ画面を異なる強さで描いた結果を比べ、軽傷と重傷でノイズの出方に差があるかを測る。
 void CheckQuietNoise(const std::vector<unsigned char>& mild, const std::vector<unsigned char>& severe,
                      UINT width, int background) {
     const size_t height = severe.size() / (4 * width);

@@ -90,7 +90,7 @@ void Texture2D::Draw(Camera* cam) {
     m_texture.SetGPU();
     m_material->SetGPU();
 
-    // UVの設定を指定
+    // 画像を格子状に分けて使う。選んだコマを 1 始まりから変換し、分割数の逆数で幅と高さを求める。
     float u = m_numU - 1;
     float v = m_numV - 1;
     float uw = 1 / m_splitX;
@@ -104,6 +104,7 @@ void Texture2D::Draw(Camera* cam) {
                                0, // 最初のインデックスバッファの位置
                                0);
 
+    // HUD の描画が終わったので、後続の 3D 描画が手前と奥を判定できるよう深度を有効に戻す。
     Renderer::SetDepthEnable(true);
 }
 

@@ -128,6 +128,8 @@ namespace {
                     }
                 }
             }
+
+            // 接地点までの落差から落下時間を決める。着地後に揺れ、静止し、縮む時間も寿命に含める。
             m_travel.y = lift;
             constexpr float gravity = 330.0f;
             m_fallTime = std::clamp(std::sqrt((std::max)(0.0f, -2.0f * lift / gravity)), 0.23f, 0.95f);
@@ -138,6 +140,8 @@ namespace {
             const float fall = (std::min)(1.0f, m_elapsed / m_fallTime);
             Vector3 displacement = m_travel * fall;
             displacement.y *= fall; // 揚力が切れた後、地表まで加速する。
+
+            // ここからは着地を時刻ゼロとし、地面に当たった後の跳ね返りを計算する。
             const float afterImpact = m_elapsed - m_fallTime;
             const float settle = std::clamp(afterImpact / SettleTime, 0.0f, 1.0f);
             const float bounce = 4.0f * settle * (1.0f - settle);

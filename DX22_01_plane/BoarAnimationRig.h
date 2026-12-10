@@ -52,9 +52,14 @@ public:
     };
 
     bool Load(const std::string& file, std::string& error);
-    /// 経過時間と入力に合わせて状態を更新する。
+
+    /// 走行や死亡などの動作に合う区間から、そのフレームの骨の姿勢を計算する。
     void Update(BoarMotion motion, float deltaSeconds, float progress = 0.0f);
+
+    // 死亡動作の再生が最後まで進んだかを返す。倒れた個体を消すタイミングに使う。
     bool DeathFinished() const;
+
+    // 現在の姿勢での外形を返す。動作で体の端が移動するため、固定サイズとは限らない。
     Bounds GetBounds() const;
     const std::vector<Vertex>& GetVertices() const;
     const std::vector<unsigned char>& GetAlbedo() const;

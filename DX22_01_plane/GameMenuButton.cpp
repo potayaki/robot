@@ -1,5 +1,6 @@
 ﻿/// @file GameMenuButton.cpp
 /// @brief 装甲板の輪郭とセンサーで、操作できる項目と現在の選択を示す。
+
 #include "GameMenuButton.h"
 #include "imgui_internal.h"
 #include <algorithm>
@@ -38,6 +39,8 @@ namespace GameMenuButton {
         ImDrawList* draw = window->DrawList;
         ImU32 face = primary ? IM_COL32(56, 51, 45, 255) : IM_COL32(35, 42, 47, 255);
         ImU32 rim = primary ? IM_COL32(196, 156, 94, 255) : IM_COL32(98, 107, 110, 255);
+
+        // 同じボタンでも、カーソルを合わせた状態と押し込んだ状態で装甲板の明るさを変える。
         if (lit) {
             face = down ? IM_COL32(42, 35, 34, 255) : IM_COL32(64, 57, 51, 255);
             rim = IM_COL32(255, 207, 131, 255);

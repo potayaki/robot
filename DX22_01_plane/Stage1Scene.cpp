@@ -65,6 +65,8 @@ void Stage1Scene::Init() {
     //プレイヤーの生成
     //--------------------
     CPlayer* player = Game::GetInstance()->AddObject<CPlayer>();
+
+    // 開始地点は森の道の中央。地面から当たり判定の半径分だけ上げて機体を配置する。
     constexpr float startZ = -850.0f;
     const float startX = ForestLayout::PathCenter(startZ);
     player
@@ -204,6 +206,8 @@ void Stage1Scene::DrawMissileLocks(const Camera& camera, const CPlayer& player) 
     const auto cursor = camera.GetAimCursor();
     const auto enemies = game->GetObjects<EnemyTarget>();
     const auto selected = player.GetMissileLockTargets(cursor, enemies);
+
+    // これから狙う敵と飛行中のミサイルが追う敵を集め、同じ敵にはマーカーを一つだけ描く。
     std::vector<const Object*> tracked;
     for (auto* manager : game->GetObjects<MissileManager>()) {
         for (auto* missile : manager->GetPool()) {

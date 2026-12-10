@@ -126,6 +126,8 @@ namespace BulletHoming {
         if (tangent.LengthSquared() < 0.000001f) {
             return velocity;
         }
+
+        // 横向き成分を単位ベクトルに戻してから回転に使い、目標までの距離で旋回量が変わるのを防ぐ。
         tangent.Normalize();
 
         Vector result = forward * std::cos(step) + tangent * std::sin(step);

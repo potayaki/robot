@@ -65,6 +65,8 @@ public:
     // PNG/JPEG/BMP/TGA等。失敗したらfalseを返し、以前のテクスチャを保持する。空文字で解除。
     bool SetTexture(const std::string& path);
     void ClearTexture();
+
+    // 同じ模様を何回繰り返すかは Tiling、模様をどこから表示するかは Offset で指定する。
     void SetTextureTiling(float u, float v);
     void SetTextureOffset(float u, float v);
     void SetTint(const DirectX::SimpleMath::Color& color);

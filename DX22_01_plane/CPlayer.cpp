@@ -97,6 +97,7 @@ void CPlayer::Update() {
     GameTime::AdvanceCooldown(m_currentBulletTime, deltaSeconds);
     GameTime::AdvanceCooldown(m_currentMissileTime, deltaSeconds);
 
+    // 移動前の位置は脚の動きに使う。先に機体を動かしてから、照準と射撃を計算する。
     const Vector3 previousPosition = m_position;
     Move();
     Vector3 aimTarget;
@@ -234,6 +235,7 @@ void CPlayer::Move() {
     Camera* cam = Game::GetInstance()->GetCamera();
     float angle = cam->GetCameraDirection();
 
+    // WASD の前後左右を、いまのカメラから見た地面上の方向に変換する。
     float fwdX = -sinf(angle);
     float fwdZ = -cosf(angle);
     float rightX = -cosf(angle);
@@ -268,6 +270,7 @@ void CPlayer::Move() {
         if (m_isGrounded) {
             m_position += walkVelocity * deltaSeconds;
         } else {
+            // 空中では入力方向に即座に切り替えず、現在の横速度から目標速度へ近づける。
             const Vector3 target = walkVelocity * AirControlRatio;
             Vector3 change = target - m_airControlVelocity;
             const float distance = change.Length();
@@ -319,6 +322,7 @@ void CPlayer::isGrounded() {
     }
 }
 
+// 画面上のカーソルから伸ばした線を使い、銃口が向く点とミサイル用の地面の交点を求める。
 bool CPlayer::TryGetAimTarget(Vector3& targetPosition, std::optional<Vector3>& groundTarget) const {
     groundTarget.reset();
     Vector3 rayOrigin;
@@ -388,6 +392,7 @@ void CPlayer::StartBullet(const Vector3& targetPosition) {
         return;
     }
 
+    // モデルの銃口位置を取得できない場合も発射できるよう、まず照準の基準点を使う。
     Vector3 bulletStart = GetAimPivot();
     m_body->TryGetNextMuzzle(bulletStart);
 
@@ -444,6 +449,7 @@ std::vector<EnemyTarget*> CPlayer::GetMissileLockTargets(const AimCursor::Region
         float alignment;
     };
 
+    // 画面の照準に入った敵を一度集める。複数いるときは、この後で発射対象の順番を決める。
     std::vector<Candidate> candidates;
     for (auto* enemy : enemies) {
         if (!enemy || enemy->IsDead() || !enemy->GetActive()) {
@@ -458,6 +464,8 @@ std::vector<EnemyTarget*> CPlayer::GetMissileLockTargets(const AimCursor::Region
     // 角度が同じ場合は敵の登録順を保ち、照準表示と発射先の順序を揃える。
     std::stable_sort(candidates.begin(), candidates.end(),
                      [](const Candidate& a, const Candidate& b) { return a.alignment > b.alignment; });
+
+    // 敵が多くてもロック数は一斉に撃てるミサイル数まで。HUD と発射時には同じ順序のリストを渡す。
     const size_t count = (std::min)(candidates.size(), static_cast<size_t>(m_currentRocketCount));
     std::vector<EnemyTarget*> targets;
     targets.reserve(count);
@@ -477,6 +485,8 @@ void CPlayer::StartMissile(const std::optional<Vector3>& groundTarget) {
     if (managers.empty() || !camera) {
         return;
     }
+
+    // 敵が見つからなくても、見えている地面を狙っていればその交点へ発射できる。
     const auto targets = GetMissileLockTargets(camera->GetAimCursor(), game->GetObjects<EnemyTarget>());
     if (targets.empty() && !groundTarget) {
         return;
@@ -511,6 +521,8 @@ void CPlayer::StartMissile(const std::optional<Vector3>& groundTarget) {
         }
         ++fired;
     }
+
+    // プールに空きがなく一発も出なかった場合は冷却に入らず、次の入力で再び発射を試せる。
     if (fired > 0) {
         m_currentMissileTime += m_missileTime; // 冷却強化の端数秒も持ち越す。
     }
