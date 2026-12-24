@@ -304,6 +304,7 @@ void CPlayer::Move() {
         m_velocity = walkVelocity + normal * m_jumpSpeed;
         m_isGrounded = false;
         m_landingImpactArmed = true;
+        GameSettings::PlayJumpSound();
     }
 }
 
@@ -316,6 +317,7 @@ void CPlayer::isGrounded() {
             Onland();
             if (m_landingImpactArmed) {
                 m_landingImpactArmed = false;
+                GameSettings::PlayLandingSound();
                 ApplyLandingImpact(*ground);
             }
         }
@@ -524,6 +526,7 @@ void CPlayer::StartMissile(const std::optional<Vector3>& groundTarget) {
 
     // プールに空きがなく一発も出なかった場合は冷却に入らず、次の入力で再び発射を試せる。
     if (fired > 0) {
+        GameSettings::PlayMissileLaunchSound();
         m_currentMissileTime += m_missileTime; // 冷却強化の端数秒も持ち越す。
     }
 }

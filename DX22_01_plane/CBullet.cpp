@@ -151,7 +151,9 @@ void CBullet::Update() {
     if (firstEnemy != nullptr && enemyHitFraction <= groundHitFraction) {
         firstEnemy->OnWeaponHit(RunWeapon::Bullet, m_damage, m_velocity);
         if (!firstEnemy->IsDead()) {
-            GameSettings::PlayImpactSound();
+            const auto view =
+                Vector3::Transform(m_position, Game::GetInstance()->GetCamera()->GetViewMatrix());
+            GameSettings::PlayImpactSound(AudioMix::Pan(view.x, view.z));
             if (!particleManagers.empty()) {
                 CEmitter::EmitImpact(*particleManagers.front(), m_position, m_velocity);
             }

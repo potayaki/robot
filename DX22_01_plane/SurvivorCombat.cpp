@@ -64,6 +64,7 @@ void CPlayer::GainExperience(int experience) {
 
     // 射撃中のクリックが、そのまま報酬選択に使われないよう短い待機を設ける。
     if (!wasChoosing && m_progression.IsChoosing()) {
+        GameSettings::PlayLevelUpSound();
         m_selectionDelay = m_selectionInputDelay;
     }
 }
@@ -78,6 +79,7 @@ void CPlayer::GivePresentReward() {
 
 void CPlayer::ApplyUpgradeEffects(UpgradeId id, bool fromPresent) {
     RefreshUpgradeStats(id);
+    GameSettings::PlayUpgradeSound();
 
     // 回復は取得した瞬間だけ行い、デバッグでレベルを下げる場合には適用しない。
     if (id == UpgradeId::Vitality) {

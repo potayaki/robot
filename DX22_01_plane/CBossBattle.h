@@ -73,7 +73,6 @@ public:
     /// 壁の描画は専用の DrawBarrier が担当する。
     void Draw(Camera*) override {} // 半透明の壁は、不透明物の描画後にまとめて描く。
 
-
     /// バリアを描画できない状態に戻し、壁の頂点・テクスチャ・シェーダーを解放する。
     void Uninit() override;
     void DrawBarrier(Camera* cam);
@@ -91,6 +90,10 @@ public:
 
     int GetDefeatedBossTypes() const {
         return m_roster.DefeatedCount();
+    }
+
+    bool IsInFortress() const {
+        return m_currentArea == ForestLayout::Area::Courtyard || m_currentArea == ForestLayout::Area::Keep;
     }
 
     bool IsBattleActive() const {

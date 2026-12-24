@@ -73,8 +73,8 @@ void CMissile::Update() {
 
     // 追尾先が先に倒れても最後に狙った場所で炸裂する。
     const Ground* ground = Ground::Current();
-    float firstFraction = ground ? ground->FirstHit(movement.start, movement.end, m_colRadius).value_or(2.0f)
-                                 : 2.0f;
+    float firstFraction =
+        ground ? ground->FirstHit(movement.start, movement.end, m_colRadius).value_or(2.0f) : 2.0f;
     for (EnemyTarget* enemy : enemies) {
         if (enemy == nullptr || !enemy->GetActive() || enemy->IsDead()) {
             continue;
@@ -93,7 +93,6 @@ void CMissile::Update() {
 
     // 直撃も爆風に含め、重なった敵は1体につき一度だけ撃破処理へ渡す。
     SetActive(false);
-    GameSettings::PlayExplosionSound();
 
     // 爆発の中心と範囲をステージにも知らせる。地面に届く爆発なら地形や草にも跡が残る。
     for (auto* stage : game->GetObjects<CForestStage>()) {
@@ -135,6 +134,9 @@ void CMissile::Update() {
     }
 
     const auto players = game->GetObjects<CPlayer>();
+    const float distance = players.empty() ? 0.0f : (m_position - players.front()->GetPosition()).Length();
+    const auto view = DirectX::SimpleMath::Vector3::Transform(m_position, game->GetCamera()->GetViewMatrix());
+    GameSettings::PlayExplosionSound(distance, AudioMix::Pan(view.x, view.z));
     if (!players.empty()) {
         game->GetCamera()->KickForMissile(m_position, players.front()->GetPosition(), m_blastScale);
     }
@@ -164,8 +166,8 @@ void CMissile::Shoot(Object& shooter, Object& target, float angleOffsetDegrees, 
     m_target = &target;
 }
 
-void CMissile::ShootAt(const DirectX::SimpleMath::Vector3& origin,
-                       const DirectX::SimpleMath::Vector3& target, float angleOffsetDegrees, int blastRank) {
+void CMissile::ShootAt(const DirectX::SimpleMath::Vector3& origin, const DirectX::SimpleMath::Vector3& target,
+                       float angleOffsetDegrees, int blastRank) {
     // プールから再利用したときも、前回の命中状態を引き継がない。
     SetActive(true);
     // 前回の着弾地点と今回の軌道をつながず、発射位置から当たり判定を開始する。

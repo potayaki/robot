@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "AudioMix.h"
 
 struct ImFontGlyphRangesBuilder;
 
@@ -14,13 +15,23 @@ namespace GameSettings {
     void PlayTitleHoverSound();
 
     void PlayShotSound();
-    void PlayImpactSound();
+    void PlayImpactSound(float pan);
 
     /// 自機の装甲にダメージが通ったときに鳴らす短い打撃音。
     void PlayPlayerHitSound();
-    void PlayDefeatSound();
+    void PlayDefeatSound(float pan);
     void PlayExperienceSound();
-    void PlayExplosionSound();
+    void PlayMissileLaunchSound();
+    void PlayExplosionSound(float distance, float pan);
+    void PlayJumpSound();
+    void PlayLandingSound();
+    void PlayLevelUpSound();
+    void PlayUpgradeSound();
+    void PlayBossRevealSound();
+    void PlayGameOverSound();
+
+    /// 毎描画フレーム、ポーズやスローの影響を受けない実時間（秒）で音量を調整する。
+    void UpdateAudio(AudioMix::Scene scene, bool paused, bool fortress, float seconds);
     void PlayBossWarningSound();
     void PlayBossAttackSound();
 

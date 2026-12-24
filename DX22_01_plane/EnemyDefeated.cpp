@@ -16,7 +16,9 @@
 
 namespace {
     void PlayDefeatEffects(Game& game, const Collision::Sphere& sphere) {
-        GameSettings::PlayDefeatSound();
+        const auto view =
+            DirectX::SimpleMath::Vector3::Transform(sphere.center, game.GetCamera()->GetViewMatrix());
+        GameSettings::PlayDefeatSound(AudioMix::Pan(view.x, view.z));
         GameTime::PulseOnDefeat();
         const auto particles = game.GetObjects<ParticleManager>();
         if (!particles.empty()) {

@@ -492,9 +492,22 @@ void Game::Update(double elapsedSeconds) {
             survivor->DrawSurvivorUI();
         }
     }
+    bool inBattle = false;
+    bool fortress = false;
     for (auto battle : GetInstance()->GetObjects<CBossBattle>()) {
         battle->DrawUI();
+        inBattle |= battle->IsBattleActive();
+        fortress |= battle->IsInFortress();
     }
+    // BGMや環境音の切り替えは、戦闘が止まる報酬画面でも1フレームに1回だけ進める。
+    auto soundScene = AudioMix::Scene::Result;
+    if (m_instance->m_nextScene == TITLE) {
+        soundScene = AudioMix::Scene::Title;
+    } else if (m_instance->m_nextScene == STAGE1 && player && !m_instance->m_gameOver &&
+               !m_instance->IsFinishingStage()) {
+        soundScene = inBattle ? AudioMix::Scene::Boss : AudioMix::Scene::Field;
+    }
+    GameSettings::UpdateAudio(soundScene, paused, fortress, GameTime::UnscaledDeltaSeconds());
 
 #ifdef _DEBUG
     // ImGuiの入力先が確定してから、ゲーム進行とは独立して自由視点だけを動かす。
@@ -814,6 +827,7 @@ void Game::CaptureGameOver(CPlayer* player) {
         return;
     }
     m_gameOver = true;
+    GameSettings::PlayGameOverSound();
 
     // 死亡後は通常のカメラ更新が止まるので、ここでボス注視や突進の引きを解除して自機を映す。
     m_camera.EndBossCamera();

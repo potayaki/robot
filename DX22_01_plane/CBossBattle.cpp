@@ -7,6 +7,7 @@
 #include "CForestStage.h"
 #include "ForestLayout.h"
 #include "Game.h"
+#include "GameSettings.h"
 #include "Ground.h"
 #include "GroundProjection.h"
 #include "EnemyDeath.h"
@@ -165,6 +166,7 @@ void CBossBattle::BeginBattle(CPlayer* player) {
     boss->Configure(m_bossHp[static_cast<size_t>(m_activeKind)], position, m_activeKind);
     // 登場演出は生成時に一度だけ始める。壁際では出現位置が補正されるので、確定した座標をカメラに渡す。
     if (!boss->IsDead()) {
+        GameSettings::PlayBossRevealSound();
         Game::GetInstance()->GetCamera()->BeginBossReveal(boss->GetCollisionSphere(),
                                                           boss->GetVisualBounds());
     }

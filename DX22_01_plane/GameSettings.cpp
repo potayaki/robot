@@ -1,4 +1,4 @@
-﻿/// @brief タイトル設定の保存、表示オプション、ゲームの効果音。
+﻿/// @brief タイトル設定の保存、表示オプション、ゲーム音声の再生とミックス。
 
 #include "GameSettings.h"
 #include "Application.h"
@@ -10,6 +10,7 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <xaudio2.h>
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdint>
@@ -31,6 +32,7 @@
 namespace {
     struct Options {
         int volume = 70;
+        int music = 75;
         int frameLimit = 60;
         bool vsync = true;
         bool msaa4x = true;
@@ -71,6 +73,9 @@ namespace {
             if (name == "volume" && value >= 0 && value <= 100) {
                 options.volume = value;
             }
+            if (name == "music" && value >= 0 && value <= 100) {
+                options.music = value;
+            }
             if (name == "frameLimit" && (value == 30 || value == 60 || value == 120)) {
                 options.frameLimit = value;
             }
@@ -105,9 +110,9 @@ namespace {
         auto temp = file;
         temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         std::ofstream out(temp, std::ios::trunc);
-        out << "volume=" << options.volume << "\nframeLimit=" << options.frameLimit
-            << "\nvsync=" << options.vsync << "\nfullscreen=" << options.fullscreen
-            << "\nmsaa4x=" << options.msaa4x << '\n';
+        out << "volume=" << options.volume << "\nmusic=" << options.music
+            << "\nframeLimit=" << options.frameLimit << "\nvsync=" << options.vsync
+            << "\nfullscreen=" << options.fullscreen << "\nmsaa4x=" << options.msaa4x << '\n';
         out.close();
         if (!out ||
             !MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
@@ -176,7 +181,7 @@ namespace {
         pcm.erase(pcm.begin(), pcm.begin() + begin * blockAlign);
     }
 
-    // 短い効果音は起動時にPCMへ展開し、戦闘中はファイルを開かずに再生する。
+    // 音声は起動時にPCMへ展開し、戦闘中はファイルを開かずに再生する。
     bool ReadPcmSamples(IMFSourceReader* reader, std::vector<BYTE>& pcm) {
         DWORD flags = 0;
         do {
@@ -225,16 +230,38 @@ namespace {
             PlayerHit,
             StageVictory,
             TitleHover,
+            TitleArm,
+            TitleSalvo,
+            AutoCannon,
+            ArmorImpact,
+            EnemyBreak,
+            Cannon,
+            Missile,
+            Explosion,
+            FieldMusic,
+            BossMusic,
+            Forest,
             Count
         };
 
-        std::array<std::vector<BYTE>, Count> samples{};
+        struct Clip {
+            /// 終了時に全ボイスを破棄するまで保持するPCM。
+            std::vector<BYTE> samples;
+            /// 連射で音の末尾を切らずに重ねるための再生先。起動時にのみ確保。
+            std::vector<IXAudio2SourceVoice*> voices;
+            /// 同時着弾やまとめ取りの音量が跳ね上がらないよう、次に鳴らせる実時間（ミリ秒）を記録。
+            ULONGLONG nextPlay = 0;
+            /// 入力のチャンネル数。ステレオ出力への定位設定で使用する。
+            UINT32 channels = 0;
+            /// ループ中のフェード音量（0で停止）。
+            float level = 0;
+        };
+
+        std::array<Clip, Count> clips{};
         Microsoft::WRL::ComPtr<IXAudio2> engine;
         IXAudio2MasteringVoice* master = nullptr;
-        std::array<IXAudio2SourceVoice*, Count> voices{};
-
-        /// 高速装填でも前の発砲音の余韻を重ねられる予備ボイス。
-        IXAudio2SourceVoice* alternateShot = nullptr;
+        /// ステレオ以外の出力ではXAudio2の標準ミックスを使う。
+        bool stereo = false;
 
         /// 効果音の音程専用。敵や報酬の抽選には使わない。
         uint32_t pitchState = 1993;
@@ -247,7 +274,11 @@ namespace {
             }
         }
 
-        bool LoadCue(Cue cue, const wchar_t* path) {
+        bool Available(Cue cue) const {
+            return !clips[cue].voices.empty();
+        }
+
+        bool LoadCue(Cue cue, const wchar_t* path, int voiceCount) {
             using Microsoft::WRL::ComPtr;
             ComPtr<IMFSourceReader> reader;
             ComPtr<IMFMediaType> request;
@@ -272,16 +303,38 @@ namespace {
             if (FAILED(MFCreateWaveFormatExFromMFMediaType(output.Get(), &format, &formatSize))) {
                 return false;
             }
-            TrimMp3Padding(path, format->nBlockAlign, pcm);
-            const HRESULT result = engine->CreateSourceVoice(&voices[cue], format);
-            if (SUCCEEDED(result)) {
-                samples[cue].swap(pcm);
-                if (cue == Shot) {
-                    engine->CreateSourceVoice(&alternateShot, format);
+            if (std::filesystem::path(path).extension() == L".mp3") {
+                TrimMp3Padding(path, format->nBlockAlign, pcm);
+            } else if (cue >= Cannon && format->wBitsPerSample == 16 &&
+                       format->nBlockAlign == 2 * format->nChannels) {
+                // 新しいWAVだけを整える。既存素材のアタックと余韻はそのまま残す。
+                auto use = AudioMix::WaveUse::Effect;
+                if (cue == FieldMusic) {
+                    use = AudioMix::WaveUse::FieldMusic;
+                } else if (cue == BossMusic) {
+                    use = AudioMix::WaveUse::BossMusic;
+                } else if (cue == Forest) {
+                    use = AudioMix::WaveUse::Forest;
+                }
+                AudioMix::PrepareWave(pcm, format->nChannels, format->nSamplesPerSec, use);
+            }
+            auto& clip = clips[cue];
+            clip.channels = format->nChannels;
+            if (!pcm.empty()) {
+                for (int i = 0; i < voiceCount; ++i) {
+                    IXAudio2SourceVoice* voice = nullptr;
+                    if (FAILED(engine->CreateSourceVoice(&voice, format))) {
+                        break;
+                    }
+                    clip.voices.push_back(voice);
                 }
             }
             CoTaskMemFree(format);
-            return SUCCEEDED(result);
+            if (!Available(cue)) {
+                return false;
+            }
+            clip.samples.swap(pcm);
+            return true;
         }
 
         void Init() {
@@ -294,31 +347,55 @@ namespace {
                 FAILED(engine->CreateMasteringVoice(&master))) {
                 return;
             }
+            XAUDIO2_VOICE_DETAILS info{};
+            master->GetVoiceDetails(&info);
+            stereo = info.InputChannels == 2;
             if (FAILED(MFStartup(MF_VERSION))) {
                 return;
             }
 
-            // 配列の添字が効果音の番号になるので、ファイルは上の Cue と同じ順に並べる。
-            constexpr std::array paths{
-                L"assets/audio/menu.mp3", // メニューの決定
-                L"assets/audio/shot.mp3", // 自機の発砲
-                L"assets/audio/impact.mp3", // 弾の命中
-                L"assets/audio/defeat.mp3", // 敵の撃破
-                L"assets/audio/experience.mp3", // 経験値の取得
-                L"assets/audio/start_click.mp3", // 「ゲーム開始」の決定
-                L"assets/audio/start_shot.mp3", // 開始演出の発砲や爆発
-                L"assets/audio/boss_warning.wav", // ボスの警告
-                L"assets/audio/boss_attack.wav", // ボスの攻撃
-                L"assets/audio/player_hit.wav", // 自機の被弾
-                L"assets/audio/stage_victory.wav", // ステージクリア
-                L"assets/audio/title_hover.wav", // タイトルの項目にカーソルが入った瞬間
+            // 同じ音を重ねられる数は、連射間隔や余韻の長さに合わせる。
+            struct Source {
+                const wchar_t* path;
+                int voices;
             };
-            static_assert(paths.size() == Count);
 
-            for (size_t i = 0; i < paths.size(); ++i) {
-                if (!LoadCue(static_cast<Cue>(i), paths[i])) {
-                    OutputDebugStringW(L"Could not load sound effect: ");
-                    OutputDebugStringW(paths[i]);
+            constexpr Source sources[] = {
+                {L"assets/audio/menu.mp3", 2},
+                {L"assets/audio/shot.mp3", 4},
+                {L"assets/audio/impact.mp3", 3},
+                {L"assets/audio/defeat.mp3", 3},
+                {L"assets/audio/experience.mp3", 3},
+                {L"assets/audio/start_click.mp3", 2},
+                {L"assets/audio/start_shot.mp3", 4},
+                {L"assets/audio/boss_warning.wav", 1},
+                {L"assets/audio/boss_attack.wav", 2},
+                {L"assets/audio/player_hit.wav", 3},
+                {L"assets/audio/stage_victory.wav", 1},
+                {L"assets/audio/title_hover.wav", 1},
+                // 装填から両砲の発射まで0.20秒、発射から暗転完了まで0.60秒。
+                {L"assets/audio/title_arm.wav", 1},
+                {L"assets/audio/title_salvo.wav", 1},
+                {L"assets/audio/auto_cannon.wav", 5},
+                {L"assets/audio/armor_impact.wav", 3},
+                {L"assets/audio/enemy_break.wav", 4},
+                // Soundの元のWAV。こちらだけ読み込み時に無音とループ位置を調整する。
+                {L"assets/audio/music-0.6s-d092d13743e6.wav", 6}, // 機関砲
+                {L"assets/audio/music-1.1s-df2d1ee3eba3.wav", 2}, // ミサイル発射
+                {L"assets/audio/music-1.8s-40485a288519.wav", 3}, // 爆発
+                {L"assets/audio/music-34s-f5fb33c0d1aa.wav", 1}, // 通常戦
+                {L"assets/audio/music-30s-d0c1742bf0a7.wav", 1}, // ボス戦
+                {L"assets/audio/music-18s-7b36d21127b9.wav", 1}, // 森の風と鳥
+            };
+            static_assert(std::size(sources) == Count);
+            for (size_t i = 0; i < Count; ++i) {
+                const auto& source = sources[i];
+                if (i >= Cannon && GetFileAttributesW(source.path) == INVALID_FILE_ATTRIBUTES) {
+                    continue;
+                }
+                if (!LoadCue(static_cast<Cue>(i), source.path, source.voices)) {
+                    OutputDebugStringW(L"Could not load audio: ");
+                    OutputDebugStringW(source.path);
                     OutputDebugStringW(L"\n");
                 }
             }
@@ -326,46 +403,92 @@ namespace {
             ApplyVolume();
         }
 
-        void Play(Cue cue) {
-            auto* voice = voices[cue];
-            if (!voice || options.volume == 0) {
+        void Play(Cue cue, float gain = 1, float pitch = 1, float variation = 0, unsigned spacingMs = 0,
+                  float pan = 0) {
+            auto& clip = clips[cue];
+            const auto now = GetTickCount64();
+            // 同じ素材を別の演出に使う場合でも、被弾など間隔指定のない通知は止めない。
+            if (options.volume == 0 || (spacingMs && now < clip.nextPlay)) {
                 return;
             }
-            XAUDIO2_VOICE_STATE state{};
-            voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-
-            // 連射では直前の発砲音を鳴らしたまま、空いている予備の再生先を使う。
-            if (state.BuffersQueued && cue == Shot && alternateShot) {
-                voice = alternateShot;
+            for (auto* voice : clip.voices) {
+                XAUDIO2_VOICE_STATE state{};
                 voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-            }
-            if (state.BuffersQueued) {
+                if (state.BuffersQueued) {
+                    continue;
+                }
+                if (variation > 0) {
+                    pitchState = pitchState * 1664525u + 1013904223u;
+                    pitch += variation * (2.0f * static_cast<float>(pitchState >> 16) / 65535.0f - 1.0f);
+                }
+                voice->SetFrequencyRatio(pitch);
+                voice->SetVolume(gain);
+                // ボイスを再利用するので、中央の操作音を含め毎回左右の比率を設定し直す。
+                if (stereo) {
+                    const float left = std::sqrt(1.0f - pan);
+                    const float right = std::sqrt(1.0f + pan);
+                    if (clip.channels == 1) {
+                        const float matrix[] = {left * 0.7071f, right * 0.7071f};
+                        voice->SetOutputMatrix(master, 1, 2, matrix);
+                    } else if (clip.channels == 2) {
+                        const float matrix[] = {left, 0, 0, right};
+                        voice->SetOutputMatrix(master, 2, 2, matrix);
+                    }
+                }
+                XAUDIO2_BUFFER buffer{};
+                buffer.pAudioData = clip.samples.data();
+                buffer.AudioBytes = static_cast<UINT32>(clip.samples.size());
+                buffer.Flags = XAUDIO2_END_OF_STREAM;
+                if (SUCCEEDED(voice->SubmitSourceBuffer(&buffer))) {
+                    voice->Start();
+                    if (spacingMs) {
+                        clip.nextPlay = now + spacingMs;
+                    }
+                }
                 return;
-            }
-            // 繰り返し鳴る発砲・着弾・撃破音だけ、再生するたびに音程を少しずらす。メニュー音は元の音程のまま。
-            if (cue == Shot || cue == Impact || cue == Defeat) {
-                pitchState = pitchState * 1664525u + 1013904223u;
-                voice->SetFrequencyRatio(0.94f + 0.12f * static_cast<float>(pitchState >> 16) / 65535.0f);
-            }
-            XAUDIO2_BUFFER buffer{};
-            buffer.pAudioData = samples[cue].data();
-            buffer.AudioBytes = static_cast<UINT32>(samples[cue].size());
-            buffer.Flags = XAUDIO2_END_OF_STREAM;
-            if (SUCCEEDED(voice->SubmitSourceBuffer(&buffer))) {
-                voice->Start();
             }
         }
 
-        void Shutdown() {
-            if (alternateShot) {
-                alternateShot->DestroyVoice();
-                alternateShot = nullptr;
+        void FadeLoop(Cue cue, float target, float seconds) {
+            auto& clip = clips[cue];
+            if (!Available(cue) || clip.level == target) {
+                return;
             }
-            for (auto& voice : voices) {
-                if (voice) {
+            auto* voice = clip.voices.front();
+            const float next = AudioMix::Fade(clip.level, target, seconds);
+            if (next == clip.level) {
+                return;
+            }
+            // 風の録音は曲より約30dB小さいので、フェードの所要時間を保ったまま約18dB補う。
+            voice->SetVolume(next * (cue == Forest ? 8.0f : 1.0f));
+            if (clip.level == 0) {
+                XAUDIO2_VOICE_STATE state{};
+                voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+                if (!state.BuffersQueued) {
+                    XAUDIO2_BUFFER buffer{};
+                    buffer.pAudioData = clip.samples.data();
+                    buffer.AudioBytes = static_cast<UINT32>(clip.samples.size());
+                    buffer.LoopCount = XAUDIO2_LOOP_INFINITE;
+                    if (FAILED(voice->SubmitSourceBuffer(&buffer))) {
+                        return;
+                    }
+                }
+                // ボスを倒したら通常曲の続きから戻す。停止中のバッファを重複登録しない。
+                if (FAILED(voice->Start())) {
+                    return;
+                }
+            } else if (next == 0) {
+                voice->Stop();
+            }
+            clip.level = next;
+        }
+
+        void Shutdown() {
+            for (auto& clip : clips) {
+                for (auto* voice : clip.voices) {
                     voice->DestroyVoice();
                 }
-                voice = nullptr;
+                clip = {};
             }
             if (master) {
                 master->DestroyVoice();
@@ -381,7 +504,8 @@ namespace {
 
     namespace Label {
         constexpr auto Sound = u8"サウンド";
-        constexpr auto Volume = u8"音量";
+        constexpr auto Volume = u8"全体音量";
+        constexpr auto Music = u8"BGM音量";
         constexpr auto TestSound = u8"音を確認";
         constexpr auto NoSound = u8"音声出力を利用できません";
         constexpr auto Graphics = u8"グラフィック";
@@ -422,28 +546,94 @@ void GameSettings::PlayTitleHoverSound() {
     audio.Play(GameAudio::TitleHover);
 }
 
-void GameSettings::PlayShotSound() {
-    audio.Play(GameAudio::Shot);
+void GameSettings::UpdateAudio(AudioMix::Scene scene, bool paused, bool fortress, float seconds) {
+    const auto target = AudioMix::Target(scene, paused, fortress, audio.Available(GameAudio::BossMusic));
+    const float music = options.music / 100.0f;
+    audio.FadeLoop(GameAudio::FieldMusic, target.field * music, seconds);
+    audio.FadeLoop(GameAudio::BossMusic, target.boss * music, seconds);
+    audio.FadeLoop(GameAudio::Forest, target.forest, seconds);
 }
 
-void GameSettings::PlayImpactSound() {
-    audio.Play(GameAudio::Impact);
+void GameSettings::PlayShotSound() {
+    if (audio.Available(GameAudio::AutoCannon)) {
+        audio.Play(GameAudio::AutoCannon, 0.40f, 1.0f, 0.055f, 25);
+    } else if (audio.Available(GameAudio::Cannon)) {
+        audio.Play(GameAudio::Cannon, 0.83f, 1.0f, 0.04f, 25);
+    } else {
+        // 低めの発砲に短い金属の作動音を重ねる。命中音とは高さを離す。
+        audio.Play(GameAudio::Shot, 0.85f, 0.81f, 0.035f, 25);
+        audio.Play(GameAudio::Impact, 0.34f, 0.68f, 0.04f);
+    }
+}
+
+void GameSettings::PlayImpactSound(float pan) {
+    if (audio.Available(GameAudio::ArmorImpact)) {
+        audio.Play(GameAudio::ArmorImpact, 0.58f, 1.0f, 0.08f, 30, pan);
+    } else {
+        audio.Play(GameAudio::Impact, 0.92f, 1.16f, 0.08f, 20, pan);
+    }
 }
 
 void GameSettings::PlayPlayerHitSound() {
-    audio.Play(GameAudio::PlayerHit);
+    audio.Play(GameAudio::PlayerHit, 0.85f, 0.93f, 0.04f);
 }
 
-void GameSettings::PlayDefeatSound() {
-    audio.Play(GameAudio::Defeat);
+void GameSettings::PlayDefeatSound(float pan) {
+    if (audio.Available(GameAudio::EnemyBreak)) {
+        audio.Play(GameAudio::EnemyBreak, 0.58f, 1.0f, 0.08f, 65, pan);
+    } else {
+        audio.Play(GameAudio::Defeat, 0.88f, 0.94f, 0.08f, 55, pan);
+    }
 }
 
 void GameSettings::PlayExperienceSound() {
-    audio.Play(GameAudio::Experience);
+    audio.Play(GameAudio::Experience, 0.72f, 1.12f, 0.13f, 45);
 }
 
-void GameSettings::PlayExplosionSound() {
-    audio.Play(GameAudio::StartShot);
+void GameSettings::PlayMissileLaunchSound() {
+    if (audio.Available(GameAudio::Missile)) {
+        // 噴射音が立ち上がる前に、発射入力と同期したロック解除音を入れる。
+        audio.Play(GameAudio::StartClick, 0.58f, 0.73f);
+        audio.Play(GameAudio::Missile, 1.85f);
+    } else {
+        audio.Play(GameAudio::StartClick, 0.85f, 0.70f);
+        audio.Play(GameAudio::BossAttack, 0.38f, 1.45f);
+    }
+}
+
+void GameSettings::PlayExplosionSound(float distance, float pan) {
+    const float gain = AudioMix::ExplosionGain(distance);
+    if (audio.Available(GameAudio::Explosion)) {
+        audio.Play(GameAudio::Explosion, gain * 1.09f, 1, 0.05f, 85, pan);
+    } else {
+        audio.Play(GameAudio::StartShot, gain * 0.84f, 0.69f, 0.05f, 85, pan);
+        audio.Play(GameAudio::PlayerHit, gain * 0.30f, 0.58f, 0.03f, 85, pan);
+    }
+}
+
+void GameSettings::PlayJumpSound() {
+    audio.Play(GameAudio::StartClick, 0.6f, 0.76f);
+    audio.Play(GameAudio::Shot, 0.38f, 0.56f);
+}
+
+void GameSettings::PlayLandingSound() {
+    audio.Play(GameAudio::StartShot, 0.39f, 0.54f);
+    audio.Play(GameAudio::Impact, 0.8f, 0.72f);
+}
+
+void GameSettings::PlayLevelUpSound() {
+    audio.Play(GameAudio::Menu, 1.0f, 1.38f);
+    audio.Play(GameAudio::Defeat, 0.65f, 1.42f);
+}
+
+void GameSettings::PlayUpgradeSound() {
+    audio.Play(GameAudio::StartClick, 0.9f, 0.82f);
+    audio.Play(GameAudio::Experience, 1.0f, 1.55f);
+}
+
+void GameSettings::PlayBossRevealSound() {
+    audio.Play(GameAudio::BossAttack, 0.62f, 0.56f);
+    audio.Play(GameAudio::StartShot, 0.48f, 0.77f);
 }
 
 void GameSettings::PlayBossWarningSound() {
@@ -451,19 +641,30 @@ void GameSettings::PlayBossWarningSound() {
 }
 
 void GameSettings::PlayBossAttackSound() {
-    audio.Play(GameAudio::BossAttack);
+    audio.Play(GameAudio::BossAttack, 0.76f, 1, 0.03f);
+}
+
+void GameSettings::PlayGameOverSound() {
+    audio.Play(GameAudio::StartShot, 0.72f, 0.52f);
+    audio.Play(GameAudio::Defeat, 0.68f, 0.55f);
 }
 
 void GameSettings::PlayStageVictorySound() {
-    audio.Play(GameAudio::StageVictory);
+    audio.Play(GameAudio::StageVictory, 0.57f);
 }
 
 void GameSettings::PlayStartSound() {
-    audio.Play(GameAudio::StartClick);
+    audio.Play(audio.Available(GameAudio::TitleArm) ? GameAudio::TitleArm : GameAudio::StartClick, 0.72f);
 }
 
 void GameSettings::PlayStartShotSound() {
-    audio.Play(GameAudio::StartShot);
+    // タイトルの両砲は戦闘中の連射や着弾とは別の再生先を使う。
+    if (audio.Available(GameAudio::TitleSalvo)) {
+        audio.Play(GameAudio::TitleSalvo, 0.84f);
+    } else {
+        PlayShotSound();
+        PlayExplosionSound(0, 0);
+    }
 }
 
 bool GameSettings::VSync() {
@@ -493,9 +694,10 @@ void GameSettings::SetFullscreen(bool enabled) {
 }
 
 void GameSettings::AddSettingsGlyphs(ImFontGlyphRangesBuilder& glyphs) {
-    for (const auto* label : {Label::Sound, Label::Volume, Label::TestSound, Label::NoSound, Label::Graphics,
-                              Label::Fullscreen, Label::VSync, Label::Antialiasing, Label::ApplyOnRestart,
-                              Label::UnsupportedMsaa, Label::FrameLimit, Label::SaveFailed}) {
+    for (const auto* label :
+         {Label::Sound, Label::Volume, Label::Music, Label::TestSound, Label::NoSound, Label::Graphics,
+          Label::Fullscreen, Label::VSync, Label::Antialiasing, Label::ApplyOnRestart, Label::UnsupportedMsaa,
+          Label::FrameLimit, Label::SaveFailed}) {
         glyphs.AddText(Text(label));
     }
 
@@ -518,12 +720,23 @@ void GameSettings::DrawControls() {
         SaveSettings();
         PlayMenuSound();
     }
-    ImGui::BeginDisabled(!audio.voices[GameAudio::Menu]);
+    const bool hasMusic = audio.Available(GameAudio::FieldMusic) || audio.Available(GameAudio::BossMusic);
+    ImGui::BeginDisabled(!hasMusic);
+    ImGui::TextUnformatted(Text(Label::Music));
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::SliderInt("##music", &options.music, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp)) {
+        dirty = true;
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        SaveSettings();
+    }
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(!audio.Available(GameAudio::Menu));
     if (GameMenuButton::Draw(Text(Label::TestSound))) {
         PlayMenuSound();
     }
     ImGui::EndDisabled();
-    if (!audio.voices[GameAudio::Menu]) {
+    if (!audio.Available(GameAudio::Menu)) {
         ImGui::TextDisabled("%s", Text(Label::NoSound));
     }
 
